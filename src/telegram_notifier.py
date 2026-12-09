@@ -190,6 +190,133 @@ def detect_latest_chat_id(
     )
 
 
+def send_telegram_chat_action(
+    chat_id: str,
+    action: str = "typing",
+    bot_token: Optional[str] = None,
+    timeout: int = 8,
+) -> None:
+    """Best-effort typing indicator so the user sees the bot is analyzing."""
+    token, cid = get_telegram_credentials(bot_token=bot_token, chat_id=chat_id)
+    if not token or not cid:
+        return
+    try:
+        requests.post(
+            f"{TELEGRAM_API_BASE}/bot{token}/sendChatAction",
+            json={"chat_id": cid, "action": action},
+            timeout=timeout,
+        )
+    except Exception:
+        pass
+
+
+def set_telegram_webhook(
+    webhook_url: str,
+    bot_token: Optional[str] = None,
+    secret_token: Optional[str] = None,
+    timeout: int = 15,
+) -> dict[str, Any]:
+    """Register a public HTTPS Webhook URL with Telegram Bot API."""
+    token, _ = get_telegram_credentials(bot_token=bot_token)
+    if not token:
+        raise TelegramError("Thiếu TELEGRAM_BOT_TOKEN để cài đặt Webhook.")
+    clean_url = (webhook_url or "").strip()
+    if not clean_url.startswith("https://"):
+        raise TelegramError("Webhook URL bắt buộc phải dùng HTTPS.")
+
+    payload: dict[str, Any] = {
+        "url": clean_url,
+        "drop_pending_updates": False,
+        "allowed_updates": ["message", "edited_message"],
+    }
+    if secret_token and secret_token.strip():
+        payload["secret_token"] = secret_token.strip()
+
+    try:
+        resp = requests.post(
+            f"{TELEGRAM_API_BASE}/bot{token}/setWebhook",
+            json=payload,
+            timeout=timeout,
+        )
+        data = resp.json()
+    except requests.RequestException as exc:
+        raise TelegramError(f"Lỗi kết nối Telegram API khi setWebhook: {exc}") from exc
+    except ValueError as exc:
+        raise TelegramError(f"Telegram phản hồi không hợp lệ (HTTP {resp.status_code}).") from exc
+
+    if resp.status_code >= 400 or not data.get("ok"):
+        desc = data.get("description") or f"HTTP {resp.status_code}"
+        raise TelegramError(f"Không thể bật Webhook: {desc}")
+
+    return {"ok": True, "webhookUrl": clean_url, "description": data.get("description", "Webhook was set")}
+
+
+def get_telegram_webhook_info(
+    bot_token: Optional[str] = None, timeout: int = 15
+) -> dict[str, Any]:
+    """Inspect current Telegram Bot Webhook status via getWebhookInfo."""
+    token, _ = get_telegram_credentials(bot_token=bot_token)
+    if not token:
+        raise TelegramError("Thiếu TELEGRAM_BOT_TOKEN để kiểm tra Webhook.")
+    try:
+        resp = requests.get(f"{TELEGRAM_API_BASE}/bot{token}/getWebhookInfo", timeout=timeout)
+        data = resp.json()
+    except requests.RequestException as exc:
+        raise TelegramError(f"Lỗi kết nối Telegram API: {exc}") from exc
+    except ValueError as exc:
+        raise TelegramError(f"Telegram phản hồi không hợp lệ (HTTP {resp.status_code}).") from exc
+
+    if resp.status_code >= 400 or not data.get("ok"):
+        desc = data.get("description") or f"HTTP {resp.status_code}"
+        raise TelegramError(f"Lỗi getWebhookInfo: {desc}")
+
+    res = data.get("result") or {}
+    return {
+        "ok": True,
+        "url": res.get("url", ""),
+        "pendingUpdateCount": int(res.get("pending_update_count", 0)),
+        "lastErrorMessage": res.get("last_error_message", ""),
+    }
+
+
+def set_telegram_bot_commands(
+    bot_token: Optional[str] = None, timeout: int = 15
+) -> dict[str, Any]:
+    """Register the '/' slash command menu inside Telegram Bot UI."""
+    token, _ = get_telegram_credentials(bot_token=bot_token)
+    if not token:
+        raise TelegramError("Thiếu TELEGRAM_BOT_TOKEN để đăng ký menu lệnh.")
+
+    commands = [
+        {"command": "top5", "description": "Top 5 cổ phiếu VN100 tối ưu (Ngắn hạn)"},
+        {"command": "nganhan", "description": "Top 5 VN100 Ngắn hạn (3 tháng)"},
+        {"command": "trunghan", "description": "Top 5 VN100 Trung hạn (1 năm)"},
+        {"command": "daihan", "description": "Top 5 VN100 Dài hạn (3 năm)"},
+        {"command": "gia", "description": "Xem giá & kỹ thuật 1 mã (VD: /gia FPT)"},
+        {"command": "toiuu", "description": "Tìm chiến lược tối ưu & điểm mua/bán (VD: /toiuu HPG)"},
+        {"command": "dudoan", "description": "Mẫu hình quá khứ & dự phóng (VD: /dudoan VCB)"},
+        {"command": "quet", "description": "Quét tín hiệu Watchlist hiện tại"},
+        {"command": "help", "description": "Xem hướng dẫn & các câu hỏi mẫu"},
+    ]
+    try:
+        resp = requests.post(
+            f"{TELEGRAM_API_BASE}/bot{token}/setMyCommands",
+            json={"commands": commands},
+            timeout=timeout,
+        )
+        data = resp.json()
+    except requests.RequestException as exc:
+        raise TelegramError(f"Lỗi kết nối Telegram API khi setMyCommands: {exc}") from exc
+    except ValueError as exc:
+        raise TelegramError(f"Telegram phản hồi không hợp lệ (HTTP {resp.status_code}).") from exc
+
+    if resp.status_code >= 400 or not data.get("ok"):
+        desc = data.get("description") or f"HTTP {resp.status_code}"
+        raise TelegramError(f"Không thể đăng ký menu lệnh: {desc}")
+
+    return {"ok": True, "commandsCount": len(commands)}
+
+
 def _sig_emoji(sig: str) -> str:
     if sig == "MUA":
         return "🟢 MUA"

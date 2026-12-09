@@ -2,8 +2,17 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import math
+import numpy as np
+import pandas as pd
 import pytest
 
+from src.data_loader import VN_TZ
+from src.telegram_bot import (
+    extract_symbols_from_text,
+    generate_bot_reply,
+    process_telegram_update,
+)
 from src.telegram_notifier import (
     TelegramError,
     _split_message,
@@ -147,3 +156,121 @@ def test_format_recommendations_and_scanner_escape_html():
     assert "1,000 CP" in scan_text
     assert "SMA &lt;Fast/Slow&gt;" in scan_text
     assert "Chỉ số" in scan_text
+
+
+def _mock_stock_df(sym: str = "FPT", n: int = 360) -> pd.DataFrame:
+    dates = pd.date_range("2025-05-01", periods=n, freq="B", tz=VN_TZ)
+    closes = [50_000.0 + i * 65.0 + math.sin(i / 6.0) * 1_600.0 for i in range(n)]
+    return pd.DataFrame(
+        {
+            "date": dates,
+            "open": [c * 0.996 for c in closes],
+            "high": [c * 1.015 for c in closes],
+            "low": [c * 0.985 for c in closes],
+            "close": closes,
+            "volume": [1_800_000.0] * n,
+        }
+    )
+
+
+def test_extract_symbols_ignores_vietnamese_words_and_currency_vnd():
+    assert extract_symbols_from_text("Ngắn hạn với 100 triệu VND nên mua mã nào?") == []
+    assert extract_symbols_from_text("Giá mã VND và FPT hôm nay thế nào?") == ["VND", "FPT"]
+    assert extract_symbols_from_text("/gia XYZ") == ["XYZ"]
+    assert extract_symbols_from_text("So sánh HPG và MWG giúp tôi") == ["HPG", "MWG"]
+
+
+def test_generate_bot_reply_covers_all_app_data_intents():
+    df_fpt = _mock_stock_df("FPT", 360)
+    df_hpg = _mock_stock_df("HPG", 360)
+
+    def _mock_loader(sym, resolution="D", cache_dir="data_cache"):
+        return df_hpg if sym.upper() == "HPG" else df_fpt
+
+    def _mock_recs(horizon):
+        return {
+            "horizon": horizon,
+            "horizonLabel": f"Mock {horizon}",
+            "universeSource": "Rổ VN100 chính thức (HOSE)",
+            "universeCount": 100,
+            "totalAllocatedNavPct": 22,
+            "recommendations": [
+                {
+                    "rank": 1,
+                    "symbol": "SZC",
+                    "signal": "MUA",
+                    "score": 91.0,
+                    "latestClose": 40000,
+                    "dayChgPct": 1.8,
+                    "navPct": 22,
+                    "suggestedAllocVnd": 22000000,
+                    "suggestedShares": 500,
+                    "buyPriceLow": 39600,
+                    "buyPriceHigh": 40800,
+                    "stopLoss": 37200,
+                    "bestStrategyName": "SuperTrend (ATR)",
+                    "paramsLabel": "SuperTrend(10, 2.5×ATR)",
+                    "totalRet": 24.5,
+                    "bhRet": 6.1,
+                    "winRate": 80.0,
+                    "buyPriceNote": "Canh mua mở cửa",
+                }
+            ],
+        }
+
+    # 1. Help & Knowledge
+    assert "VNQuant Bot" in generate_bot_reply("/help")
+    assert "tăng trưởng kép" in generate_bot_reply("CAGR là gì?")
+    assert "T+2.5" in generate_bot_reply("Quy tắc T+2.5 và biên độ trần sàn")
+
+    # 2. Top 5 VN100
+    top5_reply = generate_bot_reply("Ngắn hạn nên mua mã nào?", get_recommendations_fn=_mock_recs)
+    assert "SZC" in top5_reply and "22% NAV" in top5_reply and "100 mã" in top5_reply
+
+    # 3. Price Snapshot
+    price_reply = generate_bot_reply("/gia FPT", load_data_fn=_mock_loader)
+    assert "FPT" in price_reply and "RSI(14)" in price_reply and "SL -7%" in price_reply
+
+    # 4. Optimize 1 stock
+    opt_reply = generate_bot_reply("HPG có nên mua không? Khi nào bán?", load_data_fn=_mock_loader)
+    assert "TỐI ƯU HÓA CHIẾN LƯỢC — HPG" in opt_reply
+    assert "Khi nào MUA" in opt_reply and "Khi nào BÁN" in opt_reply
+
+    # 5. Pattern Analog Forecast
+    pat_reply = generate_bot_reply("Dự đoán mẫu hình quá khứ FPT sắp tới", load_data_fn=_mock_loader)
+    assert "MẪU HÌNH QUÁ KHỨ — FPT" in pat_reply and "Xác suất tăng" in pat_reply
+
+    # 6. Compare 2 stocks
+    cmp_reply = generate_bot_reply("So sánh FPT và HPG", load_data_fn=_mock_loader)
+    assert "SO SÁNH FPT vs HPG" in cmp_reply
+
+    # 7. Unrelated fallback
+    fb_reply = generate_bot_reply("Hôm nay thời tiết thế nào?")
+    assert "/top5" in fb_reply and "/gia FPT" in fb_reply
+
+
+def test_process_telegram_update_whitelist_and_reply():
+    df_fpt = _mock_stock_df("FPT", 360)
+    unauth = process_telegram_update(
+        {"message": {"chat": {"id": 999, "type": "private"}, "text": "/gia FPT"}},
+        bot_token="123:ABC",
+        allowed_chat_ids={"1685834846"},
+        load_data_fn=lambda *a, **kw: df_fpt,
+    )
+    assert unauth and unauth["skipped"] is True
+
+    mock_post = MagicMock()
+    mock_post.status_code = 200
+    mock_post.json.return_value = {"ok": True}
+    with (
+        patch("src.telegram_notifier.requests.post", return_value=mock_post) as p_post,
+    ):
+        res = process_telegram_update(
+            {"message": {"chat": {"id": 1685834846, "type": "private"}, "text": "/gia FPT"}},
+            bot_token="123:ABC",
+            allowed_chat_ids={"1685834846"},
+            load_data_fn=lambda *a, **kw: df_fpt,
+        )
+        assert res and res["ok"] is True
+        # At least sendChatAction + sendMessage called
+        assert p_post.call_count >= 2

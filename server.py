@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 import time
 import uuid
@@ -7,7 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -27,12 +28,17 @@ from src.pattern_analog import find_pattern_analogs
 from src.recommender import recommend_top_stocks
 from src.scanner import scan_watchlist
 from src.strategies import get_strategy
+from src.telegram_bot import process_telegram_update
 from src.telegram_notifier import (
     TelegramError,
     detect_latest_chat_id,
     format_recommendations_message,
     format_scanner_message,
+    get_telegram_credentials,
+    get_telegram_webhook_info,
     send_telegram_message,
+    set_telegram_bot_commands,
+    set_telegram_webhook,
     telegram_env_status,
 )
 
@@ -138,6 +144,11 @@ class RecommendationRequest(BaseModel):
 
 class TelegramDetectRequest(BaseModel):
     bot_token: Optional[str] = None
+
+
+class TelegramWebhookSetupRequest(BaseModel):
+    bot_token: Optional[str] = None
+    public_url: Optional[str] = None
 
 
 class TelegramTestRequest(BaseModel):
@@ -723,3 +734,85 @@ def api_telegram_send_alert(req: TelegramAlertRequest):
         "chatId": last_chat_id,
         "preview": full_preview[:600],
     }
+
+
+def _resolve_public_url(explicit: Optional[str] = None) -> str:
+    url = (
+        (explicit or "").strip()
+        or os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+        or os.environ.get("APP_PUBLIC_URL", "").strip()
+        or "https://vnquant-hose.onrender.com"
+    )
+    return url.rstrip("/")
+
+
+@app.post("/api/telegram/webhook")
+async def api_telegram_webhook(request: Request):
+    secret_env = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+    if secret_env:
+        header_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if header_secret != secret_env:
+            raise HTTPException(status_code=403, detail="Invalid webhook secret")
+
+    try:
+        update = await request.json()
+    except Exception:
+        return {"ok": True}
+
+    app_url = _resolve_public_url()
+    threading.Thread(
+        target=process_telegram_update,
+        kwargs={
+            "update": update,
+            "get_recommendations_fn": lambda h: _get_or_compute_recommendations(horizon=h, top_k=5),
+            "cache_dir": CACHE_DIR,
+            "watchlist_path": WATCHLIST_PATH,
+            "app_url": app_url,
+        },
+        daemon=True,
+    ).start()
+    return {"ok": True}
+
+
+@app.post("/api/telegram/setup-webhook")
+def api_telegram_setup_webhook(req: TelegramWebhookSetupRequest):
+    public_url = _resolve_public_url(req.public_url)
+    webhook_url = f"{public_url}/api/telegram/webhook"
+    secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip() or None
+    try:
+        wh = set_telegram_webhook(webhook_url, bot_token=req.bot_token, secret_token=secret)
+        cmds = set_telegram_bot_commands(bot_token=req.bot_token)
+        return {
+            "ok": True,
+            "webhookUrl": wh["webhookUrl"],
+            "commandsRegistered": True,
+            "commandsCount": cmds["commandsCount"],
+        }
+    except TelegramError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/telegram/webhook-info")
+def api_telegram_webhook_info():
+    try:
+        return get_telegram_webhook_info()
+    except TelegramError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.on_event("startup")
+def _auto_register_telegram_webhook_on_startup():
+    pub = (
+        os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+        or os.environ.get("APP_PUBLIC_URL", "").strip()
+    )
+    tok, _ = get_telegram_credentials(env_path=BASE_DIR / ".env")
+    if pub and tok and pub.startswith("https://"):
+        def _bg():
+            try:
+                secret = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip() or None
+                set_telegram_webhook(f"{pub.rstrip('/')}/api/telegram/webhook", bot_token=tok, secret_token=secret)
+                set_telegram_bot_commands(bot_token=tok)
+            except Exception:
+                pass
+        threading.Thread(target=_bg, daemon=True).start()

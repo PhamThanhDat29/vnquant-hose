@@ -976,6 +976,16 @@
           </button>
         </div>
 
+        <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-[11px] text-[#0F172A] leading-snug">
+            <b>Bot hỏi đáp 2 chiều:</b> Hỏi trực tiếp trên Telegram như <code>/gia FPT</code>, <code>/toiuu HPG</code>, <code>/top5</code>, <code>/dudoan VCB</code> hoặc hỏi bằng tiếng Việt tự nhiên.
+          </div>
+          <button type="button" id="tg-webhook-btn" onclick="setupTelegramWebhook()"
+            class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold shadow-sm transition shrink-0">
+            Bật Bot Hỏi Đáp 2 chiều
+          </button>
+        </div>
+
         <div id="tg-status-msg" class="hidden rounded-lg px-3 py-2 text-xs leading-relaxed"></div>
       </div>
     </div>
@@ -3629,6 +3639,38 @@
         showToast(`Đã gửi ${label} qua Telegram!`, 'success');
       } catch (err) {
         setTelegramModalStatus(err.message, true);
+      }
+    }
+
+    async function setupTelegramWebhook() {
+      saveTelegramLocalConfig();
+      const creds = _getTelegramCredPayload();
+      const btn = document.getElementById('tg-webhook-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang kích hoạt...';
+      }
+      const isHttps = window.location.protocol === 'https:';
+      const pubUrl = isHttps ? window.location.origin : null;
+      setTelegramModalStatus('Đang đăng ký Webhook & menu lệnh hỏi đáp cho Bot...', false);
+      try {
+        const res = await apiJson('/api/telegram/setup-webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bot_token: creds.bot_token,
+            public_url: pubUrl
+          })
+        });
+        setTelegramModalStatus(`Đã bật Bot hỏi đáp 2 chiều thành công (${res.commandsCount} lệnh)! Hãy thử nhắn /gia FPT hoặc /top5 trong Telegram.`, false);
+        showToast('Đã bật Bot hỏi đáp Telegram 2 chiều!', 'success');
+      } catch (err) {
+        setTelegramModalStatus(err.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Bật Bot Hỏi Đáp 2 chiều';
+        }
       }
     }
 
