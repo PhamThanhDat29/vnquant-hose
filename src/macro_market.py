@@ -173,7 +173,7 @@ def fetch_yahoo_macro_symbol(
         return None
 
 
-def aggregate_ssi_vn100_payload(items: list[dict[str, Any]]) -> dict[str, Any]:
+def aggregate_ssi_vn100_payload(items: list[dict[str, Any]], source: str = "SSI iBoard") -> dict[str, Any]:
     """Aggregate real-time VN100 market breadth, liquidity, and foreign net buy/sell."""
     advancers = 0
     decliners = 0
@@ -246,6 +246,7 @@ def aggregate_ssi_vn100_payload(items: list[dict[str, Any]]) -> dict[str, Any]:
     top_sell = sorted([r for r in foreign_rows if r["netBn"] < 0], key=lambda x: x["netBn"])[:5]
 
     return {
+        "source": source,
         "count": len(per_symbol),
         "advancers": advancers,
         "decliners": decliners,
@@ -263,22 +264,77 @@ def aggregate_ssi_vn100_payload(items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def aggregate_vps_vn100_payload(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Convert VPS getliststockdata rows into SSI schema and aggregate VN100 metrics."""
+    normalized: list[dict[str, Any]] = []
+    for row in items or []:
+        sym = str(row.get("sym") or "").strip().upper()
+        if not sym:
+            continue
+        prior = _parse_float(row.get("r")) * 1000.0
+        matched = _parse_float(row.get("lastPrice")) * 1000.0
+        ceil_px = _parse_float(row.get("c")) * 1000.0
+        floor_px = _parse_float(row.get("f")) * 1000.0
+        avg_px = _parse_float(row.get("avePrice")) * 1000.0
+        if avg_px <= 0:
+            avg_px = matched if matched > 0 else prior
+        lot_shares = _parse_float(row.get("lot")) * 10.0
+
+        normalized.append(
+            {
+                "stockSymbol": sym,
+                "priorClosePrice": prior,
+                "matchedPrice": matched,
+                "ceiling": ceil_px,
+                "floor": floor_px,
+                "priceChangePercent": _parse_float(row.get("changePc")),
+                "nmTotalTradedValue": lot_shares * avg_px,
+                "buyForeignValue": _parse_float(row.get("fBValue")) * 1000.0,
+                "sellForeignValue": _parse_float(row.get("fSValue")) * 1000.0,
+                "buyForeignQtty": _parse_float(row.get("fBVol")) * 10.0,
+                "sellForeignQtty": _parse_float(row.get("fSVolume")) * 10.0,
+            }
+        )
+    return aggregate_ssi_vn100_payload(normalized, source="VPS Live")
+
+
+def fetch_vps_vn100_realtime(timeout: int = 10) -> Optional[dict[str, Any]]:
+    """Fallback real-time VN100 market breadth, liquidity, and foreign flow from VPS datafeed."""
+    try:
+        from src.recommender import DEFAULT_VN100_UNIVERSE
+
+        url = "https://bgapidatafeed.vps.com.vn/getliststockdata/" + ",".join(DEFAULT_VN100_UNIVERSE)
+        resp = requests.get(url, headers=HEADERS_JSON, timeout=timeout)
+        if not resp.ok:
+            return None
+        items = resp.json() or []
+        if not isinstance(items, list) or not items:
+            return None
+        return aggregate_vps_vn100_payload(items)
+    except Exception:
+        return None
+
+
 def fetch_ssi_vn100_realtime(timeout: int = 10) -> Optional[dict[str, Any]]:
-    """Fetch real-time market breadth, liquidity, and foreign flow across VN100 from SSI iBoard."""
+    """Fetch real-time market breadth, liquidity, and foreign flow across VN100 (SSI primary, VPS fallback)."""
+    ssi_headers = {
+        **HEADERS_JSON,
+        "Origin": "https://iboard.ssi.com.vn",
+        "Referer": "https://iboard.ssi.com.vn/",
+    }
     try:
         resp = requests.get(
             "https://iboard-query.ssi.com.vn/stock/group/VN100",
-            headers=HEADERS_JSON,
+            headers=ssi_headers,
             timeout=timeout,
         )
-        if not resp.ok:
-            return None
-        items = (resp.json() or {}).get("data") or []
-        if not items:
-            return None
-        return aggregate_ssi_vn100_payload(items)
+        if resp.ok:
+            items = (resp.json() or {}).get("data") or []
+            if items:
+                return aggregate_ssi_vn100_payload(items, source="SSI iBoard")
     except Exception:
-        return None
+        pass
+    return fetch_vps_vn100_realtime(timeout=timeout)
 
 
 def classify_news_headline(title: str) -> tuple[str, int]:

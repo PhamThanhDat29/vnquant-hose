@@ -10,6 +10,7 @@ from src.data_loader import VN_TZ
 from src.engine import BacktestConfig
 from src.macro_market import (
     aggregate_ssi_vn100_payload,
+    aggregate_vps_vn100_payload,
     compute_macro_regime,
     compute_symbol_macro_adjustment,
     parse_rss_headlines,
@@ -70,12 +71,37 @@ def test_parsers_vcb_yahoo_ssi_and_rss():
         },
     ]
     mkt = aggregate_ssi_vn100_payload(ssi_items)
+    assert mkt["source"] == "SSI iBoard"
     assert mkt["advancers"] == 1
     assert mkt["decliners"] == 1
     assert mkt["breadthPct"] == 50.0
     assert mkt["foreignNetBn"] == pytest.approx(10.0, abs=0.1)
     assert mkt["topForeignBuy"][0]["symbol"] == "FPT"
     assert mkt["topForeignSell"][0]["symbol"] == "HPG"
+
+    vps_items = [
+        {
+            "sym": "FPT",
+            "r": 47.85,
+            "lastPrice": 47.4,
+            "c": 51.1,
+            "f": 44.55,
+            "changePc": "-0.94",
+            "avePrice": "47.08",
+            "lot": 1080750,
+            "fBValue": "1.742316165E8",
+            "fSValue": "7.31713105E7",
+            "fBVol": "369775",
+            "fSVolume": "155207",
+        }
+    ]
+    vps_mkt = aggregate_vps_vn100_payload(vps_items)
+    assert vps_mkt["source"] == "VPS Live"
+    assert vps_mkt["decliners"] == 1
+    assert vps_mkt["foreignBuyBn"] == pytest.approx(174.2, abs=0.1)
+    assert vps_mkt["foreignSellBn"] == pytest.approx(73.2, abs=0.1)
+    assert vps_mkt["foreignNetBn"] == pytest.approx(101.1, abs=0.1)
+    assert vps_mkt["totalValueBn"] == pytest.approx(508.8, abs=0.2)
 
     rss_xml = """<rss version="2.0"><channel>
       <item><title>VN-Index bứt phá tăng mạnh nhờ khối ngoại mua ròng kỷ lục</title><link>https://example.com/1</link></item>
