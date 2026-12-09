@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Optional
@@ -22,6 +23,7 @@ from src.data_loader import (
 from src.engine import BacktestConfig, run_backtest
 from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
+from src.recommender import recommend_top_stocks
 from src.scanner import scan_watchlist
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -40,6 +42,10 @@ app.add_middleware(
 
 # In-memory store for uploaded offline CSV datasets keyed by csv_id
 CSV_STORE: dict[str, dict[str, Any]] = {}
+
+# In-memory TTL cache for optimized Top-5 stock recommendations
+RECOMMENDATION_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
+RECOMMENDATION_TTL_SECONDS = 900.0
 
 
 class BacktestRequest(BaseModel):
@@ -104,6 +110,17 @@ class AnalysisRequest(BaseModel):
     sell_tax_pct: float = 0.10
     slippage_pct: float = 0.00
     csv_id: Optional[str] = None
+
+
+class RecommendationRequest(BaseModel):
+    horizon: str = "short"
+    top_k: int = 5
+    capital: float = 100_000_000.0
+    buy_fee_pct: float = 0.15
+    sell_fee_pct: float = 0.15
+    sell_tax_pct: float = 0.10
+    slippage_pct: float = 0.00
+    force_refresh: bool = False
 
 
 def _resolve_date_window(
@@ -245,6 +262,7 @@ def api_refresh(req: RefreshRequest):
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    RECOMMENDATION_CACHE.clear()
     return {
         "symbol": sym,
         "latestDate": get_latest_date_str(df),
@@ -361,3 +379,48 @@ def api_analysis(req: AnalysisRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/recommendations")
+def api_recommendations(req: RecommendationRequest):
+    horizon = (req.horizon or "short").strip().lower()
+    if horizon not in {"short", "medium", "long"}:
+        horizon = "short"
+    top_k = max(1, min(10, int(req.top_k)))
+    cache_key = (
+        horizon,
+        top_k,
+        round(float(req.capital), 0),
+        round(float(req.buy_fee_pct), 4),
+        round(float(req.sell_fee_pct), 4),
+        round(float(req.sell_tax_pct), 4),
+        round(float(req.slippage_pct), 4),
+    )
+
+    now = time.monotonic()
+    if not req.force_refresh and cache_key in RECOMMENDATION_CACHE:
+        cached_ts, cached_payload = RECOMMENDATION_CACHE[cache_key]
+        if now - cached_ts < RECOMMENDATION_TTL_SECONDS:
+            return cached_payload
+
+    cfg = BacktestConfig(
+        initial_capital=req.capital,
+        buy_fee_pct=req.buy_fee_pct,
+        sell_fee_pct=req.sell_fee_pct,
+        sell_tax_pct=req.sell_tax_pct,
+        slippage_pct=req.slippage_pct,
+    )
+    try:
+        payload = recommend_top_stocks(
+            horizon=horizon,
+            top_k=top_k,
+            config=cfg,
+            watchlist_path=WATCHLIST_PATH,
+            cache_dir=CACHE_DIR,
+            force_refresh=req.force_refresh,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi phân tích đề xuất cổ phiếu: {exc}") from exc
+
+    RECOMMENDATION_CACHE[cache_key] = (now, payload)
+    return payload

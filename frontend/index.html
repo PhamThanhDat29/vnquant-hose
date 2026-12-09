@@ -388,6 +388,55 @@
           <!-- Rendered by JS -->
         </div>
 
+        <!-- Đề xuất Top 5 Cổ phiếu Tiềm năng (Tối ưu hóa Ngắn / Trung / Dài hạn) -->
+        <div id="tab1-recommendations-card" class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-blue-50 text-[#2563EB]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+              </span>
+              <h2 class="text-sm font-bold text-[#0F172A]">Đề xuất Top 5 Cổ phiếu Tiềm năng (Phân tích Tối ưu hóa)</h2>
+              <span id="rec-meta-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">Đang tải...</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+                <button type="button" id="rec-btn-short" onclick="selectRecommendationHorizon('short')"
+                  class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">Ngắn hạn (3T)</button>
+                <button type="button" id="rec-btn-medium" onclick="selectRecommendationHorizon('medium')"
+                  class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Trung hạn (1N)</button>
+                <button type="button" id="rec-btn-long" onclick="selectRecommendationHorizon('long')"
+                  class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Dài hạn (3N)</button>
+              </div>
+
+              <button type="button" id="rec-refresh-btn" onclick="loadRecommendations(state.recHorizon, true)"
+                class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 transition">
+                <svg id="rec-refresh-icon" class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>Phân tích lại</span>
+              </button>
+
+              <button type="button" id="rec-toggle-btn" onclick="toggleRecommendationsPanel()"
+                class="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-xs font-semibold text-[#475569] transition">
+                Thu gọn
+              </button>
+            </div>
+          </div>
+
+          <div id="rec-panel-body" class="mt-3 space-y-3">
+            <p id="rec-horizon-desc" class="text-xs text-[#475569]">Đang quét tối ưu hóa trên nhóm cổ phiếu thanh khoản HOSE...</p>
+            <div id="rec-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+              <!-- Populated by JS -->
+            </div>
+            <p class="text-[11px] text-[#64748B] pt-1 border-t border-slate-100">
+              Đề xuất được xếp hạng định lượng tự động từ dữ liệu lịch sử tối ưu hóa trên nhóm cổ phiếu thanh khoản HOSE, chỉ mang tính tham khảo kỹ thuật — không phải khuyến nghị đầu tư.
+            </p>
+          </div>
+        </div>
+
         <!-- Biểu đồ 1: Candlestick + Indicators + Signals -->
         <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -988,6 +1037,9 @@
       patternMode: 'seasonal',
       lastPatternResult: null,
       lastAnalysisResult: null,
+      recHorizon: 'short',
+      recCache: {},
+      recCollapsed: false,
       sidebarCollapsed: false,
       paramTimer: null
     };
@@ -3062,6 +3114,214 @@
     }
 
     // =========================================================================
+    // 10. TOP-5 OPTIMIZED STOCK RECOMMENDATIONS (TAB 1)
+    // =========================================================================
+    function toggleRecommendationsPanel() {
+      state.recCollapsed = !state.recCollapsed;
+      const body = document.getElementById('rec-panel-body');
+      const btn = document.getElementById('rec-toggle-btn');
+      body.classList.toggle('hidden', state.recCollapsed);
+      btn.textContent = state.recCollapsed ? 'Mở rộng' : 'Thu gọn';
+    }
+
+    function syncRecommendationHorizonButtons(horizon) {
+      ['short', 'medium', 'long'].forEach(h => {
+        const btn = document.getElementById(`rec-btn-${h}`);
+        if (!btn) return;
+        btn.className = h === horizon
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
+          : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
+    }
+
+    function selectRecommendationHorizon(horizon) {
+      state.recHorizon = horizon;
+      syncRecommendationHorizonButtons(horizon);
+      if (state.recCollapsed) toggleRecommendationsPanel();
+      if (state.recCache[horizon]) {
+        renderRecommendations(state.recCache[horizon]);
+      } else {
+        loadRecommendations(horizon, false);
+      }
+    }
+
+    async function loadRecommendations(horizon = state.recHorizon, forceRefresh = false) {
+      state.recHorizon = horizon;
+      syncRecommendationHorizonButtons(horizon);
+      readSidebarConfig();
+
+      const grid = document.getElementById('rec-cards-grid');
+      const badge = document.getElementById('rec-meta-badge');
+      const icon = document.getElementById('rec-refresh-icon');
+      const btn = document.getElementById('rec-refresh-btn');
+
+      if (icon) icon.classList.add('animate-spin');
+      if (btn) btn.disabled = true;
+      if (badge) badge.textContent = 'Đang tối ưu hóa...';
+      if (grid && !state.recCache[horizon]) {
+        grid.innerHTML = Array.from({ length: 5 }, () => `
+          <div class="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 animate-pulse space-y-2.5">
+            <div class="h-4 w-24 bg-slate-200 rounded"></div>
+            <div class="h-6 w-28 bg-slate-200 rounded"></div>
+            <div class="h-16 bg-slate-200 rounded"></div>
+            <div class="h-8 bg-slate-200 rounded"></div>
+          </div>
+        `).join('');
+      }
+
+      try {
+        const data = await apiJson('/api/recommendations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            horizon,
+            top_k: 5,
+            capital: state.capital,
+            buy_fee_pct: state.buyFeePct,
+            sell_fee_pct: state.sellFeePct,
+            sell_tax_pct: state.sellTaxPct,
+            slippage_pct: state.slippagePct,
+            force_refresh: forceRefresh
+          })
+        });
+        state.recCache[horizon] = data;
+        if (state.recHorizon === horizon) {
+          renderRecommendations(data);
+        }
+        if (forceRefresh) {
+          showToast(`Đã cập nhật Top 5 ${data.horizonLabel} (${data.totalEvaluations} lượt tối ưu).`, 'success');
+        }
+      } catch (err) {
+        if (badge) badge.textContent = 'Lỗi phân tích';
+        if (grid) {
+          grid.innerHTML = `<div class="col-span-full text-xs text-[#DC2626] bg-[#FEE2E2]/50 border border-red-200 rounded-lg p-3">Không thể tải đề xuất Top 5: ${escHtml(err.message)}</div>`;
+        }
+      } finally {
+        if (icon) icon.classList.remove('animate-spin');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function renderRecommendations(data) {
+      const grid = document.getElementById('rec-cards-grid');
+      const desc = document.getElementById('rec-horizon-desc');
+      const badge = document.getElementById('rec-meta-badge');
+      if (!data || !data.recommendations) return;
+
+      badge.textContent = `${data.universeCount} mã • ${data.totalEvaluations} cấu hình • ${data.elapsedMs}ms`;
+      desc.textContent = data.description;
+
+      const items = data.recommendations;
+      if (!items.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-[#475569]">Chưa có mã cổ phiếu phù hợp.</div>`;
+        return;
+      }
+
+      grid.innerHTML = items.map((item, idx) => {
+        const sigCls = item.signal === 'MUA'
+          ? 'bg-[#DCFCE7] text-[#16A34A] border border-green-300'
+          : item.signal === 'BÁN'
+            ? 'bg-[#FEE2E2] text-[#DC2626] border border-red-300'
+            : 'bg-slate-100 text-[#475569] border border-slate-300';
+        const retCls = item.totalRet >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        const dayCls = item.dayChgPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        const oosCls = item.oosRetPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        return `
+          <div class="rounded-xl border ${idx === 0 ? 'border-blue-300 bg-blue-50/20' : 'border-[#E2E8F0] bg-[#F8FAFC]/60'} p-3.5 flex flex-col justify-between gap-2.5 hover:border-blue-300 transition">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-blue-100 text-[#2563EB]">#${item.rank}</span>
+                  <span class="text-base font-bold text-[#0F172A]">${escHtml(item.symbol)}</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${sigCls}">${escHtml(item.signal)}</span>
+                  <span class="text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[#0F172A]">${Number(item.score).toFixed(0)}đ</span>
+                </div>
+              </div>
+
+              <div class="flex items-baseline justify-between gap-2 border-b border-slate-200/70 pb-2">
+                <div>
+                  <span class="text-sm font-bold font-mono-num text-[#0F172A]">${fmtVND(item.latestClose)}</span>
+                  <span class="text-[11px] font-mono-num font-semibold ml-1 ${dayCls}">${fmtPct(item.dayChgPct)}</span>
+                </div>
+                <span class="text-[10px] font-mono-num text-[#475569]">SL -7%: ${fmtVND(item.stopLoss)}</span>
+              </div>
+
+              <div class="bg-white rounded-lg border border-[#E2E8F0] p-2.5 space-y-1">
+                <div class="flex items-baseline justify-between gap-1">
+                  <span class="text-[11px] text-[#475569]">Lợi nhuận tối ưu</span>
+                  <span class="text-sm font-bold font-mono-num ${retCls}">${fmtPct(item.totalRet)}</span>
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-[#475569]">
+                  <span>Buy &amp; Hold:</span>
+                  <span class="font-mono-num font-semibold">${fmtPct(item.bhRet)}</span>
+                </div>
+                <div class="text-[11px] font-semibold text-[#2563EB] truncate" title="${escHtml(item.bestStrategyName)} (${escHtml(item.paramsLabel)})">
+                  ${escHtml(item.bestStrategyName)} • ${escHtml(item.paramsLabel)}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
+                  <span class="text-[#475569]">Win:</span>
+                  <span class="font-mono-num font-bold text-[#0F172A]">${Number(item.winRate).toFixed(0)}%</span>
+                </div>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
+                  <span class="text-[#475569]">MaxDD:</span>
+                  <span class="font-mono-num font-bold text-[#DC2626]">${fmtPct(item.maxDd, false)}</span>
+                </div>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
+                  <span class="text-[#475569]">OOS:</span>
+                  <span class="font-mono-num font-bold ${oosCls}">${fmtPct(item.oosRetPct)}</span>
+                </div>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
+                  <span class="text-[#475569]">Số lệnh:</span>
+                  <span class="font-mono-num font-bold text-[#0F172A]">${item.tradeCount}</span>
+                </div>
+              </div>
+
+              <p class="text-[11px] text-[#475569] leading-snug line-clamp-3" title="${escHtml(item.reason)}">
+                ${escHtml(item.reason)}
+              </p>
+            </div>
+
+            <button type="button" onclick="applyRecommendation(${idx})"
+              class="w-full py-1.5 px-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-[11px] font-semibold shadow-sm transition">
+              Áp dụng &amp; Xem biểu đồ
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyRecommendation(idx) {
+      const data = state.recCache[state.recHorizon];
+      const item = data?.recommendations?.[idx];
+      if (!item) return;
+
+      if (state.dataSource === 'csv') setDataSource('api');
+      state.symbol = item.symbol;
+      document.getElementById('symbol-input').value = item.symbol;
+
+      state.resolution = item.resolution || 'D';
+      state.startDate = item.startDate || '';
+      state.endDate = item.endDate || '';
+      document.getElementById('start-date').value = state.startDate;
+      document.getElementById('end-date').value = state.endDate;
+
+      state.strategy = item.bestStrategy;
+      state.params[item.bestStrategy] = { ...state.params[item.bestStrategy], ...item.params };
+      document.getElementById('strategy-select').value = item.bestStrategy;
+
+      syncChartToolbarUI();
+      renderStrategyParams();
+      renderQuickTickers();
+      runBacktestFlow();
+      showToast(`Đã nạp ${item.symbol} với chiến lược ${item.bestStrategyName} (${item.paramsLabel}).`, 'success');
+    }
+
+    // =========================================================================
     // 8. BOOTSTRAP ON LOAD
     // =========================================================================
     window.addEventListener('resize', resizeCharts);
@@ -3069,6 +3329,7 @@
       renderQuickTickers();
       renderStrategyParams();
       await loadWatchlistFromServer();
+      loadRecommendations('short', false);
       await runBacktestFlow();
       runWatchlistScan(false);
     });

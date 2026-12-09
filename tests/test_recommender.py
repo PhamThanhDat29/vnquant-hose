@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.data_loader import VN_TZ, resample_ohlcv
+from src.engine import BacktestConfig, run_backtest
+from src.recommender import HORIZON_SPECS, recommend_top_stocks
+
+
+def _build_universe_dfs(n: int = 1050) -> dict[str, pd.DataFrame]:
+    dates = pd.date_range("2022-11-01", periods=n, freq="B", tz=VN_TZ)
+    profiles = {
+        "VNINDEX": (1_200.0, 0.0002, 0.008, 11),
+        "FPT": (60_000.0, 0.0007, 0.016, 21),
+        "VCB": (70_000.0, 0.0004, 0.012, 31),
+        "HPG": (22_000.0, 0.0005, 0.022, 41),
+        "MWG": (45_000.0, 0.0006, 0.020, 51),
+        "SSI": (28_000.0, 0.0008, 0.024, 61),
+        "TCB": (24_000.0, 0.0005, 0.018, 71),
+        "MBB": (19_000.0, 0.0006, 0.017, 81),
+        "ACB": (21_000.0, 0.0004, 0.014, 91),
+    }
+
+    out: dict[str, pd.DataFrame] = {}
+    for sym, (base, drift, vol_std, seed) in profiles.items():
+        rng = np.random.default_rng(seed)
+        rets = rng.normal(drift, vol_std, size=n)
+        # Add mild cyclical swing so momentum and pullback strategies trigger regularly
+        closes = np.empty(n, dtype=float)
+        px = base
+        for i in range(n):
+            cyc = 0.004 * math.sin(i / 14.0)
+            px = max(500.0, px * (1.0 + rets[i] + cyc))
+            closes[i] = round(px, 2)
+        out[sym] = pd.DataFrame(
+            {
+                "date": dates,
+                "open": np.round(closes * 0.997, 2),
+                "high": np.round(closes * 1.016, 2),
+                "low": np.round(closes * 0.984, 2),
+                "close": closes,
+                "volume": np.full(n, 2_000_000.0, dtype=float),
+            }
+        )
+    return out
+
+
+@pytest.mark.parametrize("horizon", ["short", "medium", "long"])
+def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
+    """Verify Top-5 recommendation ranking, index exclusion, stop-loss math, and exact reproduction."""
+    universe_dfs = _build_universe_dfs(1050)
+    cfg = BacktestConfig(initial_capital=100_000_000.0)
+    res = recommend_top_stocks(
+        horizon=horizon,
+        top_k=5,
+        config=cfg,
+        preloaded_dfs=universe_dfs,
+    )
+
+    assert res["horizon"] == horizon
+    assert res["resolution"] == HORIZON_SPECS[horizon]["resolution"]
+    recs = res["recommendations"]
+    assert len(recs) == 5
+    assert "VNINDEX" not in [r["symbol"] for r in recs]
+    assert [r["rank"] for r in recs] == [1, 2, 3, 4, 5]
+
+    scores = [r["score"] for r in recs]
+    assert scores == sorted(scores, reverse=True)
+
+    for r in recs:
+        assert r["reason"]
+        assert r["signal"] in {"MUA", "BÁN", "GIỮ"}
+        assert r["stopLoss"] == pytest.approx(round(r["latestClose"] * 0.93, 2), abs=0.01)
+
+    # Re-running run_backtest directly on the #1 pick reproduces its exact totalRet
+    top1 = recs[0]
+    res_df = resample_ohlcv(universe_dfs[top1["symbol"]], top1["resolution"])
+    run_cfg = BacktestConfig(
+        initial_capital=cfg.initial_capital,
+        buy_fee_pct=cfg.buy_fee_pct,
+        sell_fee_pct=cfg.sell_fee_pct,
+        sell_tax_pct=cfg.sell_tax_pct,
+        slippage_pct=cfg.slippage_pct,
+        resolution=top1["resolution"],
+    )
+    direct = run_backtest(
+        df=res_df,
+        strategy_key=top1["bestStrategy"],
+        params=top1["params"],
+        start_date=top1["startDate"],
+        end_date=top1["endDate"],
+        config=run_cfg,
+    )
+    assert round(float(direct["kpis"]["totalRet"]), 2) == pytest.approx(top1["totalRet"], abs=0.01)
