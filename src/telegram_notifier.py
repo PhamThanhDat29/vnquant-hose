@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import html
 import os
+import threading
 from pathlib import Path
 from typing import Any, Optional, Union
 
 import requests
 
 TELEGRAM_API_BASE = "https://api.telegram.org"
+_BOT_PROFILE_LOCK = threading.Lock()
+_BOT_PROFILE_CACHE: dict[str, dict[str, Any]] = {}
 
 
 class TelegramError(RuntimeError):
@@ -104,6 +107,7 @@ def send_telegram_message(
     chat_id: Optional[str] = None,
     parse_mode: str = "HTML",
     timeout: int = 15,
+    reply_to_message_id: Optional[int] = None,
 ) -> dict[str, Any]:
     """Send one or more Telegram messages using Bot API sendMessage."""
     token, cid = get_telegram_credentials(bot_token=bot_token, chat_id=chat_id)
@@ -119,16 +123,20 @@ def send_telegram_message(
         raise TelegramError("Nội dung tin nhắn trống.")
 
     url = f"{TELEGRAM_API_BASE}/bot{token}/sendMessage"
-    for chunk in chunks:
+    for idx, chunk in enumerate(chunks):
+        req_payload: dict[str, Any] = {
+            "chat_id": cid,
+            "text": chunk,
+            "parse_mode": parse_mode,
+            "disable_web_page_preview": True,
+        }
+        if idx == 0 and reply_to_message_id is not None:
+            req_payload["reply_to_message_id"] = int(reply_to_message_id)
+            req_payload["allow_sending_without_reply"] = True
         try:
             resp = requests.post(
                 url,
-                json={
-                    "chat_id": cid,
-                    "text": chunk,
-                    "parse_mode": parse_mode,
-                    "disable_web_page_preview": True,
-                },
+                json=req_payload,
                 timeout=timeout,
             )
             data = resp.json()
@@ -210,6 +218,63 @@ def send_telegram_chat_action(
         pass
 
 
+def get_telegram_bot_profile(
+    bot_token: Optional[str] = None, timeout: int = 10
+) -> dict[str, Any]:
+    """Fetch and cache Bot identity (id, username, inline support) via Telegram getMe."""
+    token, _ = get_telegram_credentials(bot_token=bot_token)
+    if not token:
+        return {}
+    with _BOT_PROFILE_LOCK:
+        if token in _BOT_PROFILE_CACHE:
+            return _BOT_PROFILE_CACHE[token]
+    try:
+        resp = requests.get(f"{TELEGRAM_API_BASE}/bot{token}/getMe", timeout=timeout)
+        data = resp.json() if resp.ok else {}
+        res = data.get("result") or {}
+        if data.get("ok") and res:
+            profile = {
+                "id": int(res.get("id", 0)),
+                "username": str(res.get("username", "")),
+                "firstName": str(res.get("first_name", "")),
+                "supportsInlineQueries": bool(res.get("supports_inline_queries", False)),
+            }
+            with _BOT_PROFILE_LOCK:
+                _BOT_PROFILE_CACHE[token] = profile
+            return profile
+    except Exception:
+        pass
+    return {}
+
+
+def answer_telegram_inline_query(
+    inline_query_id: str,
+    results: list[dict[str, Any]],
+    bot_token: Optional[str] = None,
+    cache_time: int = 30,
+    timeout: int = 10,
+) -> dict[str, Any]:
+    """Respond to an @bot inline query inside any Telegram chat."""
+    token, _ = get_telegram_credentials(bot_token=bot_token)
+    if not token or not inline_query_id:
+        return {"ok": False}
+    try:
+        resp = requests.post(
+            f"{TELEGRAM_API_BASE}/bot{token}/answerInlineQuery",
+            json={
+                "inline_query_id": inline_query_id,
+                "results": results,
+                "cache_time": int(cache_time),
+                "is_personal": False,
+            },
+            timeout=timeout,
+        )
+        data = resp.json()
+        return {"ok": bool(resp.ok and data.get("ok"))}
+    except Exception:
+        return {"ok": False}
+
+
 def set_telegram_webhook(
     webhook_url: str,
     bot_token: Optional[str] = None,
@@ -227,7 +292,7 @@ def set_telegram_webhook(
     payload: dict[str, Any] = {
         "url": clean_url,
         "drop_pending_updates": False,
-        "allowed_updates": ["message", "edited_message"],
+        "allowed_updates": ["message", "edited_message", "inline_query"],
     }
     if secret_token and secret_token.strip():
         payload["secret_token"] = secret_token.strip()
@@ -293,9 +358,11 @@ def set_telegram_bot_commands(
         {"command": "trunghan", "description": "Top 5 VN100 Trung hạn (1 năm)"},
         {"command": "daihan", "description": "Top 5 VN100 Dài hạn (3 năm)"},
         {"command": "gia", "description": "Xem giá & kỹ thuật 1 mã (VD: /gia FPT)"},
-        {"command": "toiuu", "description": "Tìm chiến lược tối ưu & điểm mua/bán (VD: /toiuu HPG)"},
+        {"command": "toiuu", "description": "Chiến lược tối ưu & điểm mua/bán (VD: /toiuu HPG)"},
         {"command": "dudoan", "description": "Mẫu hình quá khứ & dự phóng (VD: /dudoan VCB)"},
-        {"command": "vimo", "description": "Bối cảnh Vĩ mô, Khối ngoại & Tin nóng thị trường"},
+        {"command": "vimo", "description": "Vĩ mô, Khối ngoại, Chính sách Mỹ-VN & Tin nóng"},
+        {"command": "chinhsach", "description": "Chính sách Tiền tệ & Tài khóa Mỹ - Việt Nam"},
+        {"command": "hanghoa", "description": "Hàng hóa, Vàng, Crypto & Ngành thế giới"},
         {"command": "quet", "description": "Quét tín hiệu Watchlist hiện tại"},
         {"command": "help", "description": "Xem hướng dẫn & các câu hỏi mẫu"},
     ]
@@ -450,16 +517,20 @@ def format_macro_market_message(
     snapshot: dict[str, Any],
     app_url: str = "https://vnquant-hose.onrender.com",
 ) -> str:
-    """Format real-time Global/VN Macro, VN100 breadth/foreign flow & news into Telegram HTML."""
+    """Format real-time Gov Policy, Global Sectors, Commodities, Crypto, VN100 & News into Telegram HTML."""
     reg = snapshot.get("regime") or {}
     idx = snapshot.get("vnindex") or {}
     mkt = snapshot.get("market") or {}
     vcb = snapshot.get("vcbFx") or {}
     macro = snapshot.get("macro") or {}
+    gov = snapshot.get("govPolicy") or {}
+    comms = snapshot.get("commodities") or {}
+    crypto = snapshot.get("crypto") or {}
+    sectors = snapshot.get("globalSectors") or {}
     news = snapshot.get("news") or {}
 
     lines: list[str] = [
-        f"<b>🌍 VNQuant — VĨ MÔ &amp; THỊ TRƯỜNG THỜI GIAN THỰC</b>",
+        f"<b>🌍 VNQuant — VĨ MÔ, CHÍNH SÁCH &amp; LIÊN THỊ TRƯỜNG</b>",
         f"<i>Cập nhật: {html.escape(str(snapshot.get('updatedAt', '')))}</i>\n",
         f"• <b>Chế độ thị trường:</b> <b>{html.escape(str(reg.get('label', '')))}</b> "
         f"(Điểm <b>{float(reg.get('score', 50)):.0f}/100</b> — Giải ngân tối đa <b>{int(reg.get('recommendedMaxNavPct', 90))}% NAV</b>)",
@@ -485,23 +556,64 @@ def format_macro_market_message(
         if top_s:
             lines.append(f"  ↳ Bán ròng mạnh: {top_s}")
 
-    macro_parts: list[str] = []
+    # Policy & Rates
+    us_ind = gov.get("usIndicators") or {}
+    pol_parts: list[str] = []
+    if us_ind.get("fedFunds"):
+        pol_parts.append(f"FedFunds: <code>{us_ind['fedFunds']['value']:.2f}%</code>")
+    if us_ind.get("usCpiYoY"):
+        pol_parts.append(f"CPI Mỹ: <code>{us_ind['usCpiYoY']['value']:.2f}%</code> YoY")
+    if us_ind.get("yieldCurve10y2y"):
+        yc = us_ind["yieldCurve10y2y"]
+        pol_parts.append(f"10Y-2Y: <code>{yc['value']:+.2f}%</code>")
     if vcb:
-        macro_parts.append(f"USD VCB: <code>{float(vcb.get('sell', 0)):,.0f}đ</code>")
-    for k in ("dxy", "us10y", "sp500", "brent", "gold"):
+        pol_parts.append(f"USD VCB: <code>{float(vcb.get('sell', 0)):,.0f}đ</code>")
+    for k in ("dxy", "us10y", "sp500", "vix", "vnm_etf"):
         it = macro.get(k)
         if it:
-            macro_parts.append(
+            pol_parts.append(
                 f"{html.escape(str(it['label']))}: <code>{it['price']}</code> ({float(it['chg20dPct']):+.1f}%/1T)"
             )
-    if macro_parts:
-        lines.append("\n<b>📊 Chỉ báo Vĩ mô &amp; Quốc tế:</b>")
-        for mp in macro_parts:
+    if pol_parts:
+        lines.append("\n<b>🏛️ Chính sách Mỹ-VN, Tỷ giá &amp; Vĩ mô:</b>")
+        for mp in pol_parts:
             lines.append(f"• {mp}")
 
-    news_items = (news.get("items") or [])[:4]
+    # Commodities & Crypto
+    comm_parts: list[str] = []
+    for grp, keys in ((comms, ("brent", "wti", "gold", "silver", "copper")), (crypto, ("btc", "eth"))):
+        for k in keys:
+            it = grp.get(k)
+            if it:
+                comm_parts.append(f"{html.escape(str(it['label']))}: <code>${it['price']}</code> ({float(it['chg20dPct']):+.1f}%/1T)")
+    if not comm_parts:
+        for k in ("brent", "gold"):
+            it = macro.get(k)
+            if it:
+                comm_parts.append(f"{html.escape(str(it['label']))}: <code>${it['price']}</code> ({float(it['chg20dPct']):+.1f}%/1T)")
+    if comm_parts:
+        lines.append("\n<b>🛢️ Hàng hóa, Vàng &amp; Crypto:</b>")
+        lines.append("• " + " | ".join(comm_parts))
+
+    # Global Sector Peers
+    if sectors:
+        sec_parts = [
+            f"{html.escape(str(it['symbol']))}: <b>{float(it['chg20dPct']):+.1f}%</b>"
+            for it in sectors.values()
+        ]
+        lines.append("\n<b>🌐 Cổ phiếu cùng ngành Thế giới (1 tháng):</b>")
+        lines.append("• " + " | ".join(sec_parts))
+
+    gov_heads = (gov.get("vnHeadlines") or [])[:2] + (gov.get("usHeadlines") or [])[:2]
+    if gov_heads:
+        lines.append("\n<b>📜 Tin Chính phủ VN &amp; Fed/Bộ Tài chính Mỹ:</b>")
+        for ni in gov_heads:
+            tag = "🟢" if ni.get("sentiment") == "Tích cực" else ("🔴" if ni.get("sentiment") == "Thận trọng" else "⚪")
+            lines.append(f"• {tag} [{html.escape(str(ni.get('source', '')))}] {html.escape(str(ni.get('title', '')))}")
+
+    news_items = (news.get("items") or [])[:3]
     if news_items:
-        lines.append(f"\n<b>📰 Tin nóng thị trường ({html.escape(str(news.get('sentimentLabel', 'Trung tính')))}):</b>")
+        lines.append(f"\n<b>📰 Tin thị trường ({html.escape(str(news.get('sentimentLabel', 'Trung tính')))}):</b>")
         for ni in news_items:
             tag = "🟢" if ni.get("sentiment") == "Tích cực" else ("🔴" if ni.get("sentiment") == "Thận trọng" else "⚪")
             lines.append(f"• {tag} [{html.escape(str(ni.get('source', '')))}] {html.escape(str(ni.get('title', '')))}")

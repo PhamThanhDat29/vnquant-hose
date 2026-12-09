@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from src.ai_analyst import ai_env_status, generate_ai_macro_brief
 from src.data_loader import (
     DataLoaderError,
     get_latest_date_str,
@@ -23,18 +24,23 @@ from src.data_loader import (
     resample_ohlcv,
 )
 from src.engine import BacktestConfig, run_backtest
-from src.macro_market import get_macro_market_snapshot
+from src.macro_market import (
+    fetch_symbol_live_news,
+    get_macro_market_snapshot,
+    get_symbol_sector_info,
+)
 from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import recommend_top_stocks
 from src.scanner import scan_watchlist
 from src.strategies import get_strategy
-from src.telegram_bot import process_telegram_update
+from src.telegram_bot import generate_bot_reply, process_telegram_update
 from src.telegram_notifier import (
     TelegramError,
     detect_latest_chat_id,
     format_recommendations_message,
     format_scanner_message,
+    get_telegram_bot_profile,
     get_telegram_credentials,
     get_telegram_webhook_info,
     send_telegram_message,
@@ -155,6 +161,10 @@ class TelegramWebhookSetupRequest(BaseModel):
 class TelegramTestRequest(BaseModel):
     bot_token: Optional[str] = None
     chat_id: Optional[str] = None
+
+
+class AiAskRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=600)
 
 
 class TelegramAlertRequest(BaseModel):
@@ -510,9 +520,65 @@ def _get_or_compute_recommendations(
 @app.get("/api/macro-market")
 def api_macro_market(force_refresh: bool = False):
     try:
-        return get_macro_market_snapshot(cache_dir=CACHE_DIR, force_refresh=force_refresh)
+        snap = get_macro_market_snapshot(cache_dir=CACHE_DIR, force_refresh=force_refresh)
+        return {
+            **snap,
+            "aiBrief": generate_ai_macro_brief(snap, env_path=BASE_DIR / ".env"),
+            "aiStatus": ai_env_status(env_path=BASE_DIR / ".env"),
+        }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi tải dữ liệu vĩ mô & thị trường: {exc}") from exc
+
+
+@app.get("/api/symbol-intel/{symbol}")
+def api_symbol_intel(symbol: str):
+    sym = (symbol or "").strip().upper()
+    if not sym:
+        raise HTTPException(status_code=400, detail="Thiếu mã cổ phiếu.")
+    try:
+        snap = get_macro_market_snapshot(cache_dir=CACHE_DIR, force_refresh=False)
+        sec = get_symbol_sector_info(sym)
+        sectors = snap.get("globalSectors") or {}
+        macro = snap.get("macro") or {}
+        peer_etf = sectors.get(sec["globalPeerKey"]) or macro.get(sec["globalPeerKey"])
+        sym_rt = ((snap.get("market") or {}).get("perSymbol") or {}).get(sym)
+        news_items = fetch_symbol_live_news(sym, limit=5)
+        return {
+            "symbol": sym,
+            "sector": sec,
+            "globalPeerEtf": peer_etf,
+            "realtime": sym_rt,
+            "news": news_items,
+            "regime": snap.get("regime"),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tải thông tin ngành & tin tức mã {sym}: {exc}") from exc
+
+
+@app.get("/api/ai/status")
+def api_ai_status():
+    return ai_env_status(env_path=BASE_DIR / ".env")
+
+
+@app.post("/api/ai/ask")
+def api_ai_ask(req: AiAskRequest):
+    try:
+        ans_html = generate_bot_reply(
+            req.question,
+            get_recommendations_fn=lambda h: _get_or_compute_recommendations(horizon=h, top_k=5),
+            get_macro_fn=lambda: get_macro_market_snapshot(cache_dir=CACHE_DIR),
+            cache_dir=CACHE_DIR,
+            watchlist_path=WATCHLIST_PATH,
+            app_url=_resolve_public_url(),
+            env_path=BASE_DIR / ".env",
+        )
+        return {
+            "question": req.question,
+            "answerHtml": ans_html,
+            "aiStatus": ai_env_status(env_path=BASE_DIR / ".env"),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi xử lý câu hỏi phân tích: {exc}") from exc
 
 
 @app.post("/api/recommendations")
@@ -775,6 +841,10 @@ async def api_telegram_webhook(request: Request):
         return {"ok": True}
 
     app_url = _resolve_public_url()
+    try:
+        bot_profile = get_telegram_bot_profile()
+    except Exception:
+        bot_profile = {}
     threading.Thread(
         target=process_telegram_update,
         kwargs={
@@ -784,6 +854,8 @@ async def api_telegram_webhook(request: Request):
             "cache_dir": CACHE_DIR,
             "watchlist_path": WATCHLIST_PATH,
             "app_url": app_url,
+            "bot_username": bot_profile.get("username") or None,
+            "bot_id": bot_profile.get("id") or None,
         },
         daemon=True,
     ).start()

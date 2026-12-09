@@ -276,11 +276,39 @@ def test_generate_bot_reply_covers_all_app_data_intents():
     }
     macro_reply1 = generate_bot_reply("/vimo", get_macro_fn=lambda: mock_macro)
     macro_reply2 = generate_bot_reply("Khối ngoại hôm nay mua bán gì?", get_macro_fn=lambda: mock_macro)
-    assert "VĨ MÔ &amp; THỊ TRƯỜNG" in macro_reply1
+    assert "VĨ MÔ" in macro_reply1
     assert "90% NAV" in macro_reply1 and "FPT(+120.0tỷ)" in macro_reply2
 
+    # 7b. Policy, Commodities/Crypto & Deep Stock Analysis
+    rich_macro = {
+        **mock_macro,
+        "govPolicy": {
+            "usIndicators": {
+                "fedFunds": {"value": 3.88, "date": "2026-11-01"},
+                "usCpiYoY": {"value": 2.65, "prev": 2.75, "date": "2026-10-01"},
+                "yieldCurve10y2y": {"value": 0.18, "inverted": False, "date": "2026-12-08"},
+            },
+            "vnHeadlines": [{"source": "NHNN", "title": "NHNN giữ ổn định lãi suất điều hành", "sentiment": "Tích cực"}],
+            "usHeadlines": [{"source": "Fed Monetary", "title": "FOMC statement", "sentiment": "Trung tính"}],
+        },
+        "commodities": {"gold": {"label": "Vàng", "price": 2700.0, "dayChgPct": 0.5, "chg20dPct": 3.2}},
+        "crypto": {"btc": {"label": "Bitcoin", "price": 50000.0, "dayChgPct": 1.2, "chg20dPct": 6.5}},
+        "globalSectors": {"xlk": {"symbol": "XLK", "label": "Công nghệ Mỹ (XLK)", "price": 159.5, "dayChgPct": 0.4, "chg20dPct": 4.1}},
+    }
+    pol_reply = generate_bot_reply("Chính sách tiền tệ Fed và NHNN thế nào?", get_macro_fn=lambda: rich_macro, use_ai=False)
+    assert "3.88%" in pol_reply and "NHNN" in pol_reply
+    hh_reply = generate_bot_reply("/hanghoa", get_macro_fn=lambda: rich_macro, use_ai=False)
+    assert "50,000.00" in hh_reply and "XLK" in hh_reply
+    deep_fpt = generate_bot_reply(
+        "Phân tích FPT và cổ phiếu cùng ngành thế giới",
+        get_macro_fn=lambda: rich_macro,
+        load_data_fn=_mock_loader,
+        use_ai=False,
+    )
+    assert "PHÂN TÍCH ĐA CHIỀU — FPT" in deep_fpt and "XLK" in deep_fpt
+
     # 8. Unrelated fallback
-    fb_reply = generate_bot_reply("Hôm nay thời tiết thế nào?")
+    fb_reply = generate_bot_reply("Hôm nay thời tiết thế nào?", use_ai=False)
     assert "/top5" in fb_reply and "/gia FPT" in fb_reply
 
 
@@ -309,3 +337,46 @@ def test_process_telegram_update_whitelist_and_reply():
         assert res and res["ok"] is True
         # At least sendChatAction + sendMessage called
         assert p_post.call_count >= 2
+
+        # Group chat with unknown negative chat_id must reply when @bot is mentioned
+        p_post.reset_mock()
+        grp_res = process_telegram_update(
+            {
+                "message": {
+                    "message_id": 77,
+                    "chat": {"id": -100999888, "type": "supergroup"},
+                    "text": "@Phimlenh29794_Bot /gia FPT",
+                    "entities": [{"type": "mention", "offset": 0, "length": 18}],
+                }
+            },
+            bot_token="123:ABC",
+            allowed_chat_ids={"1685834846"},
+            bot_username="Phimlenh29794_Bot",
+            bot_id=9249987391,
+            load_data_fn=lambda *a, **kw: df_fpt,
+        )
+        assert grp_res and grp_res["ok"] is True
+        sent_json = p_post.call_args_list[-1].kwargs["json"]
+        assert sent_json["reply_to_message_id"] == 77
+
+        # Group chatter without @mention/command/reply must be ignored
+        ign = process_telegram_update(
+            {"message": {"message_id": 78, "chat": {"id": -100999888, "type": "group"}, "text": "Nói chuyện phiếm"}},
+            bot_token="123:ABC",
+            allowed_chat_ids={"1685834846"},
+            bot_username="Phimlenh29794_Bot",
+            bot_id=9249987391,
+            load_data_fn=lambda *a, **kw: df_fpt,
+        )
+        assert ign and ign["reason"] == "group_not_addressed"
+
+        # Inline query support
+        p_post.reset_mock()
+        iq_res = process_telegram_update(
+            {"inline_query": {"id": "iq123", "query": "/gia FPT"}},
+            bot_token="123:ABC",
+            bot_username="Phimlenh29794_Bot",
+            load_data_fn=lambda *a, **kw: df_fpt,
+        )
+        assert iq_res and iq_res["ok"] is True
+        assert "answerInlineQuery" in p_post.call_args_list[-1].args[0]

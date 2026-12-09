@@ -13,6 +13,8 @@ from src.macro_market import (
     aggregate_vps_vn100_payload,
     compute_macro_regime,
     compute_symbol_macro_adjustment,
+    get_symbol_sector_info,
+    parse_fred_csv,
     parse_rss_headlines,
     parse_vcb_usd_xml,
     parse_yahoo_chart_payload,
@@ -112,6 +114,23 @@ def test_parsers_vcb_yahoo_ssi_and_rss():
     assert news[0]["sentiment"] == "Tích cực"
     assert news[1]["sentiment"] == "Thận trọng"
 
+    atom_bom = """\ufeff<?xml version='1.0' encoding='UTF-8'?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <title>Fed signals rate cut easing outlook</title>
+        <link href="https://www.federalreserve.gov/1" />
+        <updated>2026-12-09T12:00:00Z</updated>
+      </entry>
+    </feed>"""
+    atom_news = parse_rss_headlines(atom_bom, "BLS CPI", limit=3)
+    assert len(atom_news) == 1
+    assert atom_news[0]["link"] == "https://www.federalreserve.gov/1"
+    assert atom_news[0]["sentiment"] == "Tích cực"
+
+    fred_csv = "observation_date,FEDFUNDS\n2026-10-01,3.88\n2026-11-01,.\n2026-12-01,3.63\n"
+    fred_rows = parse_fred_csv(fred_csv)
+    assert fred_rows == [("2026-10-01", 3.88), ("2026-12-01", 3.63)]
+
 
 def test_regime_classification_and_recommender_macro_cap():
     """Verify bullish/neutral/defensive regime scoring and NAV capping in recommend_top_stocks."""
@@ -165,6 +184,17 @@ def test_regime_classification_and_recommender_macro_cap():
     adj_vhm, _, fnet_vhm = compute_symbol_macro_adjustment("VHM", defensive_snap)
     assert adj_fpt > 0 and fnet_fpt == 25.0 and "Khối ngoại" in note_fpt
     assert adj_vhm < 0 and fnet_vhm == -30.0
+
+    # Global peer sector & copper/steel enrichment
+    hpg_sec = get_symbol_sector_info("HPG")
+    assert hpg_sec["globalPeerKey"] == "slx"
+    snap_with_peer = {
+        **defensive_snap,
+        "globalSectors": {"slx": {"symbol": "SLX", "label": "Thép Toàn cầu", "price": 95.0, "chg20dPct": 5.2}},
+        "commodities": {"copper": {"label": "Đồng", "price": 5.6, "chg20dPct": 4.5}},
+    }
+    adj_hpg, note_hpg, _ = compute_symbol_macro_adjustment("HPG", snap_with_peer)
+    assert adj_hpg >= 2.5 and "SLX" in note_hpg
 
     # Verify defensive macro regime caps totalAllocatedNavPct <= 50% in recommend_top_stocks
     n = 360

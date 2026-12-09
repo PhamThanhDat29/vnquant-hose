@@ -8,9 +8,14 @@ from typing import Any, Callable, Optional, Union
 
 import pandas as pd
 
+from src.ai_analyst import answer_with_ai, build_cross_market_brief, get_ai_config
 from src.data_loader import INDEX_SYMBOLS, is_index_symbol, load_data, read_watchlist
 from src.engine import BacktestConfig
-from src.macro_market import get_macro_market_snapshot
+from src.macro_market import (
+    fetch_symbol_live_news,
+    get_macro_market_snapshot,
+    get_symbol_sector_info,
+)
 from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import (
@@ -21,9 +26,11 @@ from src.recommender import (
 from src.scanner import scan_watchlist
 from src.strategies import RSIMeanReversionStrategy, get_strategy
 from src.telegram_notifier import (
+    answer_telegram_inline_query,
     format_macro_market_message,
     format_recommendations_message,
     format_scanner_message,
+    get_telegram_bot_profile,
     get_telegram_credentials,
     send_telegram_chat_action,
     send_telegram_message,
@@ -35,6 +42,8 @@ NON_TICKER_WORDS = {
     "UPCOM", "ALL", "USD", "CHO", "XEM", "HOI", "LAM", "TOT", "HON", "HAY",
     "THE", "SAO", "NHU", "KHI", "VOI", "CUA", "TRONG", "NGAN", "TRUNG", "DAI",
     "HAN", "BOT", "APP", "WEB", "WIN", "MAX", "MIN", "PCT", "LOI", "NHUAN",
+    "FED", "FOMC", "BLS", "CPI", "GDP", "BTC", "ETH", "SOL", "ETF", "VIX", "DXY",
+    "XLF", "XLK", "XLE", "SLX", "XLRE", "XLY", "NHNN", "SBV", "MOF", "WTI",
 }
 
 
@@ -161,19 +170,19 @@ def _compute_stock_snapshot(sym: str, df: pd.DataFrame) -> dict[str, Any]:
 
 def _answer_help_message(app_url: str) -> str:
     return (
-        "<b>🤖 VNQuant Bot — Trợ lý Định lượng Chứng khoán HOSE</b>\n\n"
-        "Tôi kết nối trực tiếp với dữ liệu &amp; bộ máy phân tích của ứng dụng VNQuant "
-        "(giá VNDirect real-time, 14 chiến lược PTKT, tối ưu hóa rổ <b>100 mã VN100</b>, "
-        "và mô hình Mẫu hình Quá khứ).\n\n"
-        "<b>Các lệnh &amp; câu hỏi bạn có thể nhắn ngay:</b>\n"
+        "<b>🤖 VNQuant Bot — Trợ lý Định lượng &amp; Vĩ mô Đa nguồn (HOSE)</b>\n\n"
+        "Tôi kết nối dữ liệu từ <b>VNDirect, SSI/VPS VN100, Fed/BLS/FRED Mỹ, Chính phủ/NHNN/Bộ Tài chính VN, "
+        "Cổ phiếu ngành thế giới (XLF/XLK/XLE/SLX...), Hàng hóa, Vàng &amp; Crypto</b>:\n\n"
+        "<b>Các lệnh &amp; câu hỏi tự nhiên:</b>\n"
         "• <code>/top5</code> hoặc <i>\"ngắn hạn nên mua mã nào?\"</i> → Top 5 VN100 tối ưu (% NAV &amp; vùng mua)\n"
-        "• <code>/trunghan</code> / <code>/daihan</code> → Top 5 VN100 Trung hạn (1N) / Dài hạn (3N)\n"
-        "• <code>/gia FPT</code> hoặc <i>\"giá HPG hôm nay thế nào?\"</i> → Giá, thanh khoản, RSI, xu hướng MA\n"
-        "• <code>/toiuu HPG</code> hoặc <i>\"HPG có nên mua không, khi nào bán?\"</i> → Chiến lược tối ưu #1 &amp; điểm Mua/Bán\n"
-        "• <code>/dudoan VCB</code> hoặc <i>\"mẫu hình quá khứ VCB sắp tới sao?\"</i> → Dự phóng 5–20 phiên\n"
-        "• <i>\"So sánh FPT và MWG\"</i> → Đối chiếu trực tiếp 2 cổ phiếu\n"
-        "• <code>/vimo</code> hoặc <i>\"Vĩ mô, khối ngoại, tỷ giá hôm nay thế nào?\"</i> → Tác động vĩ mô &amp; dòng tiền\n"
-        "• <code>/quet</code> → Quét tín hiệu MUA/BÁN toàn bộ Watchlist\n"
+        "• <code>/chinhsach</code> hoặc <i>\"Chính sách tiền tệ Fed và NHNN thế nào?\"</i> → Lãi suất, CPI, Tỷ giá &amp; Tin Chính phủ\n"
+        "• <code>/hanghoa</code> hoặc <i>\"Giá vàng, dầu, Bitcoin và cổ phiếu ngành Mỹ ra sao?\"</i> → Hàng hóa, Vàng, Crypto &amp; ETF ngành\n"
+        "• <code>/vimo</code> hoặc <i>\"Vĩ mô, khối ngoại hôm nay thế nào?\"</i> → Toàn cảnh Regime Score &amp; dòng tiền\n"
+        "• <code>/gia FPT</code> hoặc <i>\"Phân tích chuyên sâu FPT\"</i> → Giá, Khối ngoại, Ngành thế giới, Tin tức &amp; Dự báo\n"
+        "• <code>/toiuu HPG</code> hoặc <i>\"HPG có nên mua không, khi nào bán?\"</i> → Chiến lược #1 &amp; điểm Mua/Bán\n"
+        "• <code>/dudoan VCB</code> → Mẫu hình quá khứ &amp; xác suất 20 phiên\n"
+        "• <i>\"So sánh FPT và MWG\"</i> • <code>/quet</code> → Watchlist\n"
+        "💡 <i>Trong nhóm chat khác, chỉ cần gõ <code>@Phimlenh29794_Bot</code> + câu hỏi!</i>\n"
         f"\n🌐 Web App: {html.escape(app_url)}"
     )
 
@@ -397,6 +406,250 @@ def _answer_compare_stocks(
     )
 
 
+def _answer_policy_brief(macro_snap: dict[str, Any], app_url: str) -> str:
+    gov = macro_snap.get("govPolicy") or {}
+    us_ind = gov.get("usIndicators") or {}
+    vcb = macro_snap.get("vcbFx") or {}
+    macro = macro_snap.get("macro") or {}
+    reg = macro_snap.get("regime") or {}
+
+    lines: list[str] = [
+        "<b>🏛️ CHÍNH SÁCH TIỀN TỆ &amp; TÀI KHÓA (MỸ — VIỆT NAM)</b>",
+        f"<i>Cập nhật: {html.escape(str(macro_snap.get('updatedAt', '')))}</i>\n",
+        f"• <b>Đánh giá vĩ mô chung:</b> <b>{html.escape(str(reg.get('label', 'TRUNG TÍNH')))}</b> "
+        f"({float(reg.get('score', 50)):.0f}/100 — Trần giải ngân <b>≤ {int(reg.get('recommendedMaxNavPct', 70))}% NAV</b>)",
+    ]
+    us_parts: list[str] = []
+    if us_ind.get("fedFunds"):
+        ff = us_ind["fedFunds"]
+        us_parts.append(f"Lãi suất Fed (FEDFUNDS): <code>{ff['value']:.2f}%</code> ({ff['date']})")
+    if us_ind.get("usCpiYoY"):
+        cpi = us_ind["usCpiYoY"]
+        us_parts.append(f"CPI Mỹ YoY: <code>{cpi['value']:.2f}%</code> (kỳ trước {cpi['prev']:.2f}%)")
+    if us_ind.get("yieldCurve10y2y"):
+        yc = us_ind["yieldCurve10y2y"]
+        st = "Đảo ngược" if yc.get("inverted") else "Bình thường"
+        us_parts.append(f"Đường cong LS 10Y-2Y: <code>{yc['value']:+.2f}%</code> (<i>{st}</i>)")
+    if macro.get("us10y"):
+        u10 = macro["us10y"]
+        us_parts.append(f"Lợi suất TP Mỹ 10Y: <code>{u10['price']}%</code> ({u10['chg20dPct']:+.1f}%/1T)")
+    if macro.get("dxy"):
+        dxy = macro["dxy"]
+        us_parts.append(f"DXY: <code>{dxy['price']}</code> ({dxy['chg20dPct']:+.1f}%/1T)")
+    if vcb:
+        us_parts.append(f"USD/VND Vietcombank bán: <code>{float(vcb.get('sell', 0)):,.0f}đ</code>")
+
+    if us_parts:
+        lines.append("\n<b>📊 Chỉ báo Chính sách &amp; Tỷ giá (FRED / VCB):</b>")
+        for p in us_parts:
+            lines.append(f"• {p}")
+
+    vn_heads = (gov.get("vnHeadlines") or [])[:4]
+    if vn_heads:
+        lines.append("\n<b>🇻🇳 Tin Chính phủ, NHNN &amp; Bộ Tài chính VN:</b>")
+        for it in vn_heads:
+            tag = "🟢" if it.get("sentiment") == "Tích cực" else ("🔴" if it.get("sentiment") == "Thận trọng" else "⚪")
+            lines.append(f"• {tag} {html.escape(str(it.get('title', '')))}")
+
+    us_heads = (gov.get("usHeadlines") or [])[:4]
+    if us_heads:
+        lines.append("\n<b>🇺🇸 Thông cáo Fed, BLS &amp; Bộ Tài chính Mỹ:</b>")
+        for it in us_heads:
+            tag = "🟢" if it.get("sentiment") == "Tích cực" else ("🔴" if it.get("sentiment") == "Thận trọng" else "⚪")
+            lines.append(f"• {tag} [{html.escape(str(it.get('source', '')))}] {html.escape(str(it.get('title', '')))}")
+
+    lines.append(f"\n🌐 Xem đầy đủ trên VNQuant: {html.escape(app_url)}")
+    return "\n".join(lines)
+
+
+def _answer_commodities_crypto_sectors(macro_snap: dict[str, Any], app_url: str) -> str:
+    comms = macro_snap.get("commodities") or {}
+    crypto = macro_snap.get("crypto") or {}
+    sectors = macro_snap.get("globalSectors") or {}
+    macro = macro_snap.get("macro") or {}
+
+    lines: list[str] = [
+        "<b>🛢️ HÀNG HÓA, VÀNG, CRYPTO &amp; CỔ PHIẾU NGÀNH THẾ GIỚI</b>",
+        f"<i>Cập nhật: {html.escape(str(macro_snap.get('updatedAt', '')))}</i>",
+    ]
+    if comms or macro.get("brent") or macro.get("gold"):
+        lines.append("\n<b>⛏️ Thị trường Hàng hóa &amp; Kim loại quý:</b>")
+        src = comms if comms else {k: macro[k] for k in ("brent", "gold") if k in macro}
+        for it in src.values():
+            lines.append(
+                f"• {html.escape(str(it['label']))}: <code>${it['price']}</code> "
+                f"(Ngày {float(it.get('dayChgPct', 0)):+.2f}% | 1T <b>{float(it.get('chg20dPct', 0)):+.1f}%</b>)"
+            )
+
+    if crypto:
+        lines.append("\n<b>₿ Thị trường Crypto (Khẩu vị rủi ro toàn cầu):</b>")
+        for it in crypto.values():
+            lines.append(
+                f"• {html.escape(str(it['label']))}: <code>${it['price']:,.2f}</code> "
+                f"(Ngày {float(it.get('dayChgPct', 0)):+.2f}% | 1T <b>{float(it.get('chg20dPct', 0)):+.1f}%</b>)"
+            )
+
+    if sectors or macro.get("nasdaq") or macro.get("vnm_etf"):
+        lines.append("\n<b>🌐 Cổ phiếu cùng ngành Toàn cầu &amp; ETF (1 tháng):</b>")
+        for it in sectors.values():
+            lines.append(
+                f"• {html.escape(str(it['label']))}: <code>${it['price']}</code> "
+                f"(Ngày {float(it.get('dayChgPct', 0)):+.2f}% | 1T <b>{float(it.get('chg20dPct', 0)):+.1f}%</b>)"
+            )
+        for k in ("sp500", "nasdaq", "vnm_etf", "eem", "vix"):
+            it = macro.get(k)
+            if it:
+                lines.append(
+                    f"• {html.escape(str(it['label']))}: <code>{it['price']}</code> (1T <b>{float(it.get('chg20dPct', 0)):+.1f}%</b>)"
+                )
+
+    lines.append(f"\n🌐 Xem bảng Vĩ mô chi tiết: {html.escape(app_url)}")
+    return "\n".join(lines)
+
+
+def _answer_deep_stock_report(
+    sym: str,
+    df: pd.DataFrame,
+    macro_snap: Optional[dict[str, Any]],
+    news_items: list[dict[str, Any]],
+    app_url: str,
+) -> str:
+    """Comprehensive multi-factor report combining technical optimization, pattern forecast, global peers, foreign flow & news."""
+    snap = _compute_stock_snapshot(sym, df)
+    is_idx = snap["isIndex"]
+    px = _fmt_price(snap["close"], is_idx)
+    sec = get_symbol_sector_info(sym)
+
+    # Best optimization summary
+    ordered = df.sort_values("date").reset_index(drop=True)
+    end_d = pd.Timestamp(ordered["date"].iloc[-1]).strftime("%Y-%m-%d")
+    earliest_d = pd.Timestamp(ordered["date"].iloc[0]).strftime("%Y-%m-%d")
+    start_d = max(earliest_d, (pd.Timestamp(end_d) - pd.DateOffset(years=1)).strftime("%Y-%m-%d"))
+    ana = run_strategy_analysis(
+        df=ordered,
+        symbol=sym,
+        resolution="D",
+        start_date=start_d,
+        end_date=end_d,
+        metric="totalRet",
+        strategy_filter="all",
+        min_trades=1,
+        top_n=1,
+        config=BacktestConfig(initial_capital=100_000_000.0, resolution="D"),
+    )
+    best = ana.get("best") or {}
+    bm = ana.get("benchmark") or {}
+    sig = best.get("nextSignal", "GIỮ")
+    sig_emoji = "🟢 MUA" if sig == "MUA" else ("🔴 BÁN" if sig == "BÁN" else "⚪ GIỮ")
+    rec = None if is_idx else evaluate_stock_for_horizon(sym, ordered, "medium")
+
+    lines: list[str] = [
+        f"<b>🔍 PHÂN TÍCH ĐA CHIỀU — {html.escape(sym.upper())} ({snap['latestDate']})</b>",
+        f"<i>Nhóm ngành: {html.escape(sec['sectorName'])}</i>\n",
+        f"• <b>Giá hiện tại:</b> <code>{px}</code> (<b>{snap['dayChgPct']:+.2f}%</b>) | RSI(14): <code>{snap['rsi14']:.1f}</code> | KL: <b>{snap['volRatio']:.2f}×</b> TB20",
+        f"• <b>Tối ưu 1N ({html.escape(str(best.get('strategyName', '')))}):</b> <b>{sig_emoji}</b> — "
+        f"LN <b>{float(best.get('totalRet', 0)):+.1f}%</b> (B&amp;H {float(bm.get('bhRet', 0)):+.1f}%), Win <b>{float(best.get('winRate', 0)):.0f}%</b>, MaxDD <code>{float(best.get('maxDd', 0)):.1f}%</code>",
+    ]
+    if rec:
+        lines.append(
+            f"• <b>Vùng mua &amp; Cắt lỗ:</b> <code>{_fmt_price(rec['buyPriceLow'])} – {_fmt_price(rec['buyPriceHigh'])}đ</code> | SL -7%: <code>{_fmt_price(rec['stopLoss'])}đ</code>"
+        )
+
+    # Pattern analog 20d
+    try:
+        pat = find_pattern_analogs(df=ordered, window=20, horizon=20, top_k=6, mode="seasonal", seasonal_days=45, symbol=sym)
+        pst = pat.get("summary") or {}
+        lines.append(
+            f"• <b>Dự báo Mẫu hình 20 phiên:</b> Xác suất tăng <b>{float(pst.get('winRateHorizon', 0)):.0f}%</b> • "
+            f"Trung vị <b>{float(pst.get('medianRetHorizon', 0)):+.2f}%</b> (Mục tiêu ~<code>{_fmt_price(pst.get('projectedMedian', snap['close']), is_idx)}</code>)"
+        )
+    except Exception:
+        pass
+
+    # Cross-market, foreign flow & policy
+    if macro_snap:
+        reg = macro_snap.get("regime") or {}
+        mkt = macro_snap.get("market") or {}
+        per_sym = (mkt.get("perSymbol") or {}).get(sym.upper())
+        sectors = macro_snap.get("globalSectors") or {}
+        macro = macro_snap.get("macro") or {}
+        comms = macro_snap.get("commodities") or {}
+
+        lines.append("\n<b>🌍 Vĩ mô, Dòng tiền &amp; Ngành toàn cầu:</b>")
+        lines.append(
+            f"• <b>Bối cảnh chung:</b> {html.escape(str(reg.get('label', '')))} "
+            f"({float(reg.get('score', 50)):.0f}/100 — Giải ngân tối đa <b>{int(reg.get('recommendedMaxNavPct', 70))}% NAV</b>)"
+        )
+        if per_sym:
+            fn = float(per_sym.get("netForeignBn", 0.0))
+            lines.append(f"• <b>Khối ngoại {html.escape(sym.upper())} hôm nay:</b> Ròng <b>{fn:+.2f} tỷ đồng</b>")
+        peer_etf = sectors.get(sec["globalPeerKey"]) or macro.get(sec["globalPeerKey"])
+        if peer_etf:
+            lines.append(
+                f"• <b>Cùng ngành Thế giới ({html.escape(sec['globalPeerLabel'])}):</b> "
+                f"<code>${peer_etf['price']}</code> (1T <b>{float(peer_etf['chg20dPct']):+.1f}%</b>)"
+            )
+        comm_notes: list[str] = []
+        for ck in sec.get("commodityKeys") or []:
+            cit = comms.get(ck) or macro.get(ck)
+            if cit:
+                comm_notes.append(f"{cit['label']} ${cit['price']} ({cit['chg20dPct']:+.1f}%/1T)")
+        if comm_notes:
+            lines.append("• <b>Hàng hóa liên quan:</b> " + " | ".join(comm_notes))
+        lines.append(f"• <b>Động lực chính sách:</b> <i>{html.escape(sec['policyDrivers'])}</i>")
+
+    if news_items:
+        lines.append(f"\n<b>📰 Tin mới liên quan mã {html.escape(sym.upper())}:</b>")
+        for it in news_items[:3]:
+            tag = "🟢" if it.get("sentiment") == "Tích cực" else ("🔴" if it.get("sentiment") == "Thận trọng" else "⚪")
+            lines.append(f"• {tag} {html.escape(str(it.get('title', '')))}")
+
+    lines.append(f"\n<i>Lưu ý: Phân tích định lượng &amp; tổng hợp thông tin chỉ mang tính tham khảo.</i>\n🌐 {html.escape(app_url)}")
+    return "\n".join(lines)
+
+
+def _assemble_ai_context(
+    symbols: list[str],
+    macro_snap: Optional[dict[str, Any]],
+    *,
+    load_data_fn: Callable[..., pd.DataFrame],
+    cache_dir: Union[str, Path],
+) -> str:
+    parts: list[str] = []
+    if macro_snap:
+        brief = build_cross_market_brief(macro_snap)
+        parts.append("[VĨ MÔ & CHÍNH SÁCH]\n" + brief["summary"] + "\n" + "\n".join(brief["bullets"]))
+        gov = macro_snap.get("govPolicy") or {}
+        for h in (gov.get("vnHeadlines") or [])[:3]:
+            parts.append(f"[Tin VN Gov] {h['title']}")
+        for h in (gov.get("usHeadlines") or [])[:3]:
+            parts.append(f"[Tin Fed/US] {h['title']}")
+
+    for sym in symbols[:2]:
+        try:
+            df = load_data_fn(sym, resolution="D", cache_dir=cache_dir)
+            if df is not None and not df.empty:
+                snap = _compute_stock_snapshot(sym, df)
+                sec = get_symbol_sector_info(sym)
+                parts.append(
+                    f"[MÃ {sym}] Giá={snap['close']}, Ngày={snap['dayChgPct']:+.2f}%, RSI14={snap['rsi14']}, "
+                    f"SMA20={snap['sma20']}, SMA50={snap['sma50']}, Ngành={sec['sectorName']}, Peer={sec['globalPeerLabel']}"
+                )
+                if not snap["isIndex"]:
+                    rec = evaluate_stock_for_horizon(sym, df, "medium")
+                    if rec:
+                        parts.append(
+                            f"[TỐI ƯU {sym}] {rec['bestStrategyName']} ({rec['paramsLabel']}), Signal={rec['signal']}, "
+                            f"LN={rec['totalRet']:+.1f}%, Win={rec['winRate']:.0f}%, Buy={rec['buyPriceLow']}–{rec['buyPriceHigh']}, SL={rec['stopLoss']}"
+                        )
+                news_list = fetch_symbol_live_news(sym, limit=3)
+                for n_it in news_list:
+                    parts.append(f"[Tin {sym}] {n_it['title']}")
+        except Exception:
+            continue
+    return "\n".join(parts)
+
+
 def generate_bot_reply(
     text: str,
     *,
@@ -408,8 +661,10 @@ def generate_bot_reply(
     watchlist_path: Union[str, Path] = "watchlist.txt",
     app_url: str = "https://vnquant-hose.onrender.com",
     send_progress_fn: Optional[Callable[[str], None]] = None,
+    env_path: Union[str, Path] = ".env",
+    use_ai: bool = True,
 ) -> str:
-    """Route an incoming Vietnamese question or slash command to live VNQuant database & analytics."""
+    """Route an incoming Vietnamese question or slash command to live VNQuant database, Gov/Cross-market feeds & optional AI."""
     raw = (text or "").strip()
     if not raw:
         return _answer_help_message(app_url)
@@ -429,24 +684,69 @@ def generate_bot_reply(
         return _answer_help_message(app_url)
 
     # Knowledge / App Rules Q&A (when no specific ticker is requested)
-    if not symbols:
+    if not symbols and not cmd:
         knowledge_ans = _answer_knowledge_question(ascii_low, app_url)
         if knowledge_ans:
             return knowledge_ans
 
-    # Real-Time Macro, Foreign Flow, FX & Market News
-    macro_cues = (
-        "vi mo", "vimo", "thi truong hom nay", "khoi ngoai", "nuoc ngoai",
-        "ty gia", "usd", "gia vang", "gia dau", "brent", "dxy", "tin tuc", "tin nong",
-    )
-    if cmd in {"/vimo", "/macro", "/tintuc"} or (not symbols and any(k in ascii_low for k in macro_cues)):
-        if send_progress_fn:
-            send_progress_fn("⏳ Đang tổng hợp dữ liệu Vĩ mô, Tỷ giá, Khối ngoại & Tin tức mới nhất...")
-        macro_snap = (
+    def _get_macro() -> dict[str, Any]:
+        return (
             get_macro_fn()
             if get_macro_fn is not None
             else get_macro_market_snapshot(cache_dir=cache_dir)
         )
+
+    # Optional Hybrid AI for natural-language non-command analytical questions when API key is configured
+    ai_cfg = get_ai_config(env_path=env_path) if use_ai else {"configured": False}
+
+    # Policy: US & VN Fiscal / Monetary Policy
+    policy_cues = (
+        "chinh sach", "tai khoa", "tien te", "fomc", "nhnn", "ngan hang nha nuoc",
+        "bo tai chinh", "lai suat", "lam phat", "dau tu cong", "thue quan", "chinh phu",
+        "fed", "cpi", "gdp",
+    )
+    if cmd in {"/chinhsach", "/policy"} or (not symbols and any(k in ascii_low for k in policy_cues)):
+        if send_progress_fn:
+            send_progress_fn("⏳ Đang tổng hợp dữ liệu Chính sách Tiền tệ & Tài khóa Mỹ - Việt Nam...")
+        macro_snap = _get_macro()
+        if ai_cfg.get("configured") and not cmd:
+            ctx = _assemble_ai_context([], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
+        return _answer_policy_brief(macro_snap, app_url=app_url)
+
+    # Commodities, Gold, Crypto & Global Sector Peers
+    comm_crypto_cues = (
+        "hang hoa", "gia vang", "gia dau", "brent", "wti", "gia bac", "gia dong",
+        "crypto", "bitcoin", "btc", "eth", "sol", "cung nganh", "nganh the gioi",
+        "nganh my", "nasdaq", "vix", "vnm etf", "xlf", "xlk", "xle", "slx", "xlre",
+    )
+    if cmd in {"/hanghoa", "/crypto", "/nganh"} or (not symbols and any(k in ascii_low for k in comm_crypto_cues)):
+        if send_progress_fn:
+            send_progress_fn("⏳ Đang tổng hợp Hàng hóa, Vàng, Crypto & Cổ phiếu ngành Thế giới...")
+        macro_snap = _get_macro()
+        if ai_cfg.get("configured") and not cmd:
+            ctx = _assemble_ai_context([], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
+        return _answer_commodities_crypto_sectors(macro_snap, app_url=app_url)
+
+    # Real-Time Macro, Foreign Flow, FX & Market News
+    macro_cues = (
+        "vi mo", "vimo", "thi truong hom nay", "khoi ngoai", "nuoc ngoai",
+        "ty gia", "usd", "dxy", "tin tuc", "tin nong", "toan canh",
+    )
+    if cmd in {"/vimo", "/macro", "/tintuc"} or (not symbols and any(k in ascii_low for k in macro_cues)):
+        if send_progress_fn:
+            send_progress_fn("⏳ Đang tổng hợp dữ liệu Vĩ mô, Tỷ giá, Khối ngoại & Tin tức mới nhất...")
+        macro_snap = _get_macro()
+        if ai_cfg.get("configured") and not cmd:
+            ctx = _assemble_ai_context([], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
         return format_macro_market_message(macro_snap, app_url=app_url)
 
     # Watchlist Scanner
@@ -493,11 +793,7 @@ def generate_bot_reply(
         if get_recommendations_fn is not None:
             payload = get_recommendations_fn(horizon)
         else:
-            macro_snap = (
-                get_macro_fn()
-                if get_macro_fn is not None
-                else get_macro_market_snapshot(cache_dir=cache_dir)
-            )
+            macro_snap = _get_macro()
             payload = recommend_top_stocks(
                 horizon=horizon,
                 top_k=5,
@@ -518,12 +814,44 @@ def generate_bot_reply(
             s1, s2 = symbols[0], symbols[1]
             df1 = load_data_fn(s1, resolution="D", cache_dir=cache_dir)
             df2 = load_data_fn(s2, resolution="D", cache_dir=cache_dir)
+            if ai_cfg.get("configured") and not cmd:
+                try:
+                    macro_snap = _get_macro()
+                except Exception:
+                    macro_snap = None
+                ctx = _assemble_ai_context([s1, s2], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+                ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+                if ai_ans:
+                    return ai_ans
             return _answer_compare_stocks(s1, df1, s2, df2, app_url)
 
         sym = symbols[0]
         df = load_data_fn(sym, resolution="D", cache_dir=cache_dir)
         if df is None or df.empty:
             return f"❌ Không tìm thấy dữ liệu lịch sử cho mã <b>{html.escape(sym)}</b> trên VNDirect."
+
+        # Deep multi-factor analysis (when explicitly asking macro/news/sector/forecast/outlook)
+        deep_cues = (
+            "phan tich", "chuyen sau", "trien vong", "danh gia", "ben le",
+            "cung nganh", "vi mo", "chinh sach", "tin tuc", "tin gi", "khoi ngoai",
+        )
+        if not cmd and any(k in ascii_low for k in deep_cues) and not any(
+            k in ascii_low for k in ("co nen mua", "khi nao mua", "khi nao ban")
+        ):
+            try:
+                macro_snap = _get_macro()
+            except Exception:
+                macro_snap = None
+            try:
+                news_items = fetch_symbol_live_news(sym, limit=4)
+            except Exception:
+                news_items = []
+            if ai_cfg.get("configured"):
+                ctx = _assemble_ai_context([sym], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+                ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+                if ai_ans:
+                    return ai_ans
+            return _answer_deep_stock_report(sym, df, macro_snap, news_items, app_url)
 
         # Historical Pattern Analog
         if cmd in {"/dudoan", "/mauhinh"} or any(
@@ -537,25 +865,51 @@ def generate_bot_reply(
             for k in (
                 "co nen mua", "nen mua", "khi nao mua", "khi nao ban", "toi uu",
                 "chien luoc", "chi bao", "cat lo", "nav", "mua gia nao", "vung mua",
-                "backtest", "phan tich", "hieu qua", "ty trong",
+                "backtest", "hieu qua", "ty trong",
             )
         ):
             return _answer_optimize_stock(sym, df, app_url)
 
         # Default ticker query -> Live Price & Technical Snapshot
+        if ai_cfg.get("configured") and not cmd and len(ascii_low.split()) >= 6:
+            try:
+                macro_snap = _get_macro()
+            except Exception:
+                macro_snap = None
+            ctx = _assemble_ai_context([sym], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
         return _answer_price_snapshot(sym, df, app_url)
+
+    # Open-ended natural question (if AI configured, answer grounded in macro context!)
+    if ai_cfg.get("configured") and not cmd:
+        try:
+            macro_snap = _get_macro()
+        except Exception:
+            macro_snap = None
+        if macro_snap:
+            ctx = _assemble_ai_context([], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
 
     # Helpful fallback
     return (
-        "🤔 Tôi chưa thấy mã cổ phiếu hoặc yêu cầu phân tích cụ thể trong câu hỏi của bạn.\n\n"
-        "Tôi trả lời dựa trên <b>dữ liệu chứng khoán trực tiếp của VNQuant (VNDirect &amp; 100 mã VN100)</b>. "
-        "Bạn hãy thử hỏi theo các mẫu sau:\n"
+        "🤔 Tôi chưa nhận diện rõ mã cổ phiếu hoặc chủ đề bạn muốn hỏi.\n\n"
+        "Tôi tổng hợp trực tiếp từ <b>VNDirect, VN100, Fed/Chính phủ Mỹ-VN, Ngành thế giới, Hàng hóa &amp; Crypto</b>. "
+        "Bạn có thể thử:\n"
         "• <code>/top5</code> hoặc <i>\"Ngắn hạn nên mua mã nào?\"</i>\n"
-        "• <code>/gia FPT</code> hoặc <i>\"Giá MWG hôm nay sao?\"</i>\n"
-        "• <code>/toiuu HPG</code> hoặc <i>\"HPG có nên mua không?\"</i>\n"
-        "• <code>/dudoan VCB</code> hoặc <i>\"Dự đoán VCB 20 phiên tới\"</i>\n"
-        "• <i>\"So sánh FPT và TCB\"</i>"
+        "• <code>/chinhsach</code> hoặc <i>\"Chính sách tiền tệ Fed &amp; NHNN thế nào?\"</i>\n"
+        "• <code>/hanghoa</code> hoặc <i>\"Giá vàng, dầu Brent và Bitcoin hôm nay?\"</i>\n"
+        "• <code>/gia FPT</code> hoặc <i>\"Phân tích FPT và cùng ngành thế giới\"</i>\n"
+        "• <code>/toiuu HPG</code> hoặc <code>/dudoan VCB</code>"
     )
+
+
+def _strip_html_plain(text: str) -> str:
+    plain = re.sub(r"<[^>]+>", "", text or "")
+    return html.unescape(plain).strip()
 
 
 def process_telegram_update(
@@ -571,11 +925,56 @@ def process_telegram_update(
     watchlist_path: Union[str, Path] = "watchlist.txt",
     app_url: str = "https://vnquant-hose.onrender.com",
     bot_username: Optional[str] = None,
+    bot_id: Optional[int] = None,
 ) -> Optional[dict[str, Any]]:
-    """Process one incoming Telegram Webhook update and send the database-grounded reply."""
+    """Process one incoming Telegram Webhook update (private chat, @mention group chat, or inline_query)."""
     if not isinstance(update, dict):
         return None
 
+    # Auto-resolve bot identity once if caller didn't supply bot_username
+    resolved_username = (bot_username or "").strip()
+    resolved_bot_id = bot_id
+    if not resolved_username and (bot_token or get_telegram_credentials(bot_token=bot_token)[0]):
+        try:
+            prof = get_telegram_bot_profile(bot_token=bot_token, timeout=5)
+            resolved_username = str(prof.get("username") or "").strip()
+            if resolved_bot_id is None and prof.get("id"):
+                resolved_bot_id = int(prof["id"])
+        except Exception:
+            pass
+
+    # 1. Handle inline_query (when user types @Phimlenh29794_Bot ... inside ANY chat)
+    if isinstance(update.get("inline_query"), dict):
+        iq = update["inline_query"]
+        iq_id = str(iq.get("id", "")).strip()
+        q_text = (iq.get("query") or "").strip() or "/vimo"
+        reply_html = generate_bot_reply(
+            q_text,
+            get_recommendations_fn=get_recommendations_fn,
+            get_macro_fn=get_macro_fn,
+            load_data_fn=load_data_fn,
+            scan_watchlist_fn=scan_watchlist_fn,
+            cache_dir=cache_dir,
+            watchlist_path=watchlist_path,
+            app_url=app_url,
+        )
+        summary_desc = _strip_html_plain(reply_html)[:110]
+        results = [
+            {
+                "type": "article",
+                "id": f"vnq-{abs(hash(q_text)) % 10_000_000}",
+                "title": f"📊 VNQuant: {q_text[:50]}",
+                "description": summary_desc,
+                "input_message_content": {
+                    "message_text": reply_html[:4000],
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                },
+            }
+        ]
+        return answer_telegram_inline_query(iq_id, results, bot_token=bot_token)
+
+    # 2. Handle private or group/supergroup messages
     msg = update.get("message") or update.get("edited_message")
     if not isinstance(msg, dict):
         return None
@@ -592,27 +991,52 @@ def process_telegram_update(
     if not chat_id:
         return None
 
-    # Enforce chat whitelist when configured so strangers cannot burn Render Free CPU
+    # Whitelist protects private DM quota, while groups are allowed whenever addressed via @bot /command /reply
     if allowed_chat_ids is not None:
         allow_set = {str(x).strip() for x in allowed_chat_ids if str(x).strip()}
     else:
         _, env_chat = get_telegram_credentials(bot_token=bot_token)
         allow_set = {x.strip() for x in env_chat.split(",") if x.strip()} if env_chat else set()
 
-    if allow_set and chat_id not in allow_set:
+    if chat_type == "private" and allow_set and chat_id not in allow_set:
         return {"skipped": True, "reason": "unauthorized_chat", "chatId": chat_id}
 
-    # In group chats, respond when explicitly called (/command, @bot mention, or reply to bot)
     clean_text = raw_text
+    reply_msg_id: Optional[int] = None
     if chat_type in {"group", "supergroup"}:
-        reply_is_bot = bool((msg.get("reply_to_message") or {}).get("from", {}).get("is_bot"))
-        is_slash = clean_text.startswith("/")
-        mention = f"@{bot_username.lower()}" if bot_username else ""
-        has_mention = bool(mention and mention in clean_text.lower())
+        reply_msg_id = msg.get("message_id")
+        reply_from = (msg.get("reply_to_message") or {}).get("from") or {}
+        reply_is_bot = bool(reply_from.get("is_bot")) and (
+            resolved_bot_id is None or reply_from.get("id") == resolved_bot_id
+        )
+
+        # Check /command (ignore commands explicitly addressed to a different @other_bot)
+        first_tok = clean_text.split()[0] if clean_text.split() else ""
+        is_slash = False
+        if first_tok.startswith("/"):
+            if "@" in first_tok and resolved_username:
+                target_bot = first_tok.split("@", 1)[1].lower()
+                is_slash = target_bot == resolved_username.lower()
+            else:
+                is_slash = True
+
+        # Check @mention via Telegram entities or raw text
+        mention_lower = f"@{resolved_username.lower()}" if resolved_username else ""
+        entity_mentions = []
+        for ent in (msg.get("entities") or []):
+            if ent.get("type") == "mention":
+                off = int(ent.get("offset", 0))
+                ln = int(ent.get("length", 0))
+                entity_mentions.append(raw_text[off : off + ln].lower())
+        has_mention = bool(
+            mention_lower and (mention_lower in clean_text.lower() or mention_lower in entity_mentions)
+        )
+
         if not (is_slash or has_mention or reply_is_bot):
             return {"skipped": True, "reason": "group_not_addressed", "chatId": chat_id}
-        if mention:
-            clean_text = re.sub(re.escape(mention), "", clean_text, flags=re.IGNORECASE).strip()
+
+        if mention_lower:
+            clean_text = re.sub(re.escape(mention_lower), "", clean_text, flags=re.IGNORECASE).strip()
 
     send_telegram_chat_action(chat_id, action="typing", bot_token=bot_token)
 
@@ -637,4 +1061,9 @@ def process_telegram_update(
     except Exception as exc:
         reply_html = f"⚠️ Có lỗi khi truy vấn dữ liệu VNQuant: <code>{html.escape(str(exc))}</code>"
 
-    return send_telegram_message(reply_html, bot_token=bot_token, chat_id=chat_id)
+    return send_telegram_message(
+        reply_html,
+        bot_token=bot_token,
+        chat_id=chat_id,
+        reply_to_message_id=reply_msg_id,
+    )

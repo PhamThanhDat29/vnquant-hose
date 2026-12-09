@@ -406,8 +406,9 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </span>
-              <h2 class="text-sm font-bold text-[#0F172A]">Bối cảnh Vĩ mô &amp; Thị trường Thời gian thực</h2>
+              <h2 class="text-sm font-bold text-[#0F172A]">Bối cảnh Vĩ mô, Chính sách &amp; Liên thị trường</h2>
               <span id="macro-regime-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569]">Đang cập nhật...</span>
+              <span id="macro-ai-mode-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#2563EB] border border-blue-200">Đa nguồn</span>
               <span id="macro-updated-at" class="text-[11px] font-mono-num text-[#64748B]"></span>
             </div>
 
@@ -430,8 +431,22 @@
             <div id="macro-cards-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               <!-- Populated by JS -->
             </div>
+            <div id="macro-cross-market-row" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+              <!-- Populated by JS -->
+            </div>
             <div id="macro-insights-row" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
               <!-- Populated by JS -->
+            </div>
+            <div id="macro-ask-box" class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <form onsubmit="askMacroQuestion(event)" class="flex flex-col sm:flex-row gap-2">
+                <input id="macro-ask-input" type="text" placeholder="Hỏi nhanh VNQuant (VD: Chính sách Fed & NHNN? Giá vàng, BTC, XLF? Phân tích FPT?)"
+                  class="flex-1 px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]" />
+                <button type="submit" id="macro-ask-btn"
+                  class="px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shrink-0 transition">
+                  Hỏi Trợ lý VNQuant
+                </button>
+              </form>
+              <div id="macro-ask-result" class="hidden mt-2.5 p-2.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#0F172A] leading-relaxed"></div>
             </div>
           </div>
         </div>
@@ -3762,9 +3777,17 @@
       const mkt = snap.market;
       const vcb = snap.vcbFx;
       const macro = snap.macro || {};
+      const comms = snap.commodities || {};
+      const crypto = snap.crypto || {};
+      const sectors = snap.globalSectors || {};
+      const gov = snap.govPolicy || {};
+      const usInd = gov.usIndicators || {};
+      const aiBrief = snap.aiBrief || {};
+      const aiStatus = snap.aiStatus || {};
       const news = snap.news || {};
 
       const badge = document.getElementById('macro-regime-badge');
+      const aiBadge = document.getElementById('macro-ai-mode-badge');
       const updEl = document.getElementById('macro-updated-at');
       if (badge) {
         badge.textContent = `${reg.label || 'TRUNG TÍNH'} • ${Number(reg.score || 50).toFixed(0)}/100 • Max ${reg.recommendedMaxNavPct || 70}% NAV`;
@@ -3773,6 +3796,9 @@
           : reg.code === 'defensive'
             ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626] border border-red-300'
             : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-[#D97706] border border-amber-200';
+      }
+      if (aiBadge) {
+        aiBadge.textContent = aiStatus.modeLabel || (aiBrief.engine === 'gemini' || aiBrief.engine === 'openai' ? 'Hybrid AI' : 'Định lượng Đa nguồn');
       }
       if (updEl) updEl.textContent = snap.updatedAt ? `Cập nhật: ${snap.updatedAt}` : '';
 
@@ -3811,54 +3837,126 @@
           </div>
         `);
       }
-      if (macro.us10y || macro.sp500) {
+      if (usInd.fedFunds || usInd.usCpiYoY || macro.us10y) {
+        const ff = usInd.fedFunds;
+        const cpi = usInd.usCpiYoY;
+        const yc = usInd.yieldCurve10y2y;
         const u10 = macro.us10y;
-        const sp = macro.sp500;
         cards.push(`
           <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-            <div class="text-[10px] font-semibold uppercase text-[#475569]">S&amp;P 500 &amp; US10Y</div>
-            <div class="text-sm font-bold font-mono-num text-[#0F172A] mt-0.5">${sp ? `${fmtVND(sp.price)} <span class="text-[11px] ${sp.dayChgPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(sp.dayChgPct)}</span>` : '—'}</div>
-            <div class="text-[10px] text-[#475569] font-mono-num">${u10 ? `US10Y: ${u10.price}% (${fmtPct(u10.chg20dPct)}/1T)` : ''}</div>
+            <div class="text-[10px] font-semibold uppercase text-[#475569]">Chính sách Mỹ (FRED)</div>
+            <div class="text-sm font-bold font-mono-num text-[#0F172A] mt-0.5">${ff ? `Fed ${ff.value.toFixed(2)}%` : (u10 ? `US10Y ${u10.price}%` : '—')}</div>
+            <div class="text-[10px] text-[#475569] font-mono-num truncate">${cpi ? `CPI ${cpi.value.toFixed(2)}%` : ''}${yc ? ` • 10Y-2Y ${yc.value >= 0 ? '+' : ''}${yc.value.toFixed(2)}%` : ''}</div>
           </div>
         `);
       }
-      if (macro.brent || macro.gold) {
-        const br = macro.brent;
-        const gd = macro.gold;
+      if (macro.sp500 || macro.vnm_etf || macro.vix) {
+        const sp = macro.sp500;
+        const vnm = macro.vnm_etf;
+        const vix = macro.vix;
         cards.push(`
           <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-            <div class="text-[10px] font-semibold uppercase text-[#475569]">Dầu Brent &amp; Vàng</div>
-            <div class="text-sm font-bold font-mono-num text-[#0F172A] mt-0.5">${br ? `$${br.price} <span class="text-[11px] ${br.chg20dPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(br.chg20dPct)}</span>` : '—'}</div>
-            <div class="text-[10px] text-[#475569] font-mono-num">${gd ? `Vàng: $${fmtVND(gd.price)}/oz` : ''}</div>
+            <div class="text-[10px] font-semibold uppercase text-[#475569]">Mỹ, VNM ETF &amp; VIX</div>
+            <div class="text-sm font-bold font-mono-num text-[#0F172A] mt-0.5">${sp ? `${fmtVND(sp.price)} <span class="text-[11px] ${sp.dayChgPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(sp.dayChgPct)}</span>` : '—'}</div>
+            <div class="text-[10px] text-[#475569] font-mono-num truncate">${vnm ? `VNM ETF ${fmtPct(vnm.chg20dPct)}` : ''}${vix ? ` • VIX ${vix.price}` : ''}</div>
           </div>
         `);
       }
 
       document.getElementById('macro-cards-grid').innerHTML = cards.join('');
 
+      const commList = Object.values(comms).concat(Object.values(crypto));
+      const commPills = commList.map(it => {
+        const pos = Number(it.chg20dPct || 0) >= 0;
+        const cls = pos ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]';
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] bg-white text-[11px]">
+          <span class="font-semibold text-[#0F172A]">${escHtml(it.label.split(' (')[0])}</span>
+          <span class="font-mono-num">$${Number(it.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+          <span class="px-1 rounded font-mono-num font-semibold text-[10px] ${cls}">${fmtPct(it.chg20dPct)}</span>
+        </span>`;
+      }).join('');
+
+      const sectorPills = Object.values(sectors).map(it => {
+        const pos = Number(it.chg20dPct || 0) >= 0;
+        const cls = pos ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]';
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E2E8F0] bg-white text-[11px]">
+          <span class="font-bold text-[#2563EB]">${escHtml(it.symbol)}</span>
+          <span class="text-[#475569]">${escHtml(it.label.split(' (')[0])}</span>
+          <span class="px-1 rounded font-mono-num font-semibold text-[10px] ${cls}">${fmtPct(it.chg20dPct)}/1T</span>
+        </span>`;
+      }).join('');
+
+      const crossRow = document.getElementById('macro-cross-market-row');
+      if (crossRow) {
+        crossRow.innerHTML = `
+          <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-1.5">
+            <div class="font-bold text-[#0F172A] text-[11px] uppercase tracking-wide">Hàng hóa, Vàng &amp; Crypto (Biến động 1 tháng)</div>
+            <div class="flex flex-wrap gap-1.5">${commPills || '<span class="text-[#64748B]">Đang tải hàng hóa &amp; crypto...</span>'}</div>
+          </div>
+          <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-1.5">
+            <div class="font-bold text-[#0F172A] text-[11px] uppercase tracking-wide">Cổ phiếu cùng ngành Thế giới (ETF dẫn dắt)</div>
+            <div class="flex flex-wrap gap-1.5">${sectorPills || '<span class="text-[#64748B]">Đang tải ETF ngành toàn cầu...</span>'}</div>
+          </div>
+        `;
+      }
+
       const topB = (mkt?.topForeignBuy || []).slice(0, 4).map(r => `<span class="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] font-mono-num font-semibold">${escHtml(r.symbol)} +${r.netBn.toFixed(1)}tỷ</span>`).join(' ');
       const topS = (mkt?.topForeignSell || []).slice(0, 4).map(r => `<span class="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#DC2626] font-mono-num font-semibold">${escHtml(r.symbol)} ${r.netBn.toFixed(1)}tỷ</span>`).join(' ');
-      const hlList = (reg.highlights || []).map(h => `<li class="flex items-start gap-1.5"><span class="text-[#2563EB] font-bold">•</span><span>${escHtml(h)}</span></li>`).join('');
-      const newsList = (news.items || []).slice(0, 4).map(n => {
+      const briefBullets = (aiBrief.bullets && aiBrief.bullets.length ? aiBrief.bullets : (reg.highlights || []))
+        .map(h => `<li class="flex items-start gap-1.5"><span class="text-[#2563EB] font-bold">•</span><span>${escHtml(h)}</span></li>`).join('');
+
+      const combinedNews = []
+        .concat((gov.vnHeadlines || []).slice(0, 3))
+        .concat((gov.usHeadlines || []).slice(0, 2))
+        .concat((news.items || []).slice(0, 4));
+
+      const newsList = combinedNews.slice(0, 6).map(n => {
         const dotCls = n.sentiment === 'Tích cực' ? 'bg-[#DCFCE7] text-[#16A34A]' : (n.sentiment === 'Thận trọng' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-slate-100 text-[#475569]');
         return `<li class="flex items-start gap-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${dotCls}">${escHtml(n.source)}</span><a href="${escHtml(n.link)}" target="_blank" rel="noopener" class="text-[#0F172A] hover:text-[#2563EB] hover:underline line-clamp-1">${escHtml(n.title)}</a></li>`;
       }).join('');
 
       document.getElementById('macro-insights-row').innerHTML = `
         <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
-          <div class="font-bold text-[#0F172A]">Nhận định Vĩ mô &amp; Dòng vốn Khối ngoại VN100</div>
-          <p class="text-[#475569]">${escHtml(reg.summaryText || '')}</p>
-          <ul class="space-y-1 text-[#475569]">${hlList}</ul>
+          <div class="font-bold text-[#0F172A]">${escHtml(aiBrief.title || 'Nhận định Vĩ mô & Dòng vốn VN100')}</div>
+          <p class="text-[#475569]">${escHtml(aiBrief.summary || reg.summaryText || '')}</p>
+          <ul class="space-y-1 text-[#475569]">${briefBullets}</ul>
           ${(topB || topS) ? `<div class="pt-1 flex flex-wrap gap-1.5 items-center text-[10px]"><span class="text-[#475569] font-semibold">NN nổi bật:</span> ${topB} ${topS}</div>` : ''}
         </div>
         <div class="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-[#0F172A]">Tin tức thị trường mới nhất (Live RSS)</span>
+            <span class="font-bold text-[#0F172A]">Chính sách Chính phủ (Mỹ-VN) &amp; Tin Thị trường</span>
             <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-[#475569]">Tâm lý: ${escHtml(news.sentimentLabel || 'Trung tính')}</span>
           </div>
           <ul class="space-y-1.5">${newsList || '<li class="text-[#475569]">Đang cập nhật tin tức...</li>'}</ul>
         </div>
       `;
+    }
+
+    async function askMacroQuestion(ev) {
+      if (ev) ev.preventDefault();
+      const inp = document.getElementById('macro-ask-input');
+      const btn = document.getElementById('macro-ask-btn');
+      const out = document.getElementById('macro-ask-result');
+      const q = (inp?.value || '').trim();
+      if (!q) return;
+
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang phân tích...'; }
+      if (out) { out.classList.remove('hidden'); out.textContent = 'Đang tổng hợp dữ liệu Vĩ mô, Chính sách & Cơ sở dữ liệu VNQuant...'; }
+
+      try {
+        const res = await apiJson('/api/ai/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q }),
+        });
+        if (out) {
+          out.innerHTML = String(res.answerHtml || '').replace(/\n/g, '<br>');
+        }
+      } catch (err) {
+        if (out) out.textContent = `Lỗi xử lý câu hỏi: ${err.message}`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Hỏi Trợ lý VNQuant'; }
+      }
     }
 
     // =========================================================================
