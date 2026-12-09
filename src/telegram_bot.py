@@ -10,6 +10,7 @@ import pandas as pd
 
 from src.data_loader import INDEX_SYMBOLS, is_index_symbol, load_data, read_watchlist
 from src.engine import BacktestConfig
+from src.macro_market import get_macro_market_snapshot
 from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import (
@@ -20,6 +21,7 @@ from src.recommender import (
 from src.scanner import scan_watchlist
 from src.strategies import RSIMeanReversionStrategy, get_strategy
 from src.telegram_notifier import (
+    format_macro_market_message,
     format_recommendations_message,
     format_scanner_message,
     get_telegram_credentials,
@@ -170,6 +172,7 @@ def _answer_help_message(app_url: str) -> str:
         "• <code>/toiuu HPG</code> hoặc <i>\"HPG có nên mua không, khi nào bán?\"</i> → Chiến lược tối ưu #1 &amp; điểm Mua/Bán\n"
         "• <code>/dudoan VCB</code> hoặc <i>\"mẫu hình quá khứ VCB sắp tới sao?\"</i> → Dự phóng 5–20 phiên\n"
         "• <i>\"So sánh FPT và MWG\"</i> → Đối chiếu trực tiếp 2 cổ phiếu\n"
+        "• <code>/vimo</code> hoặc <i>\"Vĩ mô, khối ngoại, tỷ giá hôm nay thế nào?\"</i> → Tác động vĩ mô &amp; dòng tiền\n"
         "• <code>/quet</code> → Quét tín hiệu MUA/BÁN toàn bộ Watchlist\n"
         f"\n🌐 Web App: {html.escape(app_url)}"
     )
@@ -398,6 +401,7 @@ def generate_bot_reply(
     text: str,
     *,
     get_recommendations_fn: Optional[Callable[[str], dict[str, Any]]] = None,
+    get_macro_fn: Optional[Callable[[], dict[str, Any]]] = None,
     load_data_fn: Callable[..., pd.DataFrame] = load_data,
     scan_watchlist_fn: Callable[..., list[dict[str, Any]]] = scan_watchlist,
     cache_dir: Union[str, Path] = "data_cache",
@@ -429,6 +433,21 @@ def generate_bot_reply(
         knowledge_ans = _answer_knowledge_question(ascii_low, app_url)
         if knowledge_ans:
             return knowledge_ans
+
+    # Real-Time Macro, Foreign Flow, FX & Market News
+    macro_cues = (
+        "vi mo", "vimo", "thi truong hom nay", "khoi ngoai", "nuoc ngoai",
+        "ty gia", "usd", "gia vang", "gia dau", "brent", "dxy", "tin tuc", "tin nong",
+    )
+    if cmd in {"/vimo", "/macro", "/tintuc"} or (not symbols and any(k in ascii_low for k in macro_cues)):
+        if send_progress_fn:
+            send_progress_fn("⏳ Đang tổng hợp dữ liệu Vĩ mô, Tỷ giá, Khối ngoại & Tin tức mới nhất...")
+        macro_snap = (
+            get_macro_fn()
+            if get_macro_fn is not None
+            else get_macro_market_snapshot(cache_dir=cache_dir)
+        )
+        return format_macro_market_message(macro_snap, app_url=app_url)
 
     # Watchlist Scanner
     if cmd in {"/quet", "/watchlist"} or (
@@ -474,12 +493,18 @@ def generate_bot_reply(
         if get_recommendations_fn is not None:
             payload = get_recommendations_fn(horizon)
         else:
+            macro_snap = (
+                get_macro_fn()
+                if get_macro_fn is not None
+                else get_macro_market_snapshot(cache_dir=cache_dir)
+            )
             payload = recommend_top_stocks(
                 horizon=horizon,
                 top_k=5,
                 config=BacktestConfig(initial_capital=100_000_000.0),
                 watchlist_path=watchlist_path,
                 cache_dir=cache_dir,
+                macro_snapshot=macro_snap,
             )
         return format_recommendations_message([payload], app_url=app_url)
 
@@ -539,6 +564,7 @@ def process_telegram_update(
     bot_token: Optional[str] = None,
     allowed_chat_ids: Optional[set[str]] = None,
     get_recommendations_fn: Optional[Callable[[str], dict[str, Any]]] = None,
+    get_macro_fn: Optional[Callable[[], dict[str, Any]]] = None,
     load_data_fn: Callable[..., pd.DataFrame] = load_data,
     scan_watchlist_fn: Callable[..., list[dict[str, Any]]] = scan_watchlist,
     cache_dir: Union[str, Path] = "data_cache",
@@ -600,6 +626,7 @@ def process_telegram_update(
         reply_html = generate_bot_reply(
             clean_text,
             get_recommendations_fn=get_recommendations_fn,
+            get_macro_fn=get_macro_fn,
             load_data_fn=load_data_fn,
             scan_watchlist_fn=scan_watchlist_fn,
             cache_dir=cache_dir,

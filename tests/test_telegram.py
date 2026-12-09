@@ -244,7 +244,42 @@ def test_generate_bot_reply_covers_all_app_data_intents():
     cmp_reply = generate_bot_reply("So sánh FPT và HPG", load_data_fn=_mock_loader)
     assert "SO SÁNH FPT vs HPG" in cmp_reply
 
-    # 7. Unrelated fallback
+    # 7. Real-Time Macro & Foreign Flow
+    mock_macro = {
+        "updatedAt": "2026-12-09 16:40:00",
+        "regime": {
+            "score": 68.5,
+            "code": "bullish",
+            "label": "THUẬN LỢI (Risk-On)",
+            "recommendedMaxNavPct": 90,
+            "summaryText": "Điểm vĩ mô đạt 68/100.",
+            "highlights": [],
+        },
+        "vnindex": {"close": 1275.4, "dayChgPct": 0.9, "trendLabel": "Uptrend"},
+        "market": {
+            "advancers": 62,
+            "decliners": 25,
+            "breadthPct": 71.3,
+            "totalValueBn": 18500.0,
+            "foreignBuyBn": 900.0,
+            "foreignSellBn": 650.0,
+            "foreignNetBn": 250.0,
+            "topForeignBuy": [{"symbol": "FPT", "netBn": 120.0}],
+            "topForeignSell": [{"symbol": "HPG", "netBn": -40.0}],
+        },
+        "vcbFx": {"sell": 26140.0},
+        "macro": {"dxy": {"label": "Chỉ số USD (DXY)", "price": 104.5, "chg20dPct": 1.2}},
+        "news": {
+            "sentimentLabel": "Tích cực",
+            "items": [{"source": "CafeF", "title": "Khối ngoại mua ròng mạnh FPT", "sentiment": "Tích cực"}],
+        },
+    }
+    macro_reply1 = generate_bot_reply("/vimo", get_macro_fn=lambda: mock_macro)
+    macro_reply2 = generate_bot_reply("Khối ngoại hôm nay mua bán gì?", get_macro_fn=lambda: mock_macro)
+    assert "VĨ MÔ &amp; THỊ TRƯỜNG" in macro_reply1
+    assert "90% NAV" in macro_reply1 and "FPT(+120.0tỷ)" in macro_reply2
+
+    # 8. Unrelated fallback
     fb_reply = generate_bot_reply("Hôm nay thời tiết thế nào?")
     assert "/top5" in fb_reply and "/gia FPT" in fb_reply
 

@@ -11,6 +11,7 @@ import requests
 
 from src.data_loader import is_index_symbol, load_data, read_watchlist, resample_ohlcv
 from src.engine import BacktestConfig, BacktestEngine
+from src.macro_market import compute_symbol_macro_adjustment
 from src.optimizer import STRATEGY_LABELS
 from src.strategies import get_strategy
 
@@ -422,6 +423,7 @@ def score_and_rank_candidates(
     horizon: str,
     top_k: int = 5,
     config: Optional[BacktestConfig] = None,
+    macro_snapshot: Optional[dict[str, Any]] = None,
 ) -> list[dict[str, Any]]:
     """Score optimized stock candidates and assign volatility-adjusted % NAV sizing."""
     if not candidates:
@@ -444,7 +446,10 @@ def score_and_rank_candidates(
         )
         sig = item["signal"]
         adj = 5.0 if sig == "MUA" else (2.0 if (sig == "GIỮ" and item["inPosition"]) else (-4.0 if sig == "BÁN" else 0.0))
-        final_score = round(max(0.0, min(100.0, base_score + adj)), 1)
+        macro_adj, macro_note, foreign_net_bn = compute_symbol_macro_adjustment(
+            item["symbol"], macro_snapshot
+        )
+        final_score = round(max(0.0, min(100.0, base_score + adj + macro_adj)), 1)
 
         alpha = float(item["alpha"])
         alpha_txt = (
@@ -465,12 +470,22 @@ def score_and_rank_candidates(
                 )
             )
         )
+        macro_suffix = f" ({macro_note})." if macro_note else ""
         reason = (
             f"Tối ưu nhất với {item['bestStrategyName']} ({item['paramsLabel']}): "
             f"đạt {item['totalRet']:+.1f}% ({alpha_txt}), OOS 30% cuối {item['oosRetPct']:+.1f}%, "
-            f"MaxDD {item['maxDd']:.1f}%. {sig_note}"
+            f"MaxDD {item['maxDd']:.1f}%. {sig_note}{macro_suffix}"
         )
-        scored.append({**item, "score": final_score, "reason": reason})
+        scored.append(
+            {
+                **item,
+                "score": final_score,
+                "foreignNetBn": foreign_net_bn,
+                "macroAdj": macro_adj,
+                "macroNote": macro_note,
+                "reason": reason,
+            }
+        )
 
     scored.sort(
         key=lambda x: (x["score"], x["totalRet"], x["oosRetPct"], x["sharpe"]),
@@ -487,15 +502,20 @@ def score_and_rank_candidates(
             sig_mult = 1.15 if item["signal"] == "MUA" else (1.0 if item["inPosition"] else 0.85)
             raw_weights.append((max(float(item["score"]), 20.0) / 100.0) * sig_mult / vol_clamped)
 
+    regime_max_nav = 90.0
+    if macro_snapshot and isinstance(macro_snapshot.get("regime"), dict):
+        regime_max_nav = float(macro_snapshot["regime"].get("recommendedMaxNavPct", 90.0))
+
     active_indices = [i for i, w in enumerate(raw_weights) if w > 0.0]
     nav_pcts = [0] * len(limited)
     sum_w = sum(raw_weights)
     if sum_w > 0.0 and active_indices:
-        target_total = min(90.0, 20.0 * len(active_indices))
+        target_total = min(regime_max_nav, 20.0 * len(active_indices))
         for i in active_indices:
             pct = round(target_total * (raw_weights[i] / sum_w))
             nav_pcts[i] = max(5, min(25, int(pct)))
-        while sum(nav_pcts) > 95:
+        cap_int = int(round(max(25.0, min(95.0, regime_max_nav))))
+        while sum(nav_pcts) > cap_int:
             largest_i = max(active_indices, key=lambda idx: nav_pcts[idx])
             if nav_pcts[largest_i] <= 5:
                 break
@@ -538,6 +558,7 @@ def recommend_top_stocks(
     force_refresh: bool = False,
     preloaded_dfs: Optional[dict[str, pd.DataFrame]] = None,
     progress_cb: Optional[Callable[[dict[str, Any]], None]] = None,
+    macro_snapshot: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     """Scan VN100 HOSE stocks, optimize strategy per stock for the horizon, and return Top K."""
     t0 = time.perf_counter()
@@ -623,8 +644,26 @@ def recommend_top_stocks(
     if not candidates:
         raise ValueError("Không đủ dữ liệu cổ phiếu hợp lệ để phân tích đề xuất.")
 
-    ranked = score_and_rank_candidates(candidates, h_key, top_k=top_k, config=config)
+    ranked = score_and_rank_candidates(
+        candidates, h_key, top_k=top_k, config=config, macro_snapshot=macro_snapshot
+    )
     elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
+
+    macro_regime: Optional[dict[str, Any]] = None
+    if macro_snapshot and isinstance(macro_snapshot.get("regime"), dict):
+        reg = macro_snapshot["regime"]
+        mkt = macro_snapshot.get("market") or {}
+        vcb = macro_snapshot.get("vcbFx") or {}
+        macro_regime = {
+            "score": reg.get("score"),
+            "code": reg.get("code"),
+            "label": reg.get("label"),
+            "recommendedMaxNavPct": reg.get("recommendedMaxNavPct"),
+            "summaryText": reg.get("summaryText"),
+            "foreignNetBn": mkt.get("foreignNetBn"),
+            "breadthPct": mkt.get("breadthPct"),
+            "usdVndSell": vcb.get("sell"),
+        }
 
     if progress_cb:
         progress_cb(
@@ -648,6 +687,7 @@ def recommend_top_stocks(
         "strategiesPerStock": len(spec["grid"]),
         "totalEvaluations": len(candidates) * len(spec["grid"]),
         "totalAllocatedNavPct": sum(int(r["navPct"]) for r in ranked),
+        "macroRegime": macro_regime,
         "elapsedMs": elapsed_ms,
         "recommendations": ranked,
     }

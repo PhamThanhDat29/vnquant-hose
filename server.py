@@ -23,6 +23,7 @@ from src.data_loader import (
     resample_ohlcv,
 )
 from src.engine import BacktestConfig, run_backtest
+from src.macro_market import get_macro_market_snapshot
 from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import recommend_top_stocks
@@ -486,6 +487,11 @@ def _get_or_compute_recommendations(
         sell_tax_pct=sell_tax_pct,
         slippage_pct=slippage_pct,
     )
+    try:
+        macro_snap = get_macro_market_snapshot(cache_dir=CACHE_DIR, force_refresh=force_refresh)
+    except Exception:
+        macro_snap = None
+
     payload = recommend_top_stocks(
         horizon=h_key,
         top_k=k,
@@ -494,10 +500,19 @@ def _get_or_compute_recommendations(
         cache_dir=CACHE_DIR,
         force_refresh=force_refresh,
         progress_cb=progress_cb,
+        macro_snapshot=macro_snap,
     )
     with RECOMMENDATION_LOCK:
         RECOMMENDATION_CACHE[cache_key] = (time.monotonic(), payload)
     return payload
+
+
+@app.get("/api/macro-market")
+def api_macro_market(force_refresh: bool = False):
+    try:
+        return get_macro_market_snapshot(cache_dir=CACHE_DIR, force_refresh=force_refresh)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tải dữ liệu vĩ mô & thị trường: {exc}") from exc
 
 
 @app.post("/api/recommendations")
@@ -765,6 +780,7 @@ async def api_telegram_webhook(request: Request):
         kwargs={
             "update": update,
             "get_recommendations_fn": lambda h: _get_or_compute_recommendations(horizon=h, top_k=5),
+            "get_macro_fn": lambda: get_macro_market_snapshot(cache_dir=CACHE_DIR),
             "cache_dir": CACHE_DIR,
             "watchlist_path": WATCHLIST_PATH,
             "app_url": app_url,

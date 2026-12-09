@@ -295,6 +295,7 @@ def set_telegram_bot_commands(
         {"command": "gia", "description": "Xem giá & kỹ thuật 1 mã (VD: /gia FPT)"},
         {"command": "toiuu", "description": "Tìm chiến lược tối ưu & điểm mua/bán (VD: /toiuu HPG)"},
         {"command": "dudoan", "description": "Mẫu hình quá khứ & dự phóng (VD: /dudoan VCB)"},
+        {"command": "vimo", "description": "Bối cảnh Vĩ mô, Khối ngoại & Tin nóng thị trường"},
         {"command": "quet", "description": "Quét tín hiệu Watchlist hiện tại"},
         {"command": "help", "description": "Xem hướng dẫn & các câu hỏi mẫu"},
     ]
@@ -343,6 +344,14 @@ def format_recommendations_message(
     first = payloads[0]
     src = html.escape(str(first.get("universeSource", "Rổ HOSE thanh khoản cao")))
     sections.append(f"<i>Phạm vi: {src} ({int(first.get('universeCount', 0))} mã)</i>")
+    mr = first.get("macroRegime")
+    if isinstance(mr, dict) and mr.get("label"):
+        fnet = mr.get("foreignNetBn")
+        fnet_txt = f" • NN VN100: {float(fnet):+.1f} tỷ" if fnet is not None else ""
+        sections.append(
+            f"🌍 <b>Vĩ mô:</b> {html.escape(str(mr.get('label')))} ({float(mr.get('score', 50)):.0f}/100) "
+            f"— Trần giải ngân: <b>≤ {int(mr.get('recommendedMaxNavPct', 90))}% NAV</b>{fnet_txt}"
+        )
 
     for payload in payloads:
         h_label = html.escape(str(payload.get("horizonLabel", payload.get("horizon", ""))))
@@ -371,10 +380,12 @@ def format_recommendations_message(
             bh_ret = float(item.get("bhRet", 0.0))
             win_rate = float(item.get("winRate", 0.0))
             note = html.escape(str(item.get("buyPriceNote", "")))
+            f_net_sym = item.get("foreignNetBn")
+            f_sym_txt = f" • NN <code>{float(f_net_sym):+.1f} tỷ</code>" if (f_net_sym is not None and abs(float(f_net_sym)) >= 0.5) else ""
 
             nav_txt = f"<b>{nav_pct}% NAV</b> ({alloc_vnd}đ • {shares} CP)" if nav_pct > 0 else "<b>0% NAV (Chờ)</b>"
             lines.append(
-                f"<b>#{item.get('rank')} {sym}</b> — {sig_tag} • Điểm {float(item.get('score', 0)):.0f}/100\n"
+                f"<b>#{item.get('rank')} {sym}</b> — {sig_tag} • Điểm {float(item.get('score', 0)):.0f}/100{f_sym_txt}\n"
                 f"• Giá: <code>{close_px}</code> ({day_chg:+.2f}%) | SL -7%: <code>{stop_loss}</code>\n"
                 f"• Tỷ trọng: {nav_txt}\n"
                 f"• Vùng mua: <code>{buy_lo} – {buy_hi}</code> ({note})\n"
@@ -432,4 +443,68 @@ def format_scanner_message(
         f"\n🌐 Xem chi tiết: {html.escape(app_url)}\n"
         "<i>Tín hiệu chỉ mang tính tham khảo kỹ thuật theo quy tắc định lượng.</i>"
     )
+    return "\n".join(lines)
+
+
+def format_macro_market_message(
+    snapshot: dict[str, Any],
+    app_url: str = "https://vnquant-hose.onrender.com",
+) -> str:
+    """Format real-time Global/VN Macro, VN100 breadth/foreign flow & news into Telegram HTML."""
+    reg = snapshot.get("regime") or {}
+    idx = snapshot.get("vnindex") or {}
+    mkt = snapshot.get("market") or {}
+    vcb = snapshot.get("vcbFx") or {}
+    macro = snapshot.get("macro") or {}
+    news = snapshot.get("news") or {}
+
+    lines: list[str] = [
+        f"<b>🌍 VNQuant — VĨ MÔ &amp; THỊ TRƯỜNG THỜI GIAN THỰC</b>",
+        f"<i>Cập nhật: {html.escape(str(snapshot.get('updatedAt', '')))}</i>\n",
+        f"• <b>Chế độ thị trường:</b> <b>{html.escape(str(reg.get('label', '')))}</b> "
+        f"(Điểm <b>{float(reg.get('score', 50)):.0f}/100</b> — Giải ngân tối đa <b>{int(reg.get('recommendedMaxNavPct', 90))}% NAV</b>)",
+    ]
+    if idx:
+        lines.append(
+            f"• <b>VN-Index:</b> <code>{float(idx.get('close', 0)):,.2f}</code> ({float(idx.get('dayChgPct', 0)):+.2f}%) "
+            f"— <i>{html.escape(str(idx.get('trendLabel', '')))}</i>"
+        )
+    if mkt:
+        top_b = ", ".join(f"{html.escape(r['symbol'])}({r['netBn']:+.1f}tỷ)" for r in (mkt.get("topForeignBuy") or [])[:3])
+        top_s = ", ".join(f"{html.escape(r['symbol'])}({r['netBn']:+.1f}tỷ)" for r in (mkt.get("topForeignSell") or [])[:3])
+        lines.append(
+            f"• <b>Độ rộng VN100:</b> {mkt.get('advancers', 0)} tăng / {mkt.get('decliners', 0)} giảm "
+            f"({float(mkt.get('breadthPct', 50)):.0f}% tích cực) • GTGD <code>{float(mkt.get('totalValueBn', 0)):,.0f} tỷ</code>"
+        )
+        lines.append(
+            f"• <b>Khối ngoại VN100:</b> Ròng <b>{float(mkt.get('foreignNetBn', 0)):+.1f} tỷ</b> "
+            f"(Mua {float(mkt.get('foreignBuyBn', 0)):,.0f} / Bán {float(mkt.get('foreignSellBn', 0)):,.0f} tỷ)"
+        )
+        if top_b:
+            lines.append(f"  ↳ Mua ròng mạnh: {top_b}")
+        if top_s:
+            lines.append(f"  ↳ Bán ròng mạnh: {top_s}")
+
+    macro_parts: list[str] = []
+    if vcb:
+        macro_parts.append(f"USD VCB: <code>{float(vcb.get('sell', 0)):,.0f}đ</code>")
+    for k in ("dxy", "us10y", "sp500", "brent", "gold"):
+        it = macro.get(k)
+        if it:
+            macro_parts.append(
+                f"{html.escape(str(it['label']))}: <code>{it['price']}</code> ({float(it['chg20dPct']):+.1f}%/1T)"
+            )
+    if macro_parts:
+        lines.append("\n<b>📊 Chỉ báo Vĩ mô &amp; Quốc tế:</b>")
+        for mp in macro_parts:
+            lines.append(f"• {mp}")
+
+    news_items = (news.get("items") or [])[:4]
+    if news_items:
+        lines.append(f"\n<b>📰 Tin nóng thị trường ({html.escape(str(news.get('sentimentLabel', 'Trung tính')))}):</b>")
+        for ni in news_items:
+            tag = "🟢" if ni.get("sentiment") == "Tích cực" else ("🔴" if ni.get("sentiment") == "Thận trọng" else "⚪")
+            lines.append(f"• {tag} [{html.escape(str(ni.get('source', '')))}] {html.escape(str(ni.get('title', '')))}")
+
+    lines.append(f"\n🌐 Xem bảng Vĩ mô đầy đủ: {html.escape(app_url)}")
     return "\n".join(lines)
