@@ -351,6 +351,13 @@
           </svg>
           <span>Tab 3 — Mẫu hình Quá khứ</span>
         </button>
+        <button type="button" id="tab-btn-analysis" onclick="switchTab('analysis')"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Tab 4 — Phân tích &amp; Tối ưu</span>
+        </button>
       </nav>
     </header>
 
@@ -668,6 +675,127 @@
         </p>
       </section>
 
+      <!-- TAB 4: PHÂN TÍCH & TỐI ƯU CHỈ SỐ (ANALYSIS) -->
+      <section id="tab-analysis" class="hidden space-y-5">
+
+        <!-- Control Bar -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="analysis-symbol-badge" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200">FPT • Ngày</span>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="ana-metric" class="text-[#475569] font-medium">Mục tiêu tối ưu:</label>
+              <select id="ana-metric" onchange="runAnalysisFlow(true)"
+                class="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="totalRet" selected>Lợi nhuận cao nhất (%)</option>
+                <option value="sharpe">Sharpe Ratio cao nhất</option>
+                <option value="profitFactor">Profit Factor cao nhất</option>
+                <option value="calmar">Cân bằng Lãi / Rủi ro (Calmar)</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="ana-strategy" class="text-[#475569] font-medium">Phạm vi:</label>
+              <select id="ana-strategy" onchange="runAnalysisFlow(true)"
+                class="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="all" selected>Tất cả 6 chiến lược</option>
+                <option value="sma">Chỉ SMA Crossover</option>
+                <option value="rsi">Chỉ RSI Mean Reversion</option>
+                <option value="donchian">Chỉ Donchian Breakout</option>
+                <option value="trend_pullback">Chỉ Trend Pullback</option>
+                <option value="bb_rsi">Chỉ Bollinger + RSI</option>
+                <option value="macd_trend">Chỉ MACD + Trend EMA</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="ana-min-trades" class="text-[#475569] font-medium">Tối thiểu:</label>
+              <select id="ana-min-trades" onchange="runAnalysisFlow(true)"
+                class="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="1" selected>&ge; 1 lệnh</option>
+                <option value="3">&ge; 3 lệnh</option>
+                <option value="0">Bao gồm 0 lệnh</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" id="ana-run-btn" onclick="runAnalysisFlow(true)"
+              class="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
+              <svg id="ana-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span>Chạy Phân tích</span>
+            </button>
+
+            <button type="button" onclick="exportAnalysisCsv()"
+              class="px-3 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              <span>Xuất CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- #1 Winner Highlight Card -->
+        <div id="analysis-winner-card" class="bg-white rounded-xl border border-blue-200 shadow-sm p-5">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- 2 Side-by-Side Plotly Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+            <h2 class="text-sm font-bold text-[#0F172A] mb-1">So sánh Lợi tức cao nhất theo từng Nhóm Chỉ báo (%)</h2>
+            <p class="text-xs text-[#475569] mb-2">Đối chiếu với Buy &amp; Hold trong cùng khoảng thời gian</p>
+            <div id="chart-analysis-bar" class="w-full h-[340px]"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+            <h2 class="text-sm font-bold text-[#0F172A] mb-1">Phân bố Rủi ro (Max Drawdown) vs Lợi nhuận (%)</h2>
+            <p class="text-xs text-[#475569] mb-2">Mỗi điểm là một bộ tham số • Càng cao và càng sát 0% càng tối ưu</p>
+            <div id="chart-analysis-scatter" class="w-full h-[340px]"></div>
+          </div>
+        </div>
+
+        <!-- Top 15 Leaderboard Table -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Bảng xếp hạng Top 15 cấu hình tốt nhất</h2>
+              <p id="analysis-table-subtitle" class="text-xs text-[#475569]">Kèm kiểm chứng trên 30% dữ liệu cuối (Out-of-Sample) để tránh tối ưu quá khớp</p>
+            </div>
+            <span id="analysis-meta-badge" class="text-xs font-mono-num text-[#475569]">—</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] font-semibold uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3">Chiến lược</th>
+                  <th class="py-2.5 px-3">Bộ tham số</th>
+                  <th class="py-2.5 px-3 text-right">Tổng LN (%)</th>
+                  <th class="py-2.5 px-3 text-right">CAGR (%)</th>
+                  <th class="py-2.5 px-3 text-right">Max DD (%)</th>
+                  <th class="py-2.5 px-3 text-right">Win Rate</th>
+                  <th class="py-2.5 px-3 text-right">PF</th>
+                  <th class="py-2.5 px-3 text-right">Sharpe</th>
+                  <th class="py-2.5 px-3 text-right">Số lệnh</th>
+                  <th class="py-2.5 px-3 text-right">30% cuối (OOS)</th>
+                  <th class="py-2.5 px-3 text-center">Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="analysis-table-body" class="divide-y divide-[#E2E8F0]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <p class="text-xs text-center text-[#475569] italic pt-1">
+          Kết quả tối ưu dựa trên dữ liệu lịch sử đã qua (có thể gặp hiện tượng quá khớp/overfitting); nên kiểm tra thêm cột 30% cuối (OOS) và không coi là khuyến nghị đầu tư.
+        </p>
+      </section>
+
     </main>
   </div>
 
@@ -766,6 +894,7 @@
       lastScanRows: [],
       patternMode: 'seasonal',
       lastPatternResult: null,
+      lastAnalysisResult: null,
       sidebarCollapsed: false,
       paramTimer: null
     };
@@ -840,7 +969,8 @@
       const views = {
         backtest: { el: document.getElementById('tab-backtest'), btn: document.getElementById('tab-btn-backtest') },
         scanner:  { el: document.getElementById('tab-scanner'),  btn: document.getElementById('tab-btn-scanner') },
-        pattern:  { el: document.getElementById('tab-pattern'),  btn: document.getElementById('tab-btn-pattern') }
+        pattern:  { el: document.getElementById('tab-pattern'),  btn: document.getElementById('tab-btn-pattern') },
+        analysis: { el: document.getElementById('tab-analysis'), btn: document.getElementById('tab-btn-analysis') }
       };
 
       Object.entries(views).forEach(([key, v]) => {
@@ -858,6 +988,18 @@
       } else if (tab === 'pattern') {
         if (!state.lastPatternResult || state.lastPatternResult.symbol !== state.symbol || state.lastPatternResult.resolution !== state.resolution) {
           runPatternAnalog(false);
+        } else {
+          setTimeout(resizeCharts, 60);
+        }
+      } else if (tab === 'analysis') {
+        if (
+          !state.lastAnalysisResult ||
+          state.lastAnalysisResult.symbol !== state.symbol ||
+          state.lastAnalysisResult.resolution !== state.resolution ||
+          state.lastAnalysisResult.startDate !== state.startDate ||
+          state.lastAnalysisResult.endDate !== state.endDate
+        ) {
+          runAnalysisFlow(false);
         } else {
           setTimeout(resizeCharts, 60);
         }
@@ -952,6 +1094,7 @@
       runBacktestFlow();
       if (state.activeTab === 'scanner') runWatchlistScan(false);
       if (state.activeTab === 'pattern') runPatternAnalog(false);
+      if (state.activeTab === 'analysis') runAnalysisFlow(false);
     }
 
     function updateParam(key, rawVal) {
@@ -1069,6 +1212,11 @@
           runPatternAnalog(false);
         } else {
           state.lastPatternResult = null;
+        }
+        if (state.activeTab === 'analysis') {
+          runAnalysisFlow(false);
+        } else {
+          state.lastAnalysisResult = null;
         }
       } catch (err) {
         showToast(`Không thể chạy Backtest: ${err.message}`, 'error');
@@ -1219,6 +1367,7 @@
       runBacktestFlow();
       if (state.activeTab === 'scanner') runWatchlistScan(false);
       if (state.activeTab === 'pattern') runPatternAnalog(false);
+      if (state.activeTab === 'analysis') runAnalysisFlow(false);
     }
 
     function setPriceStyle(style) {
@@ -1902,7 +2051,7 @@
     }
 
     function resizeCharts() {
-      ['chart-price', 'chart-equity', 'chart-pattern'].forEach(id => {
+      ['chart-price', 'chart-equity', 'chart-pattern', 'chart-analysis-bar', 'chart-analysis-scatter'].forEach(id => {
         const node = document.getElementById(id);
         if (node && node.data) {
           Plotly.Plots.resize(node);
@@ -2192,6 +2341,313 @@
       ];
       downloadCsv(`pattern_analog_${res.symbol}_${res.mode}.csv`, rows);
       showToast(`Đã xuất file pattern_analog_${res.symbol}_${res.mode}.csv`, 'success');
+    }
+
+    // =========================================================================
+    // 9. MULTI-STRATEGY ANALYSIS & OPTIMIZER (TAB 4)
+    // =========================================================================
+    const ANALYSIS_COLORS = {
+      sma: '#2563EB',
+      rsi: '#16A34A',
+      donchian: '#D97706',
+      trend_pullback: '#7C3AED',
+      bb_rsi: '#0891B2',
+      macd_trend: '#DC2626'
+    };
+
+    async function runAnalysisFlow(showNotification) {
+      readSidebarConfig();
+      const resLabel = state.resolution === 'D' ? 'Ngày' : (state.resolution === 'W' ? 'Tuần' : 'Tháng');
+      document.getElementById('analysis-symbol-badge').textContent = `${state.symbol} • ${resLabel}`;
+
+      const metric = document.getElementById('ana-metric').value;
+      const strategyFilter = document.getElementById('ana-strategy').value;
+      const minTrades = parseInt(document.getElementById('ana-min-trades').value, 10);
+
+      const icon = document.getElementById('ana-icon');
+      const btn = document.getElementById('ana-run-btn');
+      icon.classList.add('animate-spin');
+      btn.disabled = true;
+
+      try {
+        const res = await apiJson('/api/analysis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            symbol: state.symbol,
+            resolution: state.resolution,
+            start_date: state.startDate || null,
+            end_date: state.endDate || null,
+            metric,
+            strategy_filter: strategyFilter,
+            min_trades: Number.isFinite(minTrades) ? minTrades : 1,
+            top_n: 15,
+            capital: state.capital,
+            buy_fee_pct: state.buyFeePct,
+            sell_fee_pct: state.sellFeePct,
+            sell_tax_pct: state.sellTaxPct,
+            slippage_pct: state.slippagePct,
+            csv_id: state.dataSource === 'csv' ? state.csvId : null
+          })
+        });
+
+        state.lastAnalysisResult = res;
+        renderAnalysisWinner(res);
+        renderAnalysisBarChart(res);
+        renderAnalysisScatterChart(res);
+        renderAnalysisTable(res);
+
+        if (showNotification) {
+          showToast(`Đã thử ${res.evaluatedCount} cấu hình trong ${res.elapsedMs}ms — Tốt nhất: ${res.best?.paramsLabel}`, 'success');
+        }
+      } catch (err) {
+        showToast(`Lỗi phân tích tối ưu: ${err.message}`, 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+        btn.disabled = false;
+      }
+    }
+
+    function renderAnalysisWinner(res) {
+      const card = document.getElementById('analysis-winner-card');
+      const b = res.best;
+      const bm = res.benchmark;
+      if (!b) {
+        card.innerHTML = `<div class="text-sm text-[#475569]">Không tìm thấy cấu hình phù hợp.</div>`;
+        return;
+      }
+      const retCls = b.totalRet >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+      const bhCls = bm.bhRet >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+      const oosCls = b.oosRetPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+      const alpha = b.totalRet - bm.bhRet;
+      const warnNote = res.relaxedMinTrades
+        ? `<span class="text-[11px] px-2 py-0.5 rounded bg-[#FEF3C7] text-[#D97706] font-medium">Không đủ cấu hình đạt ≥ ${res.minTrades} lệnh, đã hiển thị toàn bộ</span>`
+        : '';
+
+      card.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-[#2563EB] border border-blue-200">Cấu hình #1 hiệu quả nhất</span>
+              <span class="text-xs font-mono-num text-[#475569]">${res.startDate} → ${res.endDate}</span>
+              ${warnNote}
+            </div>
+            <div class="text-lg sm:text-xl font-bold text-[#0F172A]">
+              ${b.strategyName} <span class="font-mono-num text-[#2563EB]">(${b.paramsLabel})</span>
+            </div>
+            <p class="text-xs text-[#475569]">
+              Vượt Buy &amp; Hold <strong class="font-mono-num ${alpha >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(alpha)}</strong> • Đã quét ${res.evaluatedCount} bộ tham số trong ${res.elapsedMs}ms
+            </p>
+          </div>
+
+          <button type="button" onclick="applyAnalysisConfig(0)"
+            class="px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span>Áp dụng ngay vào Tab 1</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-slate-100">
+          <div>
+            <span class="text-[11px] text-[#475569]">Tổng lợi nhuận</span>
+            <div class="text-base font-bold font-mono-num ${retCls}">${fmtPct(b.totalRet)}</div>
+            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold ${bhCls}">${fmtPct(bm.bhRet)}</span></div>
+          </div>
+          <div>
+            <span class="text-[11px] text-[#475569]">CAGR / Năm</span>
+            <div class="text-base font-bold font-mono-num ${b.cagr >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(b.cagr)}</div>
+            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold">${fmtPct(bm.bhCagr)}</span></div>
+          </div>
+          <div>
+            <span class="text-[11px] text-[#475569]">Max Drawdown</span>
+            <div class="text-base font-bold font-mono-num text-[#DC2626]">${fmtPct(b.maxDd, false)}</div>
+            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold">${fmtPct(bm.bhMaxDd, false)}</span></div>
+          </div>
+          <div>
+            <span class="text-[11px] text-[#475569]">Win Rate / PF</span>
+            <div class="text-base font-bold font-mono-num text-[#0F172A]">${b.winRate.toFixed(1)}%</div>
+            <div class="text-[11px] text-[#475569]">PF: <span class="font-mono-num font-semibold">${b.profitFactor.toFixed(2)}</span></div>
+          </div>
+          <div>
+            <span class="text-[11px] text-[#475569]">Sharpe / Số lệnh</span>
+            <div class="text-base font-bold font-mono-num text-[#0F172A]">${b.sharpe.toFixed(2)}</div>
+            <div class="text-[11px] text-[#475569]">Tổng: <span class="font-mono-num font-semibold">${b.tradeCount} lệnh</span></div>
+          </div>
+          <div>
+            <span class="text-[11px] text-[#475569]">Kiểm chứng 30% cuối (OOS)</span>
+            <div class="text-base font-bold font-mono-num ${oosCls}">${fmtPct(b.oosRetPct)}</div>
+            <div class="text-[11px] text-[#475569]">Từ ${res.oosStartDate}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnalysisBarChart(res) {
+      const el = document.getElementById('chart-analysis-bar');
+      const items = res.byStrategy || [];
+      if (!items.length) {
+        Plotly.purge(el);
+        return;
+      }
+
+      const labels = [...items.map(r => r.strategyName), 'Buy & Hold'];
+      const values = [...items.map(r => r.totalRet), res.benchmark.bhRet];
+      const colors = [
+        ...items.map(r => r.totalRet >= 0 ? '#2563EB' : '#DC2626'),
+        '#64748B'
+      ];
+      const hoverTexts = [
+        ...items.map(r => `${r.strategyName}<br>${r.paramsLabel}<br>Lợi nhuận: ${fmtPct(r.totalRet)} | MaxDD: ${fmtPct(r.maxDd, false)}`),
+        `Buy & Hold<br>Lợi nhuận: ${fmtPct(res.benchmark.bhRet)} | MaxDD: ${fmtPct(res.benchmark.bhMaxDd, false)}`
+      ];
+
+      Plotly.newPlot(el, [{
+        type: 'bar',
+        x: labels,
+        y: values,
+        text: values.map(v => fmtPct(v)),
+        textposition: 'outside',
+        hovertext: hoverTexts,
+        hoverinfo: 'text',
+        marker: { color: colors, borderRadius: 4 }
+      }], {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+        margin: { l: 50, r: 16, t: 20, b: 68 },
+        xaxis: { tickangle: -18, gridcolor: '#F1F5F9' },
+        yaxis: { title: { text: 'Tổng lợi nhuận (%)', font: { size: 10 } }, gridcolor: '#F1F5F9', ticksuffix: '%', zeroline: true, zerolinecolor: '#94A3B8' }
+      }, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+    }
+
+    function renderAnalysisScatterChart(res) {
+      const el = document.getElementById('chart-analysis-scatter');
+      const pts = res.scatterPoints || [];
+      if (!pts.length) {
+        Plotly.purge(el);
+        return;
+      }
+
+      const grouped = {};
+      pts.forEach(p => {
+        if (!grouped[p.strategy]) grouped[p.strategy] = { name: p.strategyName, items: [] };
+        grouped[p.strategy].items.push(p);
+      });
+
+      const traces = Object.entries(grouped).map(([key, g]) => ({
+        type: 'scatter',
+        mode: 'markers',
+        name: g.name,
+        x: g.items.map(i => Math.abs(i.maxDd)),
+        y: g.items.map(i => i.totalRet),
+        text: g.items.map(i => `${i.strategyName}: ${i.paramsLabel}<br>LN: ${fmtPct(i.totalRet)} | MaxDD: ${fmtPct(i.maxDd, false)} | Sharpe: ${i.sharpe.toFixed(2)} | ${i.tradeCount} lệnh`),
+        hovertemplate: '%{text}<extra></extra>',
+        marker: { size: 8, opacity: 0.78, color: ANALYSIS_COLORS[key] || '#2563EB', line: { color: '#FFFFFF', width: 0.8 } }
+      }));
+
+      // Buy & Hold reference marker
+      traces.push({
+        type: 'scatter',
+        mode: 'markers',
+        name: 'Buy & Hold',
+        x: [Math.abs(res.benchmark.bhMaxDd)],
+        y: [res.benchmark.bhRet],
+        text: [`Buy & Hold: LN ${fmtPct(res.benchmark.bhRet)} | MaxDD ${fmtPct(res.benchmark.bhMaxDd, false)}`],
+        hovertemplate: '<b>%{text}</b><extra></extra>',
+        marker: { symbol: 'diamond', size: 12, color: '#0F172A', line: { color: '#FFFFFF', width: 1.5 } }
+      });
+
+      // #1 Winner highlight
+      if (res.best) {
+        traces.push({
+          type: 'scatter',
+          mode: 'markers',
+          name: 'Cấu hình #1',
+          x: [Math.abs(res.best.maxDd)],
+          y: [res.best.totalRet],
+          text: [`#1: ${res.best.paramsLabel} (${fmtPct(res.best.totalRet)})`],
+          hovertemplate: '<b>%{text}</b><extra></extra>',
+          marker: { symbol: 'star', size: 15, color: '#16A34A', line: { color: '#FFFFFF', width: 1.5 } }
+        });
+      }
+
+      Plotly.newPlot(el, traces, {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+        margin: { l: 54, r: 16, t: 16, b: 44 },
+        legend: { orientation: 'h', y: 1.12, x: 0, bgcolor: 'rgba(255,255,255,0)' },
+        xaxis: { title: { text: 'Mức sụt giảm tối đa |Max Drawdown| (%) — Càng nhỏ càng an toàn', font: { size: 10 } }, gridcolor: '#F1F5F9', ticksuffix: '%' },
+        yaxis: { title: { text: 'Tổng lợi nhuận (%)', font: { size: 10 } }, gridcolor: '#F1F5F9', ticksuffix: '%', zeroline: true, zerolinecolor: '#94A3B8' }
+      }, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+    }
+
+    function renderAnalysisTable(res) {
+      const tbody = document.getElementById('analysis-table-body');
+      const badge = document.getElementById('analysis-meta-badge');
+      badge.textContent = `${res.evaluatedCount} cấu hình • ${res.elapsedMs}ms`;
+
+      const rows = res.leaderboard || [];
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-[#475569]">Không có cấu hình nào.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r, idx) => {
+        const retCls = r.totalRet >= 0 ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]';
+        const oosCls = r.oosRetPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        return `
+          <tr class="hover:bg-slate-50/80 transition ${idx === 0 ? 'bg-blue-50/30' : ''}">
+            <td class="py-2.5 px-3 font-mono-num font-bold text-[#475569]">#${r.rank}</td>
+            <td class="py-2.5 px-3 font-semibold text-[#0F172A]">${r.strategyName}</td>
+            <td class="py-2.5 px-3 font-mono-num text-[#2563EB] font-medium">${r.paramsLabel}</td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="inline-block px-2 py-0.5 rounded-full font-mono-num font-semibold ${retCls}">${fmtPct(r.totalRet)}</span>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono-num ${r.cagr >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(r.cagr)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num text-[#DC2626]">${fmtPct(r.maxDd, false)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num">${r.winRate.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right font-mono-num">${r.profitFactor.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num font-semibold">${r.sharpe.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num text-[#475569]">${r.tradeCount}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num font-semibold ${oosCls}">${fmtPct(r.oosRetPct)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <button type="button" onclick="applyAnalysisConfig(${idx})"
+                class="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-[#2563EB] text-[#2563EB] hover:text-white font-semibold text-[11px] border border-blue-200 transition">
+                Áp dụng
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function applyAnalysisConfig(idx) {
+      const row = state.lastAnalysisResult?.leaderboard?.[idx];
+      if (!row) return;
+      state.strategy = row.strategy;
+      state.params[row.strategy] = { ...state.params[row.strategy], ...row.params };
+      document.getElementById('strategy-select').value = row.strategy;
+      renderStrategyParams();
+      switchTab('backtest');
+      runBacktestFlow();
+      showToast(`Đã áp dụng ${row.strategyName} (${row.paramsLabel}) vào Tab 1.`, 'success');
+    }
+
+    function exportAnalysisCsv() {
+      const res = state.lastAnalysisResult;
+      if (!res || !res.leaderboard || !res.leaderboard.length) {
+        showToast('Chưa có dữ liệu phân tích để xuất CSV.', 'error');
+        return;
+      }
+      const rows = [
+        ['Hang', 'Ma_CP', 'Khung', 'Chien_Luoc', 'Tham_So', 'Tong_LN_Pct', 'CAGR_Pct', 'Max_DD_Pct', 'Win_Rate_Pct', 'Profit_Factor', 'Sharpe', 'So_Lenh', 'OOS_30_Pct'],
+        ...res.leaderboard.map(r => [r.rank, res.symbol, res.resolution, r.strategyName, r.paramsLabel, r.totalRet, r.cagr, r.maxDd, r.winRate, r.profitFactor, r.sharpe, r.tradeCount, r.oosRetPct])
+      ];
+      downloadCsv(`analysis_${res.symbol}_${res.resolution}.csv`, rows);
+      showToast(`Đã xuất file analysis_${res.symbol}_${res.resolution}.csv`, 'success');
     }
 
     // =========================================================================

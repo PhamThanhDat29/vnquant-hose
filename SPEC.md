@@ -41,3 +41,4 @@
 - `POST /api/refresh`: Tải lại và ghi đè cache Parquet từ VNDirect API.
 - `POST /api/upload-csv`: Kiểm tra và lưu tạm dữ liệu CSV offline để backtest.
 - `POST /api/pattern-analog`: Tìm các mẫu hình tương đồng trong quá khứ (`seasonal` cùng mùa vụ hoặc `all` toàn bộ lịch sử) và tính dải xác suất dự phóng (`src/pattern_analog.py`).
+- `POST /api/analysis`: Quét lưới tham số đa chiến lược tìm cấu hình đạt lợi tức / Sharpe / Profit Factor / Calmar cao nhất kèm kiểm chứng 30% OOS (`src/optimizer.py`).

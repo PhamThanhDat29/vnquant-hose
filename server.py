@@ -20,6 +20,7 @@ from src.data_loader import (
     resample_ohlcv,
 )
 from src.engine import BacktestConfig, run_backtest
+from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.scanner import scan_watchlist
 
@@ -85,6 +86,23 @@ class PatternAnalogRequest(BaseModel):
     top_k: int = 8
     mode: str = "seasonal"
     seasonal_days: int = 45
+    csv_id: Optional[str] = None
+
+
+class AnalysisRequest(BaseModel):
+    symbol: str = "FPT"
+    resolution: str = "D"
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    metric: str = "totalRet"
+    strategy_filter: str = "all"
+    min_trades: int = 1
+    top_n: int = 15
+    capital: float = 100_000_000.0
+    buy_fee_pct: float = 0.15
+    sell_fee_pct: float = 0.15
+    sell_tax_pct: float = 0.10
+    slippage_pct: float = 0.00
     csv_id: Optional[str] = None
 
 
@@ -293,5 +311,53 @@ def api_pattern_analog(req: PatternAnalogRequest):
         )
         res_data["resolution"] = res_code
         return res_data
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/analysis")
+def api_analysis(req: AnalysisRequest):
+    sym = req.symbol.strip().upper() or "FPT"
+    res_code = (req.resolution or "D").strip().upper()
+    try:
+        if req.csv_id:
+            entry = CSV_STORE.get(req.csv_id)
+            if not entry:
+                raise HTTPException(
+                    status_code=404, detail="Dữ liệu CSV đã hết hạn, vui lòng tải lại."
+                )
+            df = resample_ohlcv(entry["df"], res_code)
+            sym = entry.get("symbol", sym)
+        else:
+            df = load_data(symbol=sym, resolution=res_code, cache_dir=CACHE_DIR)
+    except DataLoaderError as exc:
+        raise HTTPException(status_code=502, detail=f"Lỗi tải dữ liệu VNDirect: {exc}") from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    start_d, end_d = _resolve_date_window(df, req.start_date, req.end_date, resolution=res_code)
+    cfg = BacktestConfig(
+        initial_capital=req.capital,
+        buy_fee_pct=req.buy_fee_pct,
+        sell_fee_pct=req.sell_fee_pct,
+        sell_tax_pct=req.sell_tax_pct,
+        slippage_pct=req.slippage_pct,
+        resolution=res_code,
+    )
+    try:
+        return run_strategy_analysis(
+            df=df,
+            symbol=sym,
+            resolution=res_code,
+            start_date=start_d,
+            end_date=end_d,
+            metric=req.metric,
+            strategy_filter=req.strategy_filter,
+            min_trades=req.min_trades,
+            top_n=req.top_n,
+            config=cfg,
+        )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

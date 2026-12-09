@@ -20,6 +20,7 @@
 - **Dữ liệu & Cache Parquet (`src/data_loader.py`):** Tự động tải VNDirect API, quy đổi cổ phiếu sang **VNĐ** (`×1000`), giữ nguyên điểm cho chỉ số (`VNINDEX`, `VN30`, `HNXINDEX`, `UPCOM`), lưu cache `data_cache/{symbol}_{resolution}.parquet`.
 - **Quét tín hiệu Watchlist (`src/scanner.py`):** Quét nhanh toàn bộ mã trong `watchlist.txt`, hiển thị tín hiệu phiên tới (`MUA` / `BÁN` / `GIỮ`), độ tin cậy quá khứ, cắt lỗ tham khảo `-7%` và khối lượng gợi ý theo lô `100`.
 - **Mẫu hình Quá khứ & Dự phóng (`src/pattern_analog.py` + `POST /api/pattern-analog`):** Tìm Top mẫu hình tương đồng nhất trong lịch sử (cùng mùa vụ `±45 ngày` hoặc toàn bộ 10 năm) để tính xác suất tăng/giảm và dải dự phóng `P25–Median–P75`.
+- **Phân tích & Tối ưu Chỉ số (`src/optimizer.py` + `POST /api/analysis`):** Tự động thử hơn 100 bộ tham số trên cả 6 chiến lược để tìm chỉ báo đạt lợi tức hoặc Sharpe cao nhất kèm kiểm chứng 30% dữ liệu cuối (OOS) và áp dụng 1-click sang Tab 1.
 
 ## Cài đặt môi trường
 
