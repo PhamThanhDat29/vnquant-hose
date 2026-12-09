@@ -1,60 +1,52 @@
 from __future__ import annotations
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Callable, Optional, Union
 
 import pandas as pd
+import requests
 
 from src.data_loader import is_index_symbol, load_data, read_watchlist, resample_ohlcv
 from src.engine import BacktestConfig, BacktestEngine
 from src.optimizer import STRATEGY_LABELS
 from src.strategies import get_strategy
 
-DEFAULT_HOSE_UNIVERSE: list[str] = [
-    "FPT",
-    "VCB",
-    "HPG",
-    "MWG",
-    "SSI",
-    "TCB",
-    "MBB",
-    "ACB",
-    "CTG",
-    "BID",
-    "VNM",
-    "GAS",
-    "VHM",
-    "MSN",
-    "PNJ",
+DEFAULT_VN100_UNIVERSE: list[str] = [
+    "ACB", "ANV", "BCM", "BID", "BMP", "BSI", "BVH", "BWE", "CII", "CMG",
+    "CTD", "CTG", "CTR", "CTS", "DBC", "DCM", "DGC", "DGW", "DIG", "DPM",
+    "DSE", "DXG", "DXS", "EIB", "EVF", "FPT", "FRT", "FTS", "GAS", "GEE",
+    "GEX", "GMD", "GVR", "HAG", "HCM", "HDB", "HDC", "HDG", "HHV", "HPG",
+    "HSG", "HT1", "IMP", "KBC", "KDC", "KDH", "KOS", "LPB", "MBB", "MSB",
+    "MSN", "MWG", "NAB", "NKG", "NLG", "NT2", "OCB", "PAN", "PC1", "PDR",
+    "PHR", "PLX", "PNJ", "POW", "PPC", "PTB", "PVD", "PVT", "REE", "SAB",
+    "SBT", "SCS", "SHB", "SIP", "SJS", "SSB", "SSI", "STB", "SZC", "TCB",
+    "TCH", "TLG", "TPB", "VCB", "VCG", "VCI", "VGC", "VHC", "VHM", "VIB",
+    "VIC", "VIX", "VJC", "VND", "VNM", "VPB", "VPI", "VRE", "VSC", "VTP",
 ]
+DEFAULT_HOSE_UNIVERSE = DEFAULT_VN100_UNIVERSE
 
 HORIZON_SPECS: dict[str, dict[str, Any]] = {
     "short": {
         "label": "Ngắn hạn (3 tháng)",
         "resolution": "D",
         "lookback_days": 95,
-        "warmup_bars": 260,
-        "description": "Khung Ngày (~3 tháng gần nhất) • Quét 18 chiến lược nhạy xung lực ngắn hạn & đảo chiều nhanh trên nhóm cổ phiếu thanh khoản HOSE.",
+        "warmup_bars": 220,
+        "description": "Khung Ngày (~3 tháng gần nhất) • Quét tối ưu 12 chiến lược xung lực ngắn & đảo chiều trên toàn bộ 100 mã rổ VN100 (HOSE).",
         "grid": [
             ("ema_cross", {"fast": 5, "slow": 21}, "EMA 5/21"),
             ("ema_cross", {"fast": 9, "slow": 21}, "EMA 9/21"),
             ("supertrend", {"atrPeriod": 7, "multiplier": 2.0}, "SuperTrend(7, 2.0×ATR)"),
             ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
-            ("rsi", {"period": 7, "oversold": 30, "overbought": 70}, "RSI(7) 30/70"),
-            ("rsi", {"period": 14, "oversold": 35, "overbought": 70}, "RSI(14) 35/70"),
-            ("stochastic", {"kPeriod": 9, "dPeriod": 3, "oversold": 25, "overbought": 75}, "Stoch(9,3) 25/75"),
+            ("rsi", {"period": 14, "oversold": 30, "overbought": 70}, "RSI(14) 30/70"),
             ("stochastic", {"kPeriod": 14, "dPeriod": 3, "oversold": 20, "overbought": 80}, "Stoch(14,3) 20/80"),
-            ("mfi", {"period": 10, "oversold": 25, "overbought": 75}, "MFI(10) 25/75"),
             ("mfi", {"period": 14, "oversold": 20, "overbought": 80}, "MFI(14) 20/80"),
-            ("cci", {"period": 14, "buyLevel": -100, "sellLevel": 100}, "CCI(14) -100/100"),
-            ("cci", {"period": 20, "buyLevel": -80, "sellLevel": 100}, "CCI(20) -80/100"),
-            ("bb_rsi", {"bbPeriod": 20, "bbStd": 1.8, "rsiPeriod": 14, "rsiBuy": 35, "rsiSell": 70}, "BB(20,1.8σ) + RSI 35/70"),
-            ("bb_rsi", {"bbPeriod": 20, "bbStd": 2.0, "rsiPeriod": 14, "rsiBuy": 40, "rsiSell": 75}, "BB(20,2.0σ) + RSI 40/75"),
+            ("cci", {"period": 20, "buyLevel": -100, "sellLevel": 100}, "CCI(20) -100/100"),
+            ("bb_rsi", {"bbPeriod": 20, "bbStd": 2.0, "rsiPeriod": 14, "rsiBuy": 35, "rsiSell": 70}, "BB(20,2.0σ) + RSI 35/70"),
             ("donchian", {"entryPeriod": 10, "exitPeriod": 5}, "DC 10/5"),
             ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
-            ("obv_trend", {"obvMaPeriod": 10, "priceMaPeriod": 10}, "OBV(10) + EMA(10)"),
             ("macd_trend", {"fast": 8, "slow": 17, "signal": 9, "trendPeriod": 50}, "MACD(8,17,9) + EMA50"),
         ],
     },
@@ -62,26 +54,20 @@ HORIZON_SPECS: dict[str, dict[str, Any]] = {
         "label": "Trung hạn (1 năm)",
         "resolution": "D",
         "lookback_days": 365,
-        "warmup_bars": 320,
-        "description": "Khung Ngày (1 năm gần nhất) • Quét 18 chiến lược bám sóng trung hạn, lọc xu hướng & bắt nhịp chỉnh trên nhóm cổ phiếu HOSE.",
+        "warmup_bars": 260,
+        "description": "Khung Ngày (1 năm gần nhất) • Quét tối ưu 12 chiến lược bám sóng, lọc xu hướng & pullback trên toàn bộ 100 mã rổ VN100 (HOSE).",
         "grid": [
             ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
             ("sma", {"fast": 20, "slow": 50}, "SMA 20/50"),
             ("ema_cross", {"fast": 9, "slow": 50}, "EMA 9/50"),
-            ("ema_cross", {"fast": 12, "slow": 50}, "EMA 12/50"),
             ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
             ("supertrend", {"atrPeriod": 14, "multiplier": 3.0}, "SuperTrend(14, 3.0×ATR)"),
             ("ichimoku", {"tenkan": 9, "kijun": 26, "senkouB": 52}, "Ichimoku 9/26/52"),
-            ("ichimoku", {"tenkan": 7, "kijun": 22, "senkouB": 44}, "Ichimoku 7/22/44"),
             ("adx_dmi", {"period": 14, "adxThreshold": 25}, "ADX(14) ≥ 25"),
-            ("adx_dmi", {"period": 14, "adxThreshold": 20}, "ADX(14) ≥ 20"),
             ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
-            ("donchian", {"entryPeriod": 40, "exitPeriod": 20}, "DC 40/20"),
             ("trend_pullback", {"trendPeriod": 100, "rsiPeriod": 5, "rsiBuy": 30, "exitMaPeriod": 10}, "SMA100 + RSI(5)≤30 / Exit10"),
-            ("trend_pullback", {"trendPeriod": 50, "rsiPeriod": 5, "rsiBuy": 35, "exitMaPeriod": 10}, "SMA50 + RSI(5)≤35 / Exit10"),
             ("bb_rsi", {"bbPeriod": 20, "bbStd": 2.0, "rsiPeriod": 14, "rsiBuy": 35, "rsiSell": 70}, "BB(20,2.0σ) + RSI 35/70"),
             ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 50}, "MACD(12,26,9) + EMA50"),
-            ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 100}, "MACD(12,26,9) + EMA100"),
             ("obv_trend", {"obvMaPeriod": 20, "priceMaPeriod": 20}, "OBV(20) + EMA(20)"),
         ],
     },
@@ -89,38 +75,99 @@ HORIZON_SPECS: dict[str, dict[str, Any]] = {
         "label": "Dài hạn (3 năm)",
         "resolution": "W",
         "lookback_days": 1095,
-        "warmup_bars": 180,
-        "description": "Khung Tuần (3 năm gần nhất) • Quét 18 chiến lược theo xu hướng lớn (SMA/EMA/Ichimoku/SuperTrend/MACD) để tối ưu tăng trưởng dài hạn.",
+        "warmup_bars": 150,
+        "description": "Khung Tuần (3 năm gần nhất) • Quét tối ưu 12 chiến lược xu hướng lớn trên toàn bộ 100 mã rổ VN100 (HOSE).",
         "grid": [
             ("sma", {"fast": 5, "slow": 20}, "SMA 5/20"),
             ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
-            ("sma", {"fast": 10, "slow": 50}, "SMA 10/50"),
             ("ema_cross", {"fast": 5, "slow": 21}, "EMA 5/21"),
-            ("ema_cross", {"fast": 9, "slow": 26}, "EMA 9/26"),
             ("ema_cross", {"fast": 12, "slow": 50}, "EMA 12/50"),
             ("supertrend", {"atrPeriod": 7, "multiplier": 2.0}, "SuperTrend(7, 2.0×ATR)"),
             ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
-            ("supertrend", {"atrPeriod": 10, "multiplier": 3.0}, "SuperTrend(10, 3.0×ATR)"),
             ("ichimoku", {"tenkan": 9, "kijun": 26, "senkouB": 52}, "Ichimoku 9/26/52"),
             ("ichimoku", {"tenkan": 6, "kijun": 18, "senkouB": 36}, "Ichimoku 6/18/36"),
             ("donchian", {"entryPeriod": 10, "exitPeriod": 5}, "DC 10/5"),
             ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
-            ("adx_dmi", {"period": 14, "adxThreshold": 20}, "ADX(14) ≥ 20"),
             ("adx_dmi", {"period": 14, "adxThreshold": 25}, "ADX(14) ≥ 25"),
-            ("macd_trend", {"fast": 8, "slow": 17, "signal": 9, "trendPeriod": 50}, "MACD(8,17,9) + EMA50"),
             ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 50}, "MACD(12,26,9) + EMA50"),
-            ("obv_trend", {"obvMaPeriod": 10, "priceMaPeriod": 20}, "OBV(10) + EMA(20)"),
         ],
     },
 }
 
 
-def build_stock_universe(watchlist_path: Union[str, Path] = "watchlist.txt") -> list[str]:
-    """Merge non-index watchlist symbols with the liquid HOSE stock universe."""
+def fetch_vn100_symbols(
+    cache_dir: Union[str, Path] = "data_cache", force_refresh: bool = False
+) -> list[str]:
+    """Fetch official 100-stock VN100 basket (with 24h file cache & deterministic fallback)."""
+    cache_path = Path(cache_dir)
+    cache_path.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_path / "vn100_symbols.json"
+
+    if not force_refresh and cache_file.exists():
+        age_sec = time.time() - cache_file.stat().st_mtime
+        if age_sec < 86_400:
+            try:
+                cached = json.loads(cache_file.read_text(encoding="utf-8"))
+                cleaned = sorted(
+                    {
+                        str(s).strip().upper()
+                        for s in cached
+                        if str(s).strip() and not is_index_symbol(str(s))
+                    }
+                )
+                if len(cleaned) >= 90:
+                    return cleaned
+            except Exception:
+                pass
+
+    headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    symbols: list[str] = []
+
+    for url, parser in (
+        ("https://bgapidatafeed.vps.com.vn/getlistckindex/VN100", lambda d: d if isinstance(d, list) else []),
+        (
+            "https://iboard-query.ssi.com.vn/stock/group/VN100",
+            lambda d: [x.get("stockSymbol", "") for x in (d.get("data") or [])] if isinstance(d, dict) else [],
+        ),
+    ):
+        try:
+            resp = requests.get(url, headers=headers, timeout=8)
+            if resp.ok:
+                raw_list = parser(resp.json())
+                cleaned = sorted(
+                    {
+                        str(s).strip().upper()
+                        for s in raw_list
+                        if str(s).strip() and not is_index_symbol(str(s))
+                    }
+                )
+                if len(cleaned) >= 90:
+                    symbols = cleaned
+                    break
+        except Exception:
+            continue
+
+    if not symbols:
+        symbols = list(DEFAULT_VN100_UNIVERSE)
+    else:
+        try:
+            cache_file.write_text(json.dumps(symbols), encoding="utf-8")
+        except Exception:
+            pass
+    return symbols
+
+
+def build_stock_universe(
+    watchlist_path: Union[str, Path] = "watchlist.txt",
+    cache_dir: Union[str, Path] = "data_cache",
+    force_refresh: bool = False,
+) -> list[str]:
+    """Merge official VN100 constituents with any extra non-index symbols in watchlist.txt."""
+    vn100 = fetch_vn100_symbols(cache_dir=cache_dir, force_refresh=force_refresh)
     wl = read_watchlist(watchlist_path) if Path(watchlist_path).exists() else []
     merged: list[str] = []
     seen: set[str] = set()
-    for sym in [*wl, *DEFAULT_HOSE_UNIVERSE]:
+    for sym in [*vn100, *wl]:
         clean = sym.strip().upper()
         if not clean or is_index_symbol(clean) or clean in seen:
             continue
@@ -490,8 +537,9 @@ def recommend_top_stocks(
     cache_dir: Union[str, Path] = "data_cache",
     force_refresh: bool = False,
     preloaded_dfs: Optional[dict[str, pd.DataFrame]] = None,
+    progress_cb: Optional[Callable[[dict[str, Any]], None]] = None,
 ) -> dict[str, Any]:
-    """Scan liquid HOSE stocks, optimize strategy per stock for the horizon, and return Top K."""
+    """Scan VN100 HOSE stocks, optimize strategy per stock for the horizon, and return Top K."""
     t0 = time.perf_counter()
     h_key = (horizon or "short").strip().lower()
     if h_key not in HORIZON_SPECS:
@@ -506,7 +554,20 @@ def recommend_top_stocks(
             if clean and not is_index_symbol(clean) and df is not None and not df.empty:
                 loaded_data[clean] = df
     else:
-        universe = build_stock_universe(watchlist_path)
+        universe = build_stock_universe(
+            watchlist_path=watchlist_path, cache_dir=cache_dir, force_refresh=force_refresh
+        )
+        total_uni = len(universe)
+        if progress_cb:
+            progress_cb(
+                {
+                    "phase": "fetching",
+                    "done": 0,
+                    "total": total_uni,
+                    "pct": 5,
+                    "message": f"Đang tải dữ liệu {total_uni} mã VN100 từ VNDirect/Cache...",
+                }
+            )
 
         def _fetch_one(sym: str) -> tuple[str, Optional[pd.DataFrame]]:
             try:
@@ -519,18 +580,45 @@ def recommend_top_stocks(
             except Exception:
                 return sym, None
 
-        with ThreadPoolExecutor(max_workers=5) as pool:
+        fetched_count = 0
+        with ThreadPoolExecutor(max_workers=10) as pool:
             futures = [pool.submit(_fetch_one, s) for s in universe]
             for fut in as_completed(futures):
                 sym, df = fut.result()
+                fetched_count += 1
                 if df is not None and not df.empty:
                     loaded_data[sym] = df
+                if progress_cb and (fetched_count % 5 == 0 or fetched_count == total_uni):
+                    pct = 5 + int(round((fetched_count / max(1, total_uni)) * 40))
+                    progress_cb(
+                        {
+                            "phase": "fetching",
+                            "done": fetched_count,
+                            "total": total_uni,
+                            "pct": pct,
+                            "message": f"Đang tải dữ liệu VN100 ({fetched_count}/{total_uni} mã)...",
+                        }
+                    )
 
+    ordered_syms = sorted(loaded_data.keys())
+    total_loaded = len(ordered_syms)
     candidates: list[dict[str, Any]] = []
-    for sym, daily_df in loaded_data.items():
+    for idx, sym in enumerate(ordered_syms, start=1):
+        daily_df = loaded_data[sym]
         res = evaluate_stock_for_horizon(sym, daily_df, h_key, config=config)
         if res is not None:
             candidates.append(res)
+        if progress_cb and (idx % 5 == 0 or idx == total_loaded):
+            pct = 45 + int(round((idx / max(1, total_loaded)) * 52))
+            progress_cb(
+                {
+                    "phase": "evaluating",
+                    "done": idx,
+                    "total": total_loaded,
+                    "pct": pct,
+                    "message": f"Đang tối ưu hóa chiến lược ({idx}/{total_loaded} mã VN100)...",
+                }
+            )
 
     if not candidates:
         raise ValueError("Không đủ dữ liệu cổ phiếu hợp lệ để phân tích đề xuất.")
@@ -538,13 +626,24 @@ def recommend_top_stocks(
     ranked = score_and_rank_candidates(candidates, h_key, top_k=top_k, config=config)
     elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
 
+    if progress_cb:
+        progress_cb(
+            {
+                "phase": "done",
+                "done": total_loaded,
+                "total": total_loaded,
+                "pct": 100,
+                "message": f"Hoàn tất phân tích {len(candidates)} mã VN100!",
+            }
+        )
+
     return {
         "horizon": h_key,
         "horizonLabel": spec["label"],
         "resolution": spec["resolution"],
         "description": spec["description"],
-        "universeSource": "Watchlist hiện tại + Rổ 15 cổ phiếu thanh khoản cao HOSE (VN30)",
-        "universeSymbols": list(loaded_data.keys()),
+        "universeSource": "Rổ VN100 chính thức (HOSE)",
+        "universeSymbols": ordered_syms,
         "universeCount": len(candidates),
         "strategiesPerStock": len(spec["grid"]),
         "totalEvaluations": len(candidates) * len(spec["grid"]),

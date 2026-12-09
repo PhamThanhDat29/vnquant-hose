@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -54,7 +55,10 @@ CSV_STORE: dict[str, dict[str, Any]] = {}
 
 # In-memory TTL cache for optimized Top-5 stock recommendations
 RECOMMENDATION_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
-RECOMMENDATION_TTL_SECONDS = 900.0
+RECOMMENDATION_TTL_SECONDS = 1800.0
+RECOMMENDATION_LOCK = threading.Lock()
+RECOMMENDATION_JOBS: dict[str, dict[str, Any]] = {}
+RECOMMENDATION_KEY_TO_JOB: dict[tuple[Any, ...], str] = {}
 
 
 class BacktestRequest(BaseModel):
@@ -416,6 +420,30 @@ def api_analysis(req: AnalysisRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _rec_cache_key(
+    horizon: str,
+    top_k: int,
+    capital: float,
+    buy_fee_pct: float,
+    sell_fee_pct: float,
+    sell_tax_pct: float,
+    slippage_pct: float,
+) -> tuple[Any, ...]:
+    h_key = (horizon or "short").strip().lower()
+    if h_key not in {"short", "medium", "long"}:
+        h_key = "short"
+    k = max(1, min(10, int(top_k)))
+    return (
+        h_key,
+        k,
+        round(float(capital), 0),
+        round(float(buy_fee_pct), 4),
+        round(float(sell_fee_pct), 4),
+        round(float(sell_tax_pct), 4),
+        round(float(slippage_pct), 4),
+    )
+
+
 def _get_or_compute_recommendations(
     *,
     horizon: str,
@@ -426,26 +454,19 @@ def _get_or_compute_recommendations(
     sell_tax_pct: float = 0.10,
     slippage_pct: float = 0.00,
     force_refresh: bool = False,
+    progress_cb: Any = None,
 ) -> dict[str, Any]:
-    h_key = (horizon or "short").strip().lower()
-    if h_key not in {"short", "medium", "long"}:
-        h_key = "short"
-    k = max(1, min(10, int(top_k)))
-    cache_key = (
-        h_key,
-        k,
-        round(float(capital), 0),
-        round(float(buy_fee_pct), 4),
-        round(float(sell_fee_pct), 4),
-        round(float(sell_tax_pct), 4),
-        round(float(slippage_pct), 4),
+    cache_key = _rec_cache_key(
+        horizon, top_k, capital, buy_fee_pct, sell_fee_pct, sell_tax_pct, slippage_pct
     )
+    h_key, k = cache_key[0], cache_key[1]
 
     now = time.monotonic()
-    if not force_refresh and cache_key in RECOMMENDATION_CACHE:
-        cached_ts, cached_payload = RECOMMENDATION_CACHE[cache_key]
-        if now - cached_ts < RECOMMENDATION_TTL_SECONDS:
-            return cached_payload
+    with RECOMMENDATION_LOCK:
+        if not force_refresh and cache_key in RECOMMENDATION_CACHE:
+            cached_ts, cached_payload = RECOMMENDATION_CACHE[cache_key]
+            if now - cached_ts < RECOMMENDATION_TTL_SECONDS:
+                return cached_payload
 
     cfg = BacktestConfig(
         initial_capital=capital,
@@ -461,8 +482,10 @@ def _get_or_compute_recommendations(
         watchlist_path=WATCHLIST_PATH,
         cache_dir=CACHE_DIR,
         force_refresh=force_refresh,
+        progress_cb=progress_cb,
     )
-    RECOMMENDATION_CACHE[cache_key] = (now, payload)
+    with RECOMMENDATION_LOCK:
+        RECOMMENDATION_CACHE[cache_key] = (time.monotonic(), payload)
     return payload
 
 
@@ -481,6 +504,129 @@ def api_recommendations(req: RecommendationRequest):
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi phân tích đề xuất cổ phiếu: {exc}") from exc
+
+
+def _run_recommendation_job(job_id: str, cache_key: tuple[Any, ...], req: RecommendationRequest) -> None:
+    def _on_progress(prog: dict[str, Any]) -> None:
+        with RECOMMENDATION_LOCK:
+            job = RECOMMENDATION_JOBS.get(job_id)
+            if job and job["status"] == "running":
+                job["progress"] = prog
+
+    try:
+        payload = _get_or_compute_recommendations(
+            horizon=req.horizon,
+            top_k=req.top_k,
+            capital=req.capital,
+            buy_fee_pct=req.buy_fee_pct,
+            sell_fee_pct=req.sell_fee_pct,
+            sell_tax_pct=req.sell_tax_pct,
+            slippage_pct=req.slippage_pct,
+            force_refresh=req.force_refresh,
+            progress_cb=_on_progress,
+        )
+        with RECOMMENDATION_LOCK:
+            job = RECOMMENDATION_JOBS.get(job_id)
+            if job:
+                job["status"] = "done"
+                job["data"] = payload
+                job["progress"] = {
+                    "phase": "done",
+                    "done": payload.get("universeCount", 100),
+                    "total": payload.get("universeCount", 100),
+                    "pct": 100,
+                    "message": f"Hoàn tất phân tích {payload.get('universeCount', 100)} mã VN100!",
+                }
+            if RECOMMENDATION_KEY_TO_JOB.get(cache_key) == job_id:
+                RECOMMENDATION_KEY_TO_JOB.pop(cache_key, None)
+    except Exception as exc:
+        with RECOMMENDATION_LOCK:
+            job = RECOMMENDATION_JOBS.get(job_id)
+            if job:
+                job["status"] = "error"
+                job["error"] = str(exc)
+            if RECOMMENDATION_KEY_TO_JOB.get(cache_key) == job_id:
+                RECOMMENDATION_KEY_TO_JOB.pop(cache_key, None)
+
+
+@app.post("/api/recommendations/start")
+def api_recommendations_start(req: RecommendationRequest):
+    cache_key = _rec_cache_key(
+        req.horizon,
+        req.top_k,
+        req.capital,
+        req.buy_fee_pct,
+        req.sell_fee_pct,
+        req.sell_tax_pct,
+        req.slippage_pct,
+    )
+    now = time.monotonic()
+
+    with RECOMMENDATION_LOCK:
+        if not req.force_refresh and cache_key in RECOMMENDATION_CACHE:
+            cached_ts, cached_payload = RECOMMENDATION_CACHE[cache_key]
+            if now - cached_ts < RECOMMENDATION_TTL_SECONDS:
+                return {
+                    "status": "done",
+                    "jobId": "cached",
+                    "progress": {"phase": "done", "done": 100, "total": 100, "pct": 100, "message": "Đã tải từ bộ nhớ đệm"},
+                    "data": cached_payload,
+                }
+
+        existing_id = RECOMMENDATION_KEY_TO_JOB.get(cache_key)
+        if existing_id and existing_id in RECOMMENDATION_JOBS and not req.force_refresh:
+            existing_job = RECOMMENDATION_JOBS[existing_id]
+            if existing_job["status"] == "running":
+                return {
+                    "status": "running",
+                    "jobId": existing_id,
+                    "progress": existing_job["progress"],
+                }
+
+        # Prune oldest completed jobs to bound memory
+        if len(RECOMMENDATION_JOBS) >= 20:
+            finished_ids = [jid for jid, j in RECOMMENDATION_JOBS.items() if j["status"] != "running"]
+            for jid in finished_ids[:10]:
+                RECOMMENDATION_JOBS.pop(jid, None)
+
+        job_id = uuid.uuid4().hex[:12]
+        init_prog = {
+            "phase": "starting",
+            "done": 0,
+            "total": 100,
+            "pct": 2,
+            "message": "Đang khởi tạo quét 100 mã rổ VN100...",
+        }
+        RECOMMENDATION_JOBS[job_id] = {
+            "status": "running",
+            "progress": init_prog,
+            "data": None,
+            "error": None,
+        }
+        RECOMMENDATION_KEY_TO_JOB[cache_key] = job_id
+
+    t = threading.Thread(
+        target=_run_recommendation_job,
+        args=(job_id, cache_key, req),
+        daemon=True,
+    )
+    t.start()
+    return {"status": "running", "jobId": job_id, "progress": init_prog}
+
+
+@app.get("/api/recommendations/job/{job_id}")
+def api_recommendations_job(job_id: str):
+    with RECOMMENDATION_LOCK:
+        job = RECOMMENDATION_JOBS.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Không tìm thấy tác vụ phân tích VN100.")
+        return {
+            "status": job["status"],
+            "jobId": job_id,
+            "progress": job["progress"],
+            "data": job.get("data"),
+            "error": job.get("error"),
+        }
 
 
 @app.get("/api/telegram/status")

@@ -6,9 +6,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.data_loader import VN_TZ, resample_ohlcv
+from src.data_loader import VN_TZ, is_index_symbol, resample_ohlcv
 from src.engine import BacktestConfig, run_backtest
-from src.recommender import HORIZON_SPECS, _round_hose_tick, recommend_top_stocks
+from src.recommender import (
+    DEFAULT_VN100_UNIVERSE,
+    HORIZON_SPECS,
+    _round_hose_tick,
+    recommend_top_stocks,
+)
 
 
 def _build_universe_dfs(n: int = 1050) -> dict[str, pd.DataFrame]:
@@ -54,12 +59,16 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
     """Verify Top-5 recommendation ranking, index exclusion, stop-loss math, and exact reproduction."""
     universe_dfs = _build_universe_dfs(1050)
     cfg = BacktestConfig(initial_capital=100_000_000.0)
+    events: list[dict] = []
     res = recommend_top_stocks(
         horizon=horizon,
         top_k=5,
         config=cfg,
         preloaded_dfs=universe_dfs,
+        progress_cb=events.append,
     )
+    assert any(ev.get("phase") == "evaluating" for ev in events)
+    assert any(ev.get("phase") == "done" for ev in events)
 
     assert res["horizon"] == horizon
     assert res["resolution"] == HORIZON_SPECS[horizon]["resolution"]
@@ -111,3 +120,10 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
         config=run_cfg,
     )
     assert round(float(direct["kpis"]["totalRet"]), 2) == pytest.approx(top1["totalRet"], abs=0.01)
+
+
+def test_vn100_default_universe_has_100_unique_non_index_stocks():
+    """Verify official VN100 fallback list contains exactly 100 unique uppercase non-index tickers."""
+    assert len(DEFAULT_VN100_UNIVERSE) == 100
+    assert len(set(DEFAULT_VN100_UNIVERSE)) == 100
+    assert all(sym == sym.strip().upper() and not is_index_symbol(sym) for sym in DEFAULT_VN100_UNIVERSE)
