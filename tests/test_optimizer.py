@@ -6,7 +6,7 @@ import pytest
 
 from src.data_loader import VN_TZ
 from src.engine import BacktestConfig, run_backtest
-from src.optimizer import run_strategy_analysis
+from src.optimizer import STRATEGY_LABELS, build_strategy_summary, run_strategy_analysis
 
 
 def _make_sample_df(n: int = 240) -> pd.DataFrame:
@@ -89,3 +89,79 @@ def test_optimizer_sharpe_metric_and_min_trades_relaxation():
     )
     assert res_relaxed["relaxedMinTrades"] is True
     assert len(res_relaxed["leaderboard"]) > 0
+
+
+def test_optimizer_summary_covers_all_6_strategies_and_resolutions():
+    """Verify plain-Vietnamese summary fields, trade counts, and rules across all 6 strategies & timeframes."""
+    df = _make_sample_df(240)
+    res = run_strategy_analysis(
+        df=df,
+        symbol="FPT",
+        resolution="D",
+        metric="totalRet",
+        strategy_filter="all",
+        min_trades=1,
+        top_n=5,
+    )
+    best = res["best"]
+    assert best is not None
+    assert best["winCount"] + best["lossCount"] == best["closedCount"]
+    assert best["closedCount"] + best["openCount"] == best["tradeCount"]
+
+    summary = best.get("summary")
+    assert isinstance(summary, dict)
+    for key in (
+        "headline",
+        "strategyConcept",
+        "paramDetails",
+        "tradeSummary",
+        "buyRule",
+        "sellRule",
+        "nextSignal",
+    ):
+        assert summary[key], f"Missing or empty summary key: {key}"
+    assert isinstance(summary["paramDetails"], list)
+    assert len(summary["paramDetails"]) >= 2
+
+    sample_params = {
+        "sma": {"fast": 10, "slow": 30},
+        "rsi": {"period": 14, "oversold": 30, "overbought": 70},
+        "donchian": {"entryPeriod": 20, "exitPeriod": 10},
+        "trend_pullback": {"trendPeriod": 100, "rsiPeriod": 5, "rsiBuy": 30, "exitMaPeriod": 10},
+        "bb_rsi": {"bbPeriod": 20, "bbStd": 2.0, "rsiPeriod": 14, "rsiBuy": 35, "rsiSell": 70},
+        "macd_trend": {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 100},
+    }
+    expected_units = {"D": "phiên", "W": "tuần", "M": "tháng"}
+
+    for res_code, unit_word in expected_units.items():
+        for strat_key, params in sample_params.items():
+            fake_row = {
+                "strategy": strat_key,
+                "strategyName": STRATEGY_LABELS[strat_key],
+                "params": params,
+                "paramsLabel": "test",
+                "totalRet": 12.5,
+                "tradeCount": 4,
+                "closedCount": 3,
+                "winCount": 2,
+                "lossCount": 1,
+                "openCount": 1,
+                "winRate": 66.7,
+                "avgHoldingBars": 8.5,
+                "nextSignal": "MUA",
+            }
+            out = build_strategy_summary(
+                fake_row,
+                symbol="FPT",
+                resolution=res_code,
+                start_date="2025-01-01",
+                end_date="2026-01-01",
+                benchmark={"bhRet": 5.0},
+                metric="totalRet",
+            )
+            assert out["headline"]
+            assert out["strategyConcept"]
+            assert len(out["paramDetails"]) >= 2
+            assert unit_word in out["tradeSummary"]
+            assert unit_word in out["buyRule"]
+            assert unit_word in out["sellRule"]

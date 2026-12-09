@@ -944,6 +944,13 @@
       const n = parseInt(cleaned, 10);
       return Number.isFinite(n) && n > 0 ? n : fallback;
     }
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
     // =========================================================================
     // 4. UI INTERACTION & STATE SYNC
@@ -2481,6 +2488,77 @@
             <div class="text-[11px] text-[#475569]">Từ ${res.oosStartDate}</div>
           </div>
         </div>
+        ${(() => {
+          const s = b.summary;
+          if (!s) return '';
+          const sigText = s.nextSignal || b.nextSignal || 'GIỮ';
+          const sigCls = sigText === 'MUA'
+            ? 'bg-[#DCFCE7] text-[#16A34A] border border-green-300'
+            : sigText === 'BÁN'
+              ? 'bg-[#FEE2E2] text-[#DC2626] border border-red-300'
+              : 'bg-slate-100 text-[#475569] border border-slate-300';
+          const resUnit = res.resolution === 'W' ? 'tuần' : (res.resolution === 'M' ? 'tháng' : 'phiên');
+          const paramItems = (s.paramDetails || [])
+            .map((p) => `<li class="flex items-start gap-1.5"><span class="text-[#2563EB] font-bold mt-0.5">•</span><span>${escHtml(p)}</span></li>`)
+            .join('');
+          const winCnt = Number.isFinite(b.winCount) ? b.winCount : 0;
+          const lossCnt = Number.isFinite(b.lossCount) ? b.lossCount : 0;
+          const openCnt = Number.isFinite(b.openCount) ? b.openCount : 0;
+          const avgHold = Number.isFinite(b.avgHoldingBars) ? b.avgHoldingBars.toFixed(1) : '0.0';
+          return `
+            <div id="analysis-best-summary" class="mt-4 pt-4 border-t border-slate-100 space-y-3">
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-blue-100 text-[#2563EB] text-xs font-bold">i</span>
+                    <h3 class="text-sm font-bold text-[#0F172A]">Tóm tắt dễ hiểu — Phương án tối ưu nhất</h3>
+                  </div>
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full ${sigCls}">
+                    Tín hiệu phiên tới: ${escHtml(sigText)}
+                  </span>
+                </div>
+
+                <div class="space-y-1 text-xs sm:text-[13px] text-[#0F172A] leading-relaxed">
+                  <p class="font-medium">${escHtml(s.headline)}</p>
+                  <p class="text-[#475569]">${escHtml(s.strategyConcept)}</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div class="bg-white rounded-lg border border-[#E2E8F0] p-3.5">
+                    <div class="text-xs font-bold text-[#0F172A] mb-2">Giải thích bộ tham số (${escHtml(b.paramsLabel)})</div>
+                    <ul class="space-y-1.5 text-xs text-[#475569] leading-relaxed">${paramItems}</ul>
+                  </div>
+
+                  <div class="bg-white rounded-lg border border-[#E2E8F0] p-3.5 flex flex-col justify-between gap-2.5">
+                    <div>
+                      <div class="text-xs font-bold text-[#0F172A] mb-1.5">Tần suất đi lệnh &amp; nắm giữ</div>
+                      <p class="text-xs text-[#475569] leading-relaxed">${escHtml(s.tradeSummary)}</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                      <span class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-slate-100 text-[#0F172A] font-semibold">Tổng: ${b.tradeCount} lệnh</span>
+                      <span class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] font-semibold">Thắng: ${winCnt}</span>
+                      <span class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-[#FEE2E2] text-[#DC2626] font-semibold">Thua: ${lossCnt}</span>
+                      ${openCnt > 0 ? `<span class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] font-semibold">Đang mở: ${openCnt}</span>` : ''}
+                      <span class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-slate-100 text-[#475569] font-medium">Giữ TB: ${avgHold} ${resUnit}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div class="rounded-lg bg-[#DCFCE7]/50 border border-green-200 p-3.5">
+                    <div class="text-xs font-bold text-[#16A34A] mb-1">▲ Khi nào MUA?</div>
+                    <p class="text-xs text-[#0F172A] leading-relaxed">${escHtml(s.buyRule)}</p>
+                  </div>
+
+                  <div class="rounded-lg bg-[#FEE2E2]/50 border border-red-200 p-3.5">
+                    <div class="text-xs font-bold text-[#DC2626] mb-1">▼ Khi nào BÁN?</div>
+                    <p class="text-xs text-[#0F172A] leading-relaxed">${escHtml(s.sellRule)}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        })()}
       `;
     }
 

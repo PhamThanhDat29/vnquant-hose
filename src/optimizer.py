@@ -17,6 +17,200 @@ STRATEGY_LABELS = {
     "macd_trend": "MACD + Trend EMA",
 }
 
+METRIC_LABELS = {
+    "totalRet": "Tổng lợi nhuận (%)",
+    "sharpe": "Sharpe Ratio (lợi nhuận / rủi ro)",
+    "profitFactor": "Profit Factor (hệ số lãi/lỗ)",
+    "calmar": "Calmar Ratio (CAGR / Max Drawdown)",
+}
+
+
+def _resolution_unit(resolution: str) -> tuple[str, str]:
+    res = (resolution or "D").strip().upper()
+    if res == "W":
+        return "tuần", "khung Tuần"
+    if res == "M":
+        return "tháng", "khung Tháng"
+    return "phiên", "khung Ngày"
+
+
+def build_strategy_summary(
+    row: dict[str, Any],
+    *,
+    symbol: str,
+    resolution: str,
+    start_date: str,
+    end_date: str,
+    benchmark: dict[str, Any],
+    metric: str,
+) -> dict[str, Any]:
+    """Build a plain-Vietnamese explanation of the selected parameter set & trading rules."""
+    strat_key = row["strategy"]
+    strat_name = row.get("strategyName") or STRATEGY_LABELS.get(strat_key, strat_key)
+    params = row.get("params") or {}
+    params_label = row.get("paramsLabel", "")
+    unit, frame_label = _resolution_unit(resolution)
+    is_daily = (resolution or "D").strip().upper() == "D"
+    metric_label = METRIC_LABELS.get(metric, METRIC_LABELS["totalRet"])
+
+    total_ret = float(row.get("totalRet", 0.0))
+    bh_ret = float((benchmark or {}).get("bhRet", 0.0))
+    diff = total_ret - bh_ret
+    diff_phrase = (
+        f"vượt Buy & Hold +{diff:.2f}%"
+        if diff >= 0
+        else f"thấp hơn Buy & Hold {diff:.2f}%"
+    )
+    headline = (
+        f"Phương án tối ưu nhất cho mã {symbol.upper()} ({frame_label}, {start_date} → {end_date}) "
+        f"theo tiêu chí {metric_label} là chiến lược {strat_name} ({params_label}), "
+        f"đạt {total_ret:+.2f}% ({diff_phrase} so với mức {bh_ret:+.2f}% của nắm giữ thụ động)."
+    )
+
+    buy_exec_note = (
+        f"Tín hiệu chốt sau giờ đóng cửa và khớp mua tại giá Mở cửa {unit} kế tiếp "
+        f"(làm tròn lô 100 cổ phiếu, bỏ qua nếu mở cửa chạm trần HOSE +7%)."
+        if is_daily
+        else f"Tín hiệu chốt sau giờ đóng cửa và khớp mua tại giá Mở cửa {unit} kế tiếp "
+        f"(làm tròn lô 100 cổ phiếu)."
+    )
+    sell_exec_note = (
+        f"Khớp bán tại giá Mở cửa {unit} kế tiếp khi hàng đã về tài khoản "
+        f"(từ T+2.5 / phiên thứ 3 trở đi; nếu chạm sàn HOSE -7% sẽ đẩy sang phiên kế tiếp)."
+        if is_daily
+        else f"Khớp bán tại giá Mở cửa {unit} kế tiếp (từ cây nến kế tiếp trở đi)."
+    )
+
+    if strat_key == "sma":
+        fast = int(params.get("fast", 10))
+        slow = int(params.get("slow", 30))
+        concept = (
+            "Chiến lược bám xu hướng bằng hai đường trung bình giá: mua khi xu hướng ngắn hạn "
+            "bứt lên trên xu hướng trung/dài hạn và bán khi xu hướng đảo chiều giảm."
+        )
+        param_details = [
+            f"Trung bình nhanh (fast = {fast}): Giá đóng cửa trung bình {fast} {unit} gần nhất, phản ứng nhanh với nhịp tăng/giảm mới.",
+            f"Trung bình chậm (slow = {slow}): Giá đóng cửa trung bình {slow} {unit} gần nhất, đại diện cho xu hướng nền chính.",
+        ]
+        buy_trigger = f"Đường SMA({fast}) cắt lên trên đường SMA({slow}) lúc đóng cửa."
+        sell_trigger = f"Đường SMA({fast}) cắt xuống dưới đường SMA({slow}) lúc đóng cửa."
+    elif strat_key == "rsi":
+        period = int(params.get("period", 14))
+        oversold = params.get("oversold", 30)
+        overbought = params.get("overbought", 70)
+        concept = (
+            "Chiến lược bắt nhịp hồi (đảo chiều về giá trị cân bằng): mua khi cổ phiếu vừa thoát "
+            "khỏi vùng bán tháo quá mức và chốt lời khi lực mua tăng nóng quay đầu hạ nhiệt."
+        )
+        param_details = [
+            f"Chu kỳ RSI (period = {period}): Đo sức mạnh tăng/giảm giá trong {period} {unit} gần nhất (thang điểm 0–100).",
+            f"Ngưỡng quá bán (oversold = {oversold}): Vùng giá bị bán quá đà; chờ RSI vượt lại trên {oversold} để xác nhận tạo đáy.",
+            f"Ngưỡng quá mua (overbought = {overbought}): Vùng giá tăng nóng; chốt lời khi RSI từ trên {overbought} hạ xuống dưới ngưỡng này.",
+        ]
+        buy_trigger = f"Chỉ số RSI({period}) từ vùng quá bán ≤ {oversold} quay đầu vượt lên trên {oversold} lúc đóng cửa."
+        sell_trigger = f"Chỉ số RSI({period}) từ vùng quá mua ≥ {overbought} quay đầu giảm xuống dưới {overbought} lúc đóng cửa."
+    elif strat_key == "donchian":
+        entry_p = int(params.get("entryPeriod", 20))
+        exit_p = int(params.get("exitPeriod", 10))
+        concept = (
+            "Chiến lược đánh theo điểm bứt phá (Breakout): chỉ vào lệnh khi giá đóng cửa vượt đỉnh "
+            "gần đây để đón sóng tăng mạnh và thoát ra khi giá thủng đáy ngắn hạn."
+        )
+        param_details = [
+            f"Kênh vào lệnh (entryPeriod = {entry_p}): Mức giá cao nhất trong {entry_p} {unit} liền trước làm ngưỡng cản trên.",
+            f"Kênh thoát lệnh (exitPeriod = {exit_p}): Mức giá thấp nhất trong {exit_p} {unit} liền trước làm ngưỡng bảo vệ lợi nhuận.",
+        ]
+        buy_trigger = f"Giá đóng cửa vượt lên trên đỉnh cao nhất của {entry_p} {unit} liền trước."
+        sell_trigger = f"Giá đóng cửa giảm xuống dưới đáy thấp nhất của {exit_p} {unit} liền trước."
+    elif strat_key == "trend_pullback":
+        trend_p = int(params.get("trendPeriod", 100))
+        rsi_p = int(params.get("rsiPeriod", 5))
+        rsi_buy = params.get("rsiBuy", 30)
+        exit_ma = int(params.get("exitMaPeriod", 10))
+        concept = (
+            "Chiến lược mua nhịp điều chỉnh trong xu hướng tăng (Pullback): chỉ mua khi cổ phiếu "
+            "đang giữ xu hướng tăng dài hạn nhưng bị giảm ngắn hạn về vùng quá bán."
+        )
+        param_details = [
+            f"Xu hướng chính (trendPeriod = {trend_p}): Đường SMA({trend_p}) {unit} dùng để xác nhận cổ phiếu vẫn đang trong xu hướng tăng.",
+            f"RSI ngắn hạn (rsiPeriod = {rsi_p}): Đo lực bán điều chỉnh nhanh trong {rsi_p} {unit}.",
+            f"Điểm mua nhịp chỉnh (rsiBuy = {rsi_buy}): Chỉ mua khi RSI({rsi_p}) giảm về ≤ {rsi_buy} nhưng giá vẫn trên SMA({trend_p}).",
+            f"MA chốt lời (exitMaPeriod = {exit_ma}): Đường SMA({exit_ma}) {unit} làm mục tiêu chốt lời khi giá hồi phục lên trên.",
+        ]
+        buy_trigger = f"Giá đóng cửa nằm trên SMA({trend_p}) và RSI({rsi_p}) giảm về ≤ {rsi_buy}."
+        sell_trigger = (
+            f"Giá đóng cửa hồi vượt lên trên SMA({exit_ma}) để chốt lời, hoặc giảm quá 5% dưới SMA({trend_p}) để cắt lỗ."
+        )
+    elif strat_key == "bb_rsi":
+        bb_p = int(params.get("bbPeriod", 20))
+        bb_std = params.get("bbStd", 2.0)
+        rsi_p = int(params.get("rsiPeriod", 14))
+        rsi_buy = params.get("rsiBuy", 35)
+        rsi_sell = params.get("rsiSell", 70)
+        concept = (
+            "Chiến lược kết hợp dải biên độ Bollinger Bands và RSI để mua ở vùng chiết khấu sâu "
+            "khi giá chạm biên dưới và chốt lời khi giá chạm biên trên hoặc RSI quá mua."
+        )
+        param_details = [
+            f"Chu kỳ Bollinger (bbPeriod = {bb_p}): Tính đường giá trung bình {bb_p} {unit} làm trục giữa.",
+            f"Độ rộng dải (bbStd = {bb_std}σ): Độ lệch chuẩn xác định biên trên/dưới cách trục giữa {bb_std} lần độ biến động.",
+            f"RSI({rsi_p}) mua/bán ({rsi_buy}/{rsi_sell}): Điều kiện lọc động lượng — mua khi RSI ≤ {rsi_buy}, bán khi RSI ≥ {rsi_sell}.",
+        ]
+        buy_trigger = f"Giá thấp nhất chạm hoặc thủng dải Bollinger dưới BB({bb_p}, {bb_std}σ) đồng thời RSI({rsi_p}) ≤ {rsi_buy}."
+        sell_trigger = f"Giá đóng cửa chạm hoặc vượt dải Bollinger trên BB({bb_p}, {bb_std}σ) hoặc RSI({rsi_p}) ≥ {rsi_sell}."
+    else:  # macd_trend
+        fast = int(params.get("fast", 12))
+        slow = int(params.get("slow", 26))
+        sig = int(params.get("signal", 9))
+        trend_p = int(params.get("trendPeriod", 100))
+        concept = (
+            "Chiến lược kết hợp động lượng MACD và bộ lọc xu hướng dài hạn EMA nhằm bắt sóng tăng "
+            "khi xung lực đảo chiều dương và hạn chế rủi ro sụt giảm mạnh (drawdown)."
+        )
+        param_details = [
+            f"MACD nhanh/chậm ({fast}/{slow}): Đo chênh lệch giữa đường EMA({fast}) và EMA({slow}) {unit} để phát hiện thay đổi xung lực.",
+            f"Đường tín hiệu (signal = {sig}): Đường EMA({sig}) làm mượt MACD; điểm cắt lên/xuống giữa MACD và Signal tạo tín hiệu giao dịch.",
+            f"Bộ lọc xu hướng (trendPeriod = {trend_p}): Đường EMA({trend_p}) {unit} chỉ cho phép mở lệnh mua mới khi giá nằm trên xu hướng lớn.",
+        ]
+        buy_trigger = f"Đường MACD({fast}, {slow}) cắt lên trên đường Signal({sig}) lúc đóng cửa và giá đóng cửa nằm trên EMA({trend_p})."
+        sell_trigger = f"Đường MACD({fast}, {slow}) cắt xuống dưới đường Signal({sig}) lúc đóng cửa."
+
+    trade_count = int(row.get("tradeCount", 0))
+    closed_count = int(row.get("closedCount", 0))
+    win_count = int(row.get("winCount", 0))
+    loss_count = int(row.get("lossCount", 0))
+    open_count = int(row.get("openCount", 0))
+    win_rate = float(row.get("winRate", 0.0))
+    avg_hold = float(row.get("avgHoldingBars", 0.0))
+
+    if trade_count == 0:
+        trade_summary = (
+            f"Trong giai đoạn {start_date} → {end_date}, cấu hình này không phát sinh lệnh mua nào "
+            f"do điều kiện vào lệnh chưa được kích hoạt hoặc không đủ vốn mua tối thiểu 100 cổ phiếu."
+        )
+    else:
+        parts: list[str] = [f"Đã thực hiện tổng cộng {trade_count} lệnh"]
+        if closed_count > 0:
+            parts.append(
+                f"gồm {closed_count} lệnh đã chốt ({win_count} thắng, {loss_count} thua — tỷ lệ thắng {win_rate:.1f}%)"
+            )
+        if open_count > 0:
+            parts.append(f"cùng {open_count} lệnh đang nắm giữ đến cuối kỳ")
+        trade_summary = (
+            ", ".join(parts)
+            + f". Thời gian nắm giữ trung bình khoảng {avg_hold:.1f} {unit}/lệnh."
+        )
+
+    return {
+        "headline": headline,
+        "strategyConcept": concept,
+        "paramDetails": param_details,
+        "tradeSummary": trade_summary,
+        "buyRule": f"{buy_trigger} {buy_exec_note}",
+        "sellRule": f"{sell_trigger} {sell_exec_note}",
+        "nextSignal": row.get("nextSignal", "GIỮ"),
+    }
+
 
 def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, Any], str]]:
     """Build curated parameter combinations for all 6 strategies (or one selected family)."""
@@ -196,7 +390,17 @@ def run_strategy_analysis(
         cagr = float(kpis["cagr"])
         max_dd = float(kpis["maxDd"])
         calmar = round(cagr / abs(max_dd), 4) if max_dd < -0.5 else round(cagr, 4)
-        trade_count = len(res["trades"])
+        trades = res["trades"]
+        trade_count = len(trades)
+        closed_trades = [t for t in trades if t.get("status") == "Đã đóng"]
+        win_count = sum(1 for t in closed_trades if float(t.get("pnl", 0.0)) > 0)
+        loss_count = len(closed_trades) - win_count
+        open_count = trade_count - len(closed_trades)
+        avg_holding_bars = (
+            round(sum(int(t.get("holdingDays", 0)) for t in trades) / trade_count, 1)
+            if trade_count > 0
+            else 0.0
+        )
 
         all_rows.append(
             {
@@ -214,6 +418,11 @@ def run_strategy_analysis(
                 "totalFeesPaid": round(float(kpis["totalFeesPaid"]), 0),
                 "closedCount": int(kpis["closedCount"]),
                 "tradeCount": trade_count,
+                "winCount": win_count,
+                "lossCount": loss_count,
+                "openCount": open_count,
+                "avgHoldingBars": avg_holding_bars,
+                "nextSignal": res.get("nextSignal", "GIỮ"),
             }
         )
 
@@ -240,6 +449,15 @@ def run_strategy_analysis(
         )
         oos_ret = float(oos_res["kpis"]["totalRet"]) if oos_res.get("kpis") else 0.0
         entry = {**row, "rank": idx, "oosRetPct": round(oos_ret, 2)}
+        entry["summary"] = build_strategy_summary(
+            entry,
+            symbol=symbol,
+            resolution=resolution,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            benchmark=benchmark or {},
+            metric=sort_metric,
+        )
         leaderboard.append(entry)
 
     # Best configuration per strategy family
