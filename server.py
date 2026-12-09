@@ -17,6 +17,7 @@ from src.data_loader import (
     load_csv,
     load_data,
     read_watchlist,
+    resample_ohlcv,
 )
 from src.engine import BacktestConfig, run_backtest
 from src.pattern_analog import find_pattern_analogs
@@ -59,6 +60,7 @@ class BacktestRequest(BaseModel):
 class ScanRequest(BaseModel):
     strategy: str = "sma"
     params: dict[str, Any] = Field(default_factory=dict)
+    resolution: str = "D"
     alloc_capital: float = 50_000_000.0
     capital: float = 100_000_000.0
     start_date: Optional[str] = None
@@ -77,6 +79,7 @@ class RefreshRequest(BaseModel):
 
 class PatternAnalogRequest(BaseModel):
     symbol: str = "FPT"
+    resolution: str = "D"
     window: int = 20
     horizon: int = 20
     top_k: int = 8
@@ -86,7 +89,7 @@ class PatternAnalogRequest(BaseModel):
 
 
 def _resolve_date_window(
-    df: pd.DataFrame, start_date: Optional[str], end_date: Optional[str]
+    df: pd.DataFrame, start_date: Optional[str], end_date: Optional[str], resolution: str = "D"
 ) -> tuple[str, str]:
     latest = get_latest_date_str(df)
     earliest = pd.Timestamp(df["date"].iloc[0]).strftime("%Y-%m-%d")
@@ -94,8 +97,10 @@ def _resolve_date_window(
     if start_date and start_date.strip():
         resolved_start = start_date.strip()
     else:
-        one_year_ago = (pd.Timestamp(resolved_end) - pd.DateOffset(years=1)).strftime("%Y-%m-%d")
-        resolved_start = max(earliest, one_year_ago)
+        res_code = (resolution or "D").strip().upper()
+        lookback_years = 1 if res_code == "D" else (3 if res_code == "W" else 10)
+        lookback_date = (pd.Timestamp(resolved_end) - pd.DateOffset(years=lookback_years)).strftime("%Y-%m-%d")
+        resolved_start = max(earliest, lookback_date)
     return resolved_start, resolved_end
 
 
@@ -122,17 +127,18 @@ def api_watchlist():
 @app.post("/api/backtest")
 def api_backtest(req: BacktestRequest):
     sym = req.symbol.strip().upper() or "FPT"
+    res_code = (req.resolution or "D").strip().upper()
     try:
         if req.csv_id:
             entry = CSV_STORE.get(req.csv_id)
             if not entry:
                 raise HTTPException(status_code=404, detail="Dữ liệu CSV đã hết hạn, vui lòng tải lại.")
-            df = entry["df"]
+            df = resample_ohlcv(entry["df"], res_code)
             sym = entry.get("symbol", sym)
         else:
             df = load_data(
                 symbol=sym,
-                resolution=req.resolution,
+                resolution=res_code,
                 force_refresh=req.force_refresh,
                 cache_dir=CACHE_DIR,
             )
@@ -143,13 +149,14 @@ def api_backtest(req: BacktestRequest):
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    start_d, end_d = _resolve_date_window(df, req.start_date, req.end_date)
+    start_d, end_d = _resolve_date_window(df, req.start_date, req.end_date, resolution=res_code)
     cfg = BacktestConfig(
         initial_capital=req.capital,
         buy_fee_pct=req.buy_fee_pct,
         sell_fee_pct=req.sell_fee_pct,
         sell_tax_pct=req.sell_tax_pct,
         slippage_pct=req.slippage_pct,
+        resolution=res_code,
     )
 
     try:
@@ -166,6 +173,7 @@ def api_backtest(req: BacktestRequest):
 
     return {
         "symbol": sym,
+        "resolution": res_code,
         "isIndex": is_index_symbol(sym),
         "latestDate": get_latest_date_str(df),
         "startDate": start_d,
@@ -191,6 +199,7 @@ def api_scan(req: ScanRequest):
             watchlist_path=WATCHLIST_PATH,
             cache_dir=CACHE_DIR,
             force_refresh=req.force_refresh,
+            resolution=req.resolution,
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi quét watchlist: {exc}") from exc
@@ -253,6 +262,7 @@ async def api_upload_csv(file: UploadFile = File(...)):
 @app.post("/api/pattern-analog")
 def api_pattern_analog(req: PatternAnalogRequest):
     sym = req.symbol.strip().upper() or "FPT"
+    res_code = (req.resolution or "D").strip().upper()
     try:
         if req.csv_id:
             entry = CSV_STORE.get(req.csv_id)
@@ -260,10 +270,10 @@ def api_pattern_analog(req: PatternAnalogRequest):
                 raise HTTPException(
                     status_code=404, detail="Dữ liệu CSV đã hết hạn, vui lòng tải lại."
                 )
-            df = entry["df"]
+            df = resample_ohlcv(entry["df"], res_code)
             sym = entry.get("symbol", sym)
         else:
-            df = load_data(symbol=sym, resolution="D", cache_dir=CACHE_DIR)
+            df = load_data(symbol=sym, resolution=res_code, cache_dir=CACHE_DIR)
     except DataLoaderError as exc:
         raise HTTPException(status_code=502, detail=f"Lỗi tải dữ liệu VNDirect: {exc}") from exc
     except HTTPException:
@@ -272,7 +282,7 @@ def api_pattern_analog(req: PatternAnalogRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
-        return find_pattern_analogs(
+        res_data = find_pattern_analogs(
             df=df,
             window=req.window,
             horizon=req.horizon,
@@ -281,5 +291,7 @@ def api_pattern_analog(req: PatternAnalogRequest):
             seasonal_days=req.seasonal_days,
             symbol=sym,
         )
+        res_data["resolution"] = res_code
+        return res_data
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

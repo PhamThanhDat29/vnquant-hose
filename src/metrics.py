@@ -47,6 +47,7 @@ def compute_kpis(
     trades: list[dict[str, Any]],
     total_fees_paid: float,
     num_bars: int,
+    bars_per_year: int = 252,
 ) -> dict[str, Any]:
     """Compute strategy performance KPIs alongside Buy & Hold benchmark."""
     if not equity_curve or initial_capital <= 0:
@@ -72,7 +73,7 @@ def compute_kpis(
     total_ret = ((final_eq - initial_capital) / initial_capital) * 100.0
     bh_ret = ((final_bh - initial_capital) / initial_capital) * 100.0
 
-    years = max(num_bars / 252.0, 1.0 / 252.0)
+    years = max(num_bars / float(bars_per_year), 1.0 / float(bars_per_year))
     cagr = (math.pow(max(final_eq / initial_capital, 1e-6), 1.0 / years) - 1.0) * 100.0
     bh_cagr = (math.pow(max(final_bh / initial_capital, 1e-6), 1.0 / years) - 1.0) * 100.0
 
@@ -103,8 +104,8 @@ def compute_kpis(
         "winRate": round(win_rate, 2),
         "profitFactor": round(float(profit_factor), 4),
         "bhProfitFactor": "—" if bh_ret >= 0 else "0.00",
-        "sharpe": round(compute_sharpe(equity_curve), 4),
-        "bhSharpe": round(compute_sharpe(bh_curve), 4),
+        "sharpe": round(compute_sharpe(equity_curve, trading_days=bars_per_year), 4),
+        "bhSharpe": round(compute_sharpe(bh_curve, trading_days=bars_per_year), 4),
         "totalFeesPaid": round(float(total_fees_paid), 2),
         "closedCount": len(closed),
     }

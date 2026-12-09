@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from src.data_loader import VN_TZ, fetch_vndirect_history
+from src.data_loader import VN_TZ, fetch_vndirect_history, resample_ohlcv
 from src.engine import BacktestConfig, BacktestEngine
 from src.strategies import (
     BaseStrategy,
@@ -293,4 +293,58 @@ def test_three_new_strategies_causal_and_engine_compatible(key, expected_type, e
     assert len(res["bars"]) == n
     assert len(res["equityCurve"]) == n
     assert res["nextSignal"] in {"MUA", "BÁN", "GIỮ"}
+
+
+def test_resample_ohlcv_weekly_and_monthly_exact_aggregation():
+    """Verify W and M resampling uses open=first, high=max, low=min, close=last, volume=sum."""
+    df = make_df(
+        [
+            # Week 1 (2026-11-02 Mon to 2026-11-06 Fri)
+            ("2026-11-02", 10_000, 10_500, 9_800, 10_200, 100),
+            ("2026-11-04", 10_300, 11_200, 10_100, 11_000, 200),
+            ("2026-11-06", 11_000, 11_100, 10_700, 10_900, 300),
+            # Week 2 (2026-11-09 Mon to 2026-11-11 Wed)
+            ("2026-11-09", 11_500, 12_000, 11_400, 11_800, 400),
+            ("2026-11-11", 11_800, 12_500, 11_600, 12_400, 500),
+            # Next Month (2026-12-01 Tue)
+            ("2026-12-01", 12_500, 13_000, 12_300, 12_900, 600),
+        ]
+    )
+
+    weekly = resample_ohlcv(df, "W")
+    assert len(weekly) == 3
+    assert weekly["date"].iloc[0].strftime("%Y-%m-%d") == "2026-11-06"
+    assert weekly["open"].iloc[0] == 10_000
+    assert weekly["high"].iloc[0] == 11_200
+    assert weekly["low"].iloc[0] == 9_800
+    assert weekly["close"].iloc[0] == 10_900
+    assert weekly["volume"].iloc[0] == 600
+
+    monthly = resample_ohlcv(df, "M")
+    assert len(monthly) == 2
+    assert monthly["date"].iloc[0].strftime("%Y-%m-%d") == "2026-11-11"
+    assert monthly["open"].iloc[0] == 10_000
+    assert monthly["high"].iloc[0] == 12_500
+    assert monthly["low"].iloc[0] == 9_800
+    assert monthly["close"].iloc[0] == 12_400
+    assert monthly["volume"].iloc[0] == 1500
+
+
+def test_engine_weekly_and_monthly_settlement_and_metrics():
+    """On W/M resolutions, sell executes on the next bar (settlement=1) and skips daily ±7% lock."""
+    df_weekly = make_df(
+        [
+            ("2026-09-04", 20_000, 20_500, 19_500, 20_000, 1_000_000),  # 0: signal BUY
+            ("2026-09-11", 21_500, 21_500, 20_000, 21_200, 1_000_000),  # 1: +7.5% Open==High (allowed on W!), signal SELL
+            ("2026-09-18", 22_000, 22_500, 21_800, 22_300, 1_000_000),  # 2: SELL executes on next week bar
+        ]
+    )
+    res_w = BacktestEngine(
+        BacktestConfig(initial_capital=10_000_000, resolution="W", buy_fee_pct=0, sell_fee_pct=0, sell_tax_pct=0)
+    ).run(df_weekly, ScriptedStrategy({0: 1, 1: -1}))
+    assert len(res_w["trades"]) == 1
+    assert res_w["trades"][0]["buyDate"] == "2026-09-11"
+    assert res_w["trades"][0]["sellDate"] == "2026-09-18"
+    assert res_w["trades"][0]["holdingDays"] == 1
+    assert res_w["kpis"]["totalRet"] > 0
 

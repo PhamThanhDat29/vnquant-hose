@@ -125,6 +125,36 @@ def fetch_vndirect_history(
     return df[REQUIRED_COLUMNS]
 
 
+def resample_ohlcv(df: pd.DataFrame, resolution: str = "D") -> pd.DataFrame:
+    """Resample Daily OHLCV DataFrame to Daily ('D'), Weekly ('W'), or Monthly ('M') bars."""
+    res = (resolution or "D").strip().upper()
+    ordered = df.sort_values("date").reset_index(drop=True)
+    if res == "D" or ordered.empty:
+        return ordered[REQUIRED_COLUMNS]
+
+    if res not in {"W", "M"}:
+        raise ValueError(f"Khung thời gian không hợp lệ: {resolution!r}. Chỉ hỗ trợ D, W, M.")
+
+    naive = pd.to_datetime(ordered["date"]).dt.tz_localize(None)
+    period_code = "W-SUN" if res == "W" else "M"
+    period_key = naive.dt.to_period(period_code)
+
+    grouped = (
+        ordered.assign(_period=period_key)
+        .groupby("_period", sort=True, as_index=False)
+        .agg(
+            date=("date", "last"),
+            open=("open", "first"),
+            high=("high", "max"),
+            low=("low", "min"),
+            close=("close", "last"),
+            volume=("volume", "sum"),
+        )
+    )
+    grouped = grouped.dropna(subset=REQUIRED_COLUMNS).sort_values("date").reset_index(drop=True)
+    return grouped[REQUIRED_COLUMNS]
+
+
 def load_data(
     symbol: str,
     resolution: str = "D",
@@ -133,27 +163,27 @@ def load_data(
     from_ts: Optional[int] = None,
     to_ts: Optional[int] = None,
 ) -> pd.DataFrame:
-    """Load OHLCV data from Parquet cache or fetch & overwrite from VNDirect API."""
+    """Load Daily OHLCV from Parquet cache (or VNDirect API) and resample to D/W/M."""
     sym = symbol.strip().upper()
-    res = resolution.strip().upper()
+    res = (resolution or "D").strip().upper()
     cache_path = Path(cache_dir)
     cache_path.mkdir(parents=True, exist_ok=True)
-    parquet_file = cache_path / f"{sym}_{res}.parquet"
+    daily_parquet = cache_path / f"{sym}_D.parquet"
 
-    if not force_refresh and parquet_file.exists():
-        df = pd.read_parquet(parquet_file)
-        df["date"] = _ensure_vn_dates(df["date"])
-        df = df.sort_values("date").reset_index(drop=True)
-        return df[REQUIRED_COLUMNS]
+    if not force_refresh and daily_parquet.exists():
+        daily_df = pd.read_parquet(daily_parquet)
+        daily_df["date"] = _ensure_vn_dates(daily_df["date"])
+        daily_df = daily_df.sort_values("date").reset_index(drop=True)[REQUIRED_COLUMNS]
+    else:
+        daily_df = fetch_vndirect_history(
+            symbol=sym,
+            resolution="D",
+            from_ts=from_ts,
+            to_ts=to_ts,
+        )
+        daily_df.to_parquet(daily_parquet, index=False)
 
-    df = fetch_vndirect_history(
-        symbol=sym,
-        resolution=res,
-        from_ts=from_ts,
-        to_ts=to_ts,
-    )
-    df.to_parquet(parquet_file, index=False)
-    return df
+    return resample_ohlcv(daily_df, res)
 
 
 def load_csv(source: Union[str, Path, bytes, BinaryIO]) -> pd.DataFrame:

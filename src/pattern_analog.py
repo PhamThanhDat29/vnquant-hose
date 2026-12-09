@@ -56,7 +56,7 @@ def find_pattern_analogs(
 
     ordered = df.sort_values("date").reset_index(drop=True)
     n = len(ordered)
-    min_required = window + horizon + 20
+    min_required = window + horizon + 5
     if n < min_required:
         raise ValueError(
             f"Cần tối thiểu {min_required} phiên để tìm mẫu hình (hiện có {n} phiên)."

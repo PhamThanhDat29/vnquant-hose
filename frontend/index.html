@@ -189,6 +189,16 @@
           </div>
         </div>
 
+        <!-- Khung thời gian (Nến Ngày / Tuần / Tháng) -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#475569] mb-1.5">Khung thời gian (Nến)</label>
+          <div class="grid grid-cols-3 p-1 bg-slate-100 rounded-lg border border-[#E2E8F0]">
+            <button type="button" id="sb-res-D" onclick="setResolution('D')" class="py-1 text-xs font-semibold rounded-md bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
+            <button type="button" id="sb-res-W" onclick="setResolution('W')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tuần</button>
+            <button type="button" id="sb-res-M" onclick="setResolution('M')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tháng</button>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="start-date" class="block text-[11px] font-medium text-[#475569] mb-1">Từ ngày</label>
@@ -226,6 +236,16 @@
           <label for="capital-input" class="block text-[11px] font-medium text-[#475569] mb-1">Vốn ban đầu (VNĐ)</label>
           <input id="capital-input" type="text" value="100,000,000"
             class="w-full px-3 py-2 text-sm font-mono-num font-semibold bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
+        </div>
+
+        <!-- Khung thời gian (Nến Ngày / Tuần / Tháng) -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-[#475569] mb-1.5">Khung thời gian (Nến)</label>
+          <div class="grid grid-cols-3 p-1 bg-slate-100 rounded-lg border border-[#E2E8F0]">
+            <button type="button" id="sb-res-D" onclick="setResolution('D')" class="py-1 text-xs font-semibold rounded-md bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
+            <button type="button" id="sb-res-W" onclick="setResolution('W')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tuần</button>
+            <button type="button" id="sb-res-M" onclick="setResolution('M')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tháng</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -347,18 +367,30 @@
 
         <!-- Biểu đồ 1: Candlestick + Indicators + Signals -->
         <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
             <div>
-              <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ 1 — Diễn biến giá OHLCV, Chỉ báo &amp; Tín hiệu khớp lệnh</h2>
+              <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ 1 — Diễn biến Giá, Khối lượng &amp; Chỉ báo</h2>
               <p id="chart1-subtitle" class="text-xs text-[#475569]">Tín hiệu Close(t) → Khớp tại Open(t+1) • Mũi tên xanh: Mua • Mũi tên đỏ: Bán</p>
             </div>
-            <div class="flex items-center gap-3 text-xs">
-              <span class="inline-flex items-center gap-1.5 text-[#16A34A] font-medium">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span> Mua (Open T+1)
-              </span>
-              <span class="inline-flex items-center gap-1.5 text-[#DC2626] font-medium">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span> Bán (Open T+1)
-              </span>
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Khung nến đồng bộ -->
+              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+                <button type="button" id="c1-res-D" onclick="setResolution('D')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
+                <button type="button" id="c1-res-W" onclick="setResolution('W')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Tuần</button>
+                <button type="button" id="c1-res-M" onclick="setResolution('M')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Tháng</button>
+              </div>
+              <!-- Kiểu giá -->
+              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+                <button type="button" id="c1-style-candlestick" onclick="setPriceStyle('candlestick')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#0F172A] shadow-sm transition">Nến</button>
+                <button type="button" id="c1-style-line" onclick="setPriceStyle('line')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Đường</button>
+                <button type="button" id="c1-style-area" onclick="setPriceStyle('area')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Vùng</button>
+              </div>
+              <!-- Lớp hiển thị -->
+              <div class="flex items-center gap-1 text-xs">
+                <button type="button" id="c1-layer-price" onclick="toggleChartLayer('price')" class="px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition">Giá</button>
+                <button type="button" id="c1-layer-volume" onclick="toggleChartLayer('volume')" class="px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition">Khối lượng</button>
+                <button type="button" id="c1-layer-ind" onclick="toggleChartLayer('indicators')" class="px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition">Chỉ báo</button>
+              </div>
             </div>
           </div>
           <div id="chart-price" class="w-full h-[460px]"></div>
@@ -706,6 +738,11 @@
       activeTab: 'backtest',
       dataSource: 'api', // 'api' | 'csv'
       symbol: 'FPT',
+      resolution: 'D', // 'D' | 'W' | 'M'
+      priceStyle: 'candlestick', // 'candlestick' | 'line' | 'area'
+      showPrice: true,
+      showVolume: true,
+      showIndicators: true,
       startDate: '',
       endDate: '',
       strategy: 'sma',
@@ -819,7 +856,7 @@
       } else if (tab === 'scanner' && !state.lastScanRows.length) {
         runWatchlistScan(false);
       } else if (tab === 'pattern') {
-        if (!state.lastPatternResult || state.lastPatternResult.symbol !== state.symbol) {
+        if (!state.lastPatternResult || state.lastPatternResult.symbol !== state.symbol || state.lastPatternResult.resolution !== state.resolution) {
           runPatternAnalog(false);
         } else {
           setTimeout(resizeCharts, 60);
@@ -914,6 +951,7 @@
       renderStrategyParams();
       runBacktestFlow();
       if (state.activeTab === 'scanner') runWatchlistScan(false);
+      if (state.activeTab === 'pattern') runPatternAnalog(false);
     }
 
     function updateParam(key, rawVal) {
@@ -1001,7 +1039,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             symbol: state.symbol,
-            resolution: 'D',
+            resolution: state.resolution,
             start_date: state.startDate || null,
             end_date: state.endDate || null,
             strategy: state.strategy,
@@ -1137,6 +1175,79 @@
       }).join('');
     }
 
+    function syncChartToolbarUI() {
+      ['D', 'W', 'M'].forEach(r => {
+        const active = state.resolution === r;
+        const sbBtn = document.getElementById(`sb-res-${r}`);
+        const c1Btn = document.getElementById(`c1-res-${r}`);
+        if (sbBtn) sbBtn.className = active
+          ? 'py-1 text-xs font-semibold rounded-md bg-white text-[#2563EB] shadow-sm transition'
+          : 'py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition';
+        if (c1Btn) c1Btn.className = active
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
+          : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
+      ['candlestick', 'line', 'area'].forEach(st => {
+        const el = document.getElementById(`c1-style-${st}`);
+        if (!el) return;
+        el.className = state.priceStyle === st
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-[#0F172A] shadow-sm transition'
+          : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
+      const toggleMap = [
+        ['c1-layer-price', state.showPrice],
+        ['c1-layer-volume', state.showVolume],
+        ['c1-layer-ind', state.showIndicators]
+      ];
+      toggleMap.forEach(([id, on]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = on
+          ? 'px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition'
+          : 'px-2.5 py-1 rounded-lg font-semibold border bg-white text-[#475569] border-[#E2E8F0] hover:text-[#0F172A] transition';
+      });
+    }
+
+    function setResolution(res) {
+      if (state.resolution === res) return;
+      state.resolution = res;
+      state.startDate = '';
+      state.endDate = '';
+      document.getElementById('start-date').value = '';
+      document.getElementById('end-date').value = '';
+      syncChartToolbarUI();
+      runBacktestFlow();
+      if (state.activeTab === 'scanner') runWatchlistScan(false);
+      if (state.activeTab === 'pattern') runPatternAnalog(false);
+    }
+
+    function setPriceStyle(style) {
+      state.priceStyle = style;
+      if (!state.showPrice) state.showPrice = true;
+      syncChartToolbarUI();
+      if (state.lastBacktest) renderPriceChart(state.lastBacktest);
+    }
+
+    function toggleChartLayer(layer) {
+      if (layer === 'price') {
+        if (state.showPrice && !state.showVolume) {
+          showToast('Cần hiển thị ít nhất một lớp Giá hoặc Khối lượng.', 'info');
+          return;
+        }
+        state.showPrice = !state.showPrice;
+      } else if (layer === 'volume') {
+        if (state.showVolume && !state.showPrice) {
+          showToast('Cần hiển thị ít nhất một lớp Giá hoặc Khối lượng.', 'info');
+          return;
+        }
+        state.showVolume = !state.showVolume;
+      } else if (layer === 'indicators') {
+        state.showIndicators = !state.showIndicators;
+      }
+      syncChartToolbarUI();
+      if (state.lastBacktest) renderPriceChart(state.lastBacktest);
+    }
+
     function renderPriceChart(res) {
       const el = document.getElementById('chart-price');
       if (!res.bars || !res.bars.length) {
@@ -1145,136 +1256,213 @@
       }
 
       const dates = res.bars.map(b => b.date);
+      const closes = res.bars.map(b => b.close);
+      const vols = res.bars.map(b => b.volume);
       const indType = res.indicators.type;
-      const hasRsiPanel = indType === 'rsi' || indType === 'trend_pullback' || indType === 'bb_rsi';
-      const hasMacdPanel = indType === 'macd_trend';
+      const hasRsiPanel = state.showIndicators && (indType === 'rsi' || indType === 'trend_pullback' || indType === 'bb_rsi');
+      const hasMacdPanel = state.showIndicators && indType === 'macd_trend';
       const hasSubPanel = hasRsiPanel || hasMacdPanel;
 
-      const traces = [
-        {
-          type: 'candlestick',
-          name: state.symbol,
-          x: dates,
-          open: res.bars.map(b => b.open),
-          high: res.bars.map(b => b.high),
-          low: res.bars.map(b => b.low),
-          close: res.bars.map(b => b.close),
-          increasing: { line: { color: '#16A34A', width: 1 }, fillcolor: '#16A34A' },
-          decreasing: { line: { color: '#DC2626', width: 1 }, fillcolor: '#DC2626' },
-          xaxis: 'x',
-          yaxis: 'y'
-        },
-        {
+      const showP = state.showPrice;
+      const showV = state.showVolume;
+
+      // Compute clean subplot domains based on visible layers
+      let y1Dom = null, y2Dom = null, y3Dom = null;
+      if (showP && showV && hasSubPanel) {
+        y1Dom = [0.43, 1.0]; y2Dom = [0.23, 0.38]; y3Dom = [0.0, 0.18];
+      } else if (showP && showV && !hasSubPanel) {
+        y1Dom = [0.26, 1.0]; y2Dom = [0.0, 0.21];
+      } else if (showP && !showV && hasSubPanel) {
+        y1Dom = [0.26, 1.0]; y3Dom = [0.0, 0.20];
+      } else if (showP && !showV && !hasSubPanel) {
+        y1Dom = [0.0, 1.0];
+      } else if (!showP && showV && hasSubPanel) {
+        y2Dom = [0.28, 1.0]; y3Dom = [0.0, 0.22];
+      } else if (!showP && showV && !hasSubPanel) {
+        y2Dom = [0.0, 1.0];
+      }
+
+      const traces = [];
+      const priceYAxis = 'y';
+      const volYAxis = showP ? 'y2' : 'y';
+      const subYAxis = (showP && showV) ? 'y3' : 'y2';
+
+      if (showP) {
+        if (state.priceStyle === 'candlestick') {
+          traces.push({
+            type: 'candlestick',
+            name: state.symbol,
+            x: dates,
+            open: res.bars.map(b => b.open),
+            high: res.bars.map(b => b.high),
+            low: res.bars.map(b => b.low),
+            close: closes,
+            increasing: { line: { color: '#16A34A', width: 1 }, fillcolor: '#16A34A' },
+            decreasing: { line: { color: '#DC2626', width: 1 }, fillcolor: '#DC2626' },
+            xaxis: 'x',
+            yaxis: priceYAxis
+          });
+        } else {
+          traces.push({
+            type: 'scatter',
+            mode: 'lines',
+            name: `${state.symbol} (Close)`,
+            x: dates,
+            y: closes,
+            line: { color: '#2563EB', width: 2.2 },
+            fill: state.priceStyle === 'area' ? 'tozeroy' : 'none',
+            fillcolor: state.priceStyle === 'area' ? 'rgba(37, 99, 235, 0.09)' : undefined,
+            xaxis: 'x',
+            yaxis: priceYAxis
+          });
+        }
+
+        if (state.showIndicators) {
+          if (indType === 'sma') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `SMA ${res.indicators.fastLen}`,
+              x: dates, y: res.indicators.smaFast,
+              line: { color: '#2563EB', width: 1.8 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `SMA ${res.indicators.slowLen}`,
+              x: dates, y: res.indicators.smaSlow,
+              line: { color: '#D97706', width: 1.8 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'donchian') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `Kênh trên (${res.indicators.entryPeriod})`,
+              x: dates, y: res.indicators.upper,
+              line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `Kênh dưới (${res.indicators.exitPeriod})`,
+              x: dates, y: res.indicators.lower,
+              line: { color: '#D97706', width: 1.5, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'trend_pullback') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `SMA Xu hướng (${res.indicators.trendPeriod})`,
+              x: dates, y: res.indicators.trendMa,
+              line: { color: '#D97706', width: 1.9 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `SMA Chốt lời (${res.indicators.exitMaPeriod})`,
+              x: dates, y: res.indicators.exitMa,
+              line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'bb_rsi') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `BB Trên (${res.indicators.bbPeriod}, ${res.indicators.bbStd}σ)`,
+              x: dates, y: res.indicators.bbUpper,
+              line: { color: '#2563EB', width: 1.4, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `BB Giữa`,
+              x: dates, y: res.indicators.bbMid,
+              line: { color: '#64748B', width: 1.2, dash: 'dash' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `BB Dưới`,
+              x: dates, y: res.indicators.bbLower,
+              line: { color: '#16A34A', width: 1.4, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'macd_trend') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `EMA Xu hướng (${res.indicators.trendPeriod})`,
+              x: dates, y: res.indicators.trendEma,
+              line: { color: '#D97706', width: 1.9 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          }
+
+          if (res.buyMarkers && res.buyMarkers.length) {
+            traces.push({
+              type: 'scatter', mode: 'markers',
+              name: 'Lệnh MUA',
+              x: res.buyMarkers.map(m => m.date),
+              y: res.buyMarkers.map(m => m.price * 0.985),
+              text: res.buyMarkers.map(m => `MUA ${fmtVND(m.shares)} CP @ ${fmtPrice(m.price, state.symbol)}`),
+              hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
+              marker: { symbol: 'triangle-up', size: 11, color: '#16A34A', line: { color: '#FFFFFF', width: 1.2 } },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          }
+          if (res.sellMarkers && res.sellMarkers.length) {
+            traces.push({
+              type: 'scatter', mode: 'markers',
+              name: 'Lệnh BÁN',
+              x: res.sellMarkers.map(m => m.date),
+              y: res.sellMarkers.map(m => m.price * 1.015),
+              text: res.sellMarkers.map(m => `BÁN @ ${fmtPrice(m.price, state.symbol)} (${fmtPct(m.pnlPct)})`),
+              hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
+              marker: { symbol: 'triangle-down', size: 11, color: '#DC2626', line: { color: '#FFFFFF', width: 1.2 } },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          }
+        }
+      }
+
+      if (showV) {
+        const volMa20 = vols.map((_, i) => {
+          const start = Math.max(0, i - 19);
+          let sum = 0;
+          for (let k = start; k <= i; k++) sum += vols[k];
+          return sum / (i - start + 1);
+        });
+        traces.push({
           type: 'bar',
           name: 'Khối lượng',
           x: dates,
-          y: res.bars.map(b => b.volume),
+          y: vols,
           marker: {
-            color: res.bars.map(b => b.close >= b.open ? 'rgba(22,163,74,0.38)' : 'rgba(220,38,38,0.38)')
+            color: res.bars.map(b => b.close >= b.open ? 'rgba(22,163,74,0.45)' : 'rgba(220,38,38,0.45)')
           },
           xaxis: 'x',
-          yaxis: 'y2',
-          showlegend: false
-        }
-      ];
+          yaxis: volYAxis,
+          showlegend: !showP
+        });
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          name: 'Vol MA20',
+          x: dates,
+          y: volMa20,
+          line: { color: '#D97706', width: 1.4 },
+          xaxis: 'x',
+          yaxis: volYAxis,
+          showlegend: !showP
+        });
+      }
 
-      if (indType === 'sma') {
+      if (hasRsiPanel) {
         traces.push({
           type: 'scatter', mode: 'lines',
-          name: `SMA ${res.indicators.fastLen}`,
-          x: dates, y: res.indicators.smaFast,
-          line: { color: '#2563EB', width: 1.8 },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `SMA ${res.indicators.slowLen}`,
-          x: dates, y: res.indicators.smaSlow,
-          line: { color: '#D97706', width: 1.8 },
-          xaxis: 'x', yaxis: 'y'
-        });
-      } else if (indType === 'donchian') {
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `Kênh trên (${res.indicators.entryPeriod})`,
-          x: dates, y: res.indicators.upper,
-          line: { color: '#2563EB', width: 1.5, dash: 'dot' },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `Kênh dưới (${res.indicators.exitPeriod})`,
-          x: dates, y: res.indicators.lower,
-          line: { color: '#D97706', width: 1.5, dash: 'dot' },
-          xaxis: 'x', yaxis: 'y'
-        });
-      } else if (indType === 'rsi') {
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `RSI (${res.indicators.period})`,
+          name: `RSI (${indType === 'rsi' ? res.indicators.period : res.indicators.rsiPeriod})`,
           x: dates, y: res.indicators.rsi,
           line: { color: '#2563EB', width: 1.6 },
-          xaxis: 'x', yaxis: 'y3'
+          xaxis: 'x', yaxis: subYAxis
         });
-      } else if (indType === 'trend_pullback') {
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `SMA Xu hướng (${res.indicators.trendPeriod})`,
-          x: dates, y: res.indicators.trendMa,
-          line: { color: '#D97706', width: 1.9 },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `SMA Chốt lời (${res.indicators.exitMaPeriod})`,
-          x: dates, y: res.indicators.exitMa,
-          line: { color: '#2563EB', width: 1.5, dash: 'dot' },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `RSI (${res.indicators.rsiPeriod})`,
-          x: dates, y: res.indicators.rsi,
-          line: { color: '#2563EB', width: 1.6 },
-          xaxis: 'x', yaxis: 'y3'
-        });
-      } else if (indType === 'bb_rsi') {
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `BB Trên (${res.indicators.bbPeriod}, ${res.indicators.bbStd}σ)`,
-          x: dates, y: res.indicators.bbUpper,
-          line: { color: '#2563EB', width: 1.4, dash: 'dot' },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `BB Giữa`,
-          x: dates, y: res.indicators.bbMid,
-          line: { color: '#64748B', width: 1.2, dash: 'dash' },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `BB Dưới`,
-          x: dates, y: res.indicators.bbLower,
-          line: { color: '#16A34A', width: 1.4, dash: 'dot' },
-          xaxis: 'x', yaxis: 'y'
-        });
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `RSI (${res.indicators.rsiPeriod})`,
-          x: dates, y: res.indicators.rsi,
-          line: { color: '#2563EB', width: 1.6 },
-          xaxis: 'x', yaxis: 'y3'
-        });
-      } else if (indType === 'macd_trend') {
-        traces.push({
-          type: 'scatter', mode: 'lines',
-          name: `EMA Xu hướng (${res.indicators.trendPeriod})`,
-          x: dates, y: res.indicators.trendEma,
-          line: { color: '#D97706', width: 1.9 },
-          xaxis: 'x', yaxis: 'y'
-        });
+      } else if (hasMacdPanel) {
         traces.push({
           type: 'bar',
           name: 'MACD Hist',
@@ -1282,7 +1470,7 @@
           marker: {
             color: (res.indicators.macdHist || []).map(v => (v !== null && v >= 0) ? 'rgba(22,163,74,0.45)' : 'rgba(220,38,38,0.45)')
           },
-          xaxis: 'x', yaxis: 'y3',
+          xaxis: 'x', yaxis: subYAxis,
           showlegend: false
         });
         traces.push({
@@ -1290,39 +1478,14 @@
           name: `MACD (${res.indicators.fastLen},${res.indicators.slowLen})`,
           x: dates, y: res.indicators.macd,
           line: { color: '#2563EB', width: 1.6 },
-          xaxis: 'x', yaxis: 'y3'
+          xaxis: 'x', yaxis: subYAxis
         });
         traces.push({
           type: 'scatter', mode: 'lines',
           name: `Signal (${res.indicators.signalLen})`,
           x: dates, y: res.indicators.macdSignal,
           line: { color: '#D97706', width: 1.4 },
-          xaxis: 'x', yaxis: 'y3'
-        });
-      }
-
-      if (res.buyMarkers && res.buyMarkers.length) {
-        traces.push({
-          type: 'scatter', mode: 'markers',
-          name: 'Lệnh MUA',
-          x: res.buyMarkers.map(m => m.date),
-          y: res.buyMarkers.map(m => m.price * 0.985),
-          text: res.buyMarkers.map(m => `MUA ${fmtVND(m.shares)} CP @ ${fmtPrice(m.price, state.symbol)}`),
-          hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
-          marker: { symbol: 'triangle-up', size: 11, color: '#16A34A', line: { color: '#FFFFFF', width: 1.2 } },
-          xaxis: 'x', yaxis: 'y'
-        });
-      }
-      if (res.sellMarkers && res.sellMarkers.length) {
-        traces.push({
-          type: 'scatter', mode: 'markers',
-          name: 'Lệnh BÁN',
-          x: res.sellMarkers.map(m => m.date),
-          y: res.sellMarkers.map(m => m.price * 1.015),
-          text: res.sellMarkers.map(m => `BÁN @ ${fmtPrice(m.price, state.symbol)} (${fmtPct(m.pnlPct)})`),
-          hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
-          marker: { symbol: 'triangle-down', size: 11, color: '#DC2626', line: { color: '#FFFFFF', width: 1.2 } },
-          xaxis: 'x', yaxis: 'y'
+          xaxis: 'x', yaxis: subYAxis
         });
       }
 
@@ -1330,51 +1493,61 @@
         paper_bgcolor: '#FFFFFF',
         plot_bgcolor: '#FFFFFF',
         font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
-        margin: { l: 62, r: 20, t: 10, b: 32 },
+        margin: { l: 66, r: 20, t: 10, b: 32 },
         hovermode: 'x unified',
         legend: { orientation: 'h', y: 1.05, x: 0, bgcolor: 'rgba(255,255,255,0)' },
         xaxis: {
           rangeslider: { visible: false },
           gridcolor: '#F1F5F9',
           linecolor: '#E2E8F0',
-          rangebreaks: [{ bounds: ['sat', 'mon'] }]
-        },
-        yaxis: {
-          domain: hasSubPanel ? [0.42, 1.0] : [0.24, 1.0],
-          gridcolor: '#F1F5F9',
-          tickformat: ',.0f',
-          title: { text: INDEX_SYMBOLS.has(state.symbol) ? 'Điểm' : 'VNĐ', font: { size: 10 } }
-        },
-        yaxis2: {
-          domain: hasSubPanel ? [0.23, 0.38] : [0.0, 0.19],
-          gridcolor: '#F1F5F9',
-          showticklabels: false
+          rangebreaks: state.resolution === 'D' ? [{ bounds: ['sat', 'mon'] }] : []
         }
       };
 
-      if (hasRsiPanel) {
-        const lowLine = indType === 'rsi' ? res.indicators.oversold : res.indicators.rsiBuy;
-        const highLine = indType === 'rsi' ? res.indicators.overbought : (indType === 'bb_rsi' ? res.indicators.rsiSell : null);
-        layout.yaxis3 = {
-          domain: [0.0, 0.19],
-          range: [0, 100],
+      if (showP) {
+        layout.yaxis = {
+          domain: y1Dom,
           gridcolor: '#F1F5F9',
-          title: { text: 'RSI', font: { size: 10 } }
+          tickformat: ',.0f',
+          title: { text: INDEX_SYMBOLS.has(state.symbol) ? 'Điểm' : 'VNĐ', font: { size: 10 } }
         };
-        layout.shapes = [
-          { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y3', y0: lowLine, y1: lowLine, line: { color: '#16A34A', width: 1, dash: 'dash' } }
-        ];
-        if (highLine !== null) {
-          layout.shapes.push({
-            type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y3', y0: highLine, y1: highLine, line: { color: '#DC2626', width: 1, dash: 'dash' }
-          });
+      }
+      if (showV) {
+        const volAxisKey = showP ? 'yaxis2' : 'yaxis';
+        layout[volAxisKey] = {
+          domain: y2Dom,
+          gridcolor: '#F1F5F9',
+          showticklabels: !showP,
+          title: !showP ? { text: 'Khối lượng', font: { size: 10 } } : undefined
+        };
+      }
+      if (hasSubPanel) {
+        const subAxisKey = (showP && showV) ? 'yaxis3' : 'yaxis2';
+        const subYRef = (showP && showV) ? 'y3' : 'y2';
+        if (hasRsiPanel) {
+          const lowLine = indType === 'rsi' ? res.indicators.oversold : res.indicators.rsiBuy;
+          const highLine = indType === 'rsi' ? res.indicators.overbought : (indType === 'bb_rsi' ? res.indicators.rsiSell : null);
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            range: [0, 100],
+            gridcolor: '#F1F5F9',
+            title: { text: 'RSI', font: { size: 10 } }
+          };
+          layout.shapes = [
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: lowLine, y1: lowLine, line: { color: '#16A34A', width: 1, dash: 'dash' } }
+          ];
+          if (highLine !== null) {
+            layout.shapes.push({
+              type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: highLine, y1: highLine, line: { color: '#DC2626', width: 1, dash: 'dash' }
+            });
+          }
+        } else {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            gridcolor: '#F1F5F9',
+            title: { text: 'MACD', font: { size: 10 } }
+          };
         }
-      } else if (hasMacdPanel) {
-        layout.yaxis3 = {
-          domain: [0.0, 0.19],
-          gridcolor: '#F1F5F9',
-          title: { text: 'MACD', font: { size: 10 } }
-        };
       }
 
       Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
@@ -1433,7 +1606,7 @@
         xaxis: {
           gridcolor: '#F1F5F9',
           linecolor: '#E2E8F0',
-          rangebreaks: [{ bounds: ['sat', 'mon'] }]
+          rangebreaks: state.resolution === 'D' ? [{ bounds: ['sat', 'mon'] }] : []
         },
         yaxis: {
           domain: [0.36, 1.0],
@@ -1538,6 +1711,7 @@
           body: JSON.stringify({
             strategy: state.strategy,
             params: state.params[state.strategy],
+            resolution: state.resolution,
             alloc_capital: state.allocCapital,
             capital: state.capital,
             start_date: state.startDate || null,
@@ -1773,6 +1947,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             symbol: state.symbol,
+            resolution: state.resolution,
             window: windowLen,
             horizon: horizonLen,
             top_k: topK,

@@ -21,6 +21,7 @@ class BacktestConfig:
     lot_size: int = 100
     settlement_bars: int = 3  # T+2.5 daily -> sellable from i + 3
     limit_threshold: float = 0.068  # HOSE ±7% ceiling/floor check
+    resolution: str = "D"
 
 
 def _clean_float_list(series: pd.Series) -> list[Optional[float]]:
@@ -89,6 +90,11 @@ class BacktestEngine:
             }
 
         cfg = self.config
+        res_code = (cfg.resolution or "D").strip().upper()
+        is_daily = res_code == "D"
+        effective_settlement = cfg.settlement_bars if is_daily else 1
+        bars_per_year = 252 if is_daily else (52 if res_code == "W" else 12)
+
         buy_fee_rate = cfg.buy_fee_pct / 100.0
         sell_fee_rate = cfg.sell_fee_pct / 100.0
         sell_tax_rate = cfg.sell_tax_pct / 100.0
@@ -132,8 +138,8 @@ class BacktestEngine:
             # Execute pending order generated at Close(i - 1) on Open(i) (Rule 4: Zero Look-ahead)
             if pending_order == 1 and shares == 0:
                 pct_from_prev = (open_i - prev_close) / prev_close if prev_close > 0 else 0.0
-                # Rule 6: Reject Buy when locked at HOSE ceiling
-                is_ceiling_locked = (open_i >= high_i - 1e-6) and (pct_from_prev >= cfg.limit_threshold)
+                # Rule 6: Reject Buy when locked at HOSE ceiling (daily bars)
+                is_ceiling_locked = is_daily and (open_i >= high_i - 1e-6) and (pct_from_prev >= cfg.limit_threshold)
 
                 if not is_ceiling_locked and open_i > 0:
                     exec_price = open_i * (1.0 + slip_rate)
@@ -168,11 +174,11 @@ class BacktestEngine:
                 pending_order = 0
 
             elif pending_order == -1 and shares > 0:
-                # Rule 3: T+2.5 settlement -> sellable only from buy_bar_idx + 3
-                if i >= buy_bar_idx + cfg.settlement_bars:
+                # Rule 3: T+2.5 settlement -> sellable only from buy_bar_idx + effective_settlement
+                if i >= buy_bar_idx + effective_settlement:
                     pct_from_prev = (open_i - prev_close) / prev_close if prev_close > 0 else 0.0
-                    # Rule 6: Reject Sell when locked at HOSE floor and push to next session
-                    is_floor_locked = (open_i <= low_i + 1e-6) and (pct_from_prev <= -cfg.limit_threshold)
+                    # Rule 6: Reject Sell when locked at HOSE floor and push to next session (daily bars)
+                    is_floor_locked = is_daily and (open_i <= low_i + 1e-6) and (pct_from_prev <= -cfg.limit_threshold)
 
                     if not is_floor_locked and open_i > 0:
                         exec_price = open_i * (1.0 - slip_rate)
@@ -263,6 +269,7 @@ class BacktestEngine:
             trades=trades,
             total_fees_paid=total_fees_paid,
             num_bars=n,
+            bars_per_year=bars_per_year,
         )
 
         last_sig = int(sig_arr[-1])

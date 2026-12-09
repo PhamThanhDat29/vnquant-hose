@@ -21,22 +21,25 @@ def scan_watchlist(
     watchlist_path: Union[str, Path] = "watchlist.txt",
     cache_dir: Union[str, Path] = "data_cache",
     force_refresh: bool = False,
+    resolution: str = "D",
 ) -> list[dict[str, Any]]:
     """Scan every ticker in watchlist.txt for next-session signal and historical reliability."""
     symbols = read_watchlist(watchlist_path)
+    res_code = (resolution or "D").strip().upper()
     cfg = BacktestConfig(
         initial_capital=capital,
         buy_fee_pct=buy_fee_pct,
         sell_fee_pct=sell_fee_pct,
         sell_tax_pct=sell_tax_pct,
         slippage_pct=slippage_pct,
+        resolution=res_code,
     )
     buy_fee_rate = buy_fee_pct / 100.0
 
     rows: list[dict[str, Any]] = []
     for sym in symbols:
         try:
-            df = load_data(sym, resolution="D", force_refresh=force_refresh, cache_dir=cache_dir)
+            df = load_data(sym, resolution=res_code, force_refresh=force_refresh, cache_dir=cache_dir)
             res = run_backtest(
                 df=df,
                 strategy_key=strategy_key,
