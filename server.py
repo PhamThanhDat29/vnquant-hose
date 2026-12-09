@@ -25,6 +25,15 @@ from src.optimizer import run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import recommend_top_stocks
 from src.scanner import scan_watchlist
+from src.strategies import get_strategy
+from src.telegram_notifier import (
+    TelegramError,
+    detect_latest_chat_id,
+    format_recommendations_message,
+    format_scanner_message,
+    send_telegram_message,
+    telegram_env_status,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_HTML = BASE_DIR / "frontend" / "index.html"
@@ -121,6 +130,32 @@ class RecommendationRequest(BaseModel):
     sell_tax_pct: float = 0.10
     slippage_pct: float = 0.00
     force_refresh: bool = False
+
+
+class TelegramDetectRequest(BaseModel):
+    bot_token: Optional[str] = None
+
+
+class TelegramTestRequest(BaseModel):
+    bot_token: Optional[str] = None
+    chat_id: Optional[str] = None
+
+
+class TelegramAlertRequest(BaseModel):
+    mode: str = "recommendations"
+    horizon: str = "short"
+    strategy: str = "sma"
+    params: dict[str, Any] = Field(default_factory=dict)
+    resolution: str = "D"
+    capital: float = 100_000_000.0
+    alloc_capital: float = 50_000_000.0
+    buy_fee_pct: float = 0.15
+    sell_fee_pct: float = 0.15
+    sell_tax_pct: float = 0.10
+    slippage_pct: float = 0.00
+    force_refresh: bool = False
+    bot_token: Optional[str] = None
+    chat_id: Optional[str] = None
 
 
 def _resolve_date_window(
@@ -381,46 +416,164 @@ def api_analysis(req: AnalysisRequest):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@app.post("/api/recommendations")
-def api_recommendations(req: RecommendationRequest):
-    horizon = (req.horizon or "short").strip().lower()
-    if horizon not in {"short", "medium", "long"}:
-        horizon = "short"
-    top_k = max(1, min(10, int(req.top_k)))
+def _get_or_compute_recommendations(
+    *,
+    horizon: str,
+    top_k: int = 5,
+    capital: float = 100_000_000.0,
+    buy_fee_pct: float = 0.15,
+    sell_fee_pct: float = 0.15,
+    sell_tax_pct: float = 0.10,
+    slippage_pct: float = 0.00,
+    force_refresh: bool = False,
+) -> dict[str, Any]:
+    h_key = (horizon or "short").strip().lower()
+    if h_key not in {"short", "medium", "long"}:
+        h_key = "short"
+    k = max(1, min(10, int(top_k)))
     cache_key = (
-        horizon,
-        top_k,
-        round(float(req.capital), 0),
-        round(float(req.buy_fee_pct), 4),
-        round(float(req.sell_fee_pct), 4),
-        round(float(req.sell_tax_pct), 4),
-        round(float(req.slippage_pct), 4),
+        h_key,
+        k,
+        round(float(capital), 0),
+        round(float(buy_fee_pct), 4),
+        round(float(sell_fee_pct), 4),
+        round(float(sell_tax_pct), 4),
+        round(float(slippage_pct), 4),
     )
 
     now = time.monotonic()
-    if not req.force_refresh and cache_key in RECOMMENDATION_CACHE:
+    if not force_refresh and cache_key in RECOMMENDATION_CACHE:
         cached_ts, cached_payload = RECOMMENDATION_CACHE[cache_key]
         if now - cached_ts < RECOMMENDATION_TTL_SECONDS:
             return cached_payload
 
     cfg = BacktestConfig(
-        initial_capital=req.capital,
-        buy_fee_pct=req.buy_fee_pct,
-        sell_fee_pct=req.sell_fee_pct,
-        sell_tax_pct=req.sell_tax_pct,
-        slippage_pct=req.slippage_pct,
+        initial_capital=capital,
+        buy_fee_pct=buy_fee_pct,
+        sell_fee_pct=sell_fee_pct,
+        sell_tax_pct=sell_tax_pct,
+        slippage_pct=slippage_pct,
     )
+    payload = recommend_top_stocks(
+        horizon=h_key,
+        top_k=k,
+        config=cfg,
+        watchlist_path=WATCHLIST_PATH,
+        cache_dir=CACHE_DIR,
+        force_refresh=force_refresh,
+    )
+    RECOMMENDATION_CACHE[cache_key] = (now, payload)
+    return payload
+
+
+@app.post("/api/recommendations")
+def api_recommendations(req: RecommendationRequest):
     try:
-        payload = recommend_top_stocks(
-            horizon=horizon,
-            top_k=top_k,
-            config=cfg,
-            watchlist_path=WATCHLIST_PATH,
-            cache_dir=CACHE_DIR,
+        return _get_or_compute_recommendations(
+            horizon=req.horizon,
+            top_k=req.top_k,
+            capital=req.capital,
+            buy_fee_pct=req.buy_fee_pct,
+            sell_fee_pct=req.sell_fee_pct,
+            sell_tax_pct=req.sell_tax_pct,
+            slippage_pct=req.slippage_pct,
             force_refresh=req.force_refresh,
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi phân tích đề xuất cổ phiếu: {exc}") from exc
 
-    RECOMMENDATION_CACHE[cache_key] = (now, payload)
-    return payload
+
+@app.get("/api/telegram/status")
+def api_telegram_status():
+    return telegram_env_status(env_path=BASE_DIR / ".env")
+
+
+@app.post("/api/telegram/detect-chat-id")
+def api_telegram_detect_chat_id(req: TelegramDetectRequest):
+    try:
+        return detect_latest_chat_id(bot_token=req.bot_token)
+    except TelegramError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/telegram/test")
+def api_telegram_test(req: TelegramTestRequest):
+    sample_msg = (
+        "<b>✅ Kết nối VNQuant Telegram Bot thành công!</b>\n"
+        "Bạn sẽ nhận được cảnh báo tín hiệu 🟢 MUA / 🔴 BÁN và Top 5 cổ phiếu tối ưu hóa "
+        "(kèm % NAV, vùng giá mua &amp; cắt lỗ -7%) trực tiếp tại đây."
+    )
+    try:
+        return send_telegram_message(sample_msg, bot_token=req.bot_token, chat_id=req.chat_id)
+    except TelegramError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/telegram/send-alert")
+def api_telegram_send_alert(req: TelegramAlertRequest):
+    mode = (req.mode or "recommendations").strip().lower()
+    if mode not in {"recommendations", "scanner", "all"}:
+        mode = "recommendations"
+
+    parts: list[str] = []
+    try:
+        if mode in {"recommendations", "all"}:
+            horizons = ["short", "medium", "long"] if req.horizon == "all" else [req.horizon]
+            payloads = [
+                _get_or_compute_recommendations(
+                    horizon=h,
+                    top_k=5,
+                    capital=req.capital,
+                    buy_fee_pct=req.buy_fee_pct,
+                    sell_fee_pct=req.sell_fee_pct,
+                    sell_tax_pct=req.sell_tax_pct,
+                    slippage_pct=req.slippage_pct,
+                    force_refresh=(req.force_refresh and idx == 0),
+                )
+                for idx, h in enumerate(horizons)
+            ]
+            parts.append(format_recommendations_message(payloads))
+
+        if mode in {"scanner", "all"}:
+            strat = get_strategy(req.strategy, req.params)
+            rows = scan_watchlist(
+                strategy_key=req.strategy,
+                params=req.params,
+                alloc_capital=req.alloc_capital,
+                capital=req.capital,
+                buy_fee_pct=req.buy_fee_pct,
+                sell_fee_pct=req.sell_fee_pct,
+                sell_tax_pct=req.sell_tax_pct,
+                slippage_pct=req.slippage_pct,
+                watchlist_path=WATCHLIST_PATH,
+                cache_dir=CACHE_DIR,
+                force_refresh=(req.force_refresh and mode == "scanner"),
+                resolution=req.resolution,
+            )
+            parts.append(
+                format_scanner_message(
+                    rows=rows,
+                    strategy_name=strat.name,
+                    resolution=req.resolution,
+                )
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tạo báo cáo Telegram: {exc}") from exc
+
+    total_sent = 0
+    last_chat_id = ""
+    try:
+        for body in parts:
+            res = send_telegram_message(body, bot_token=req.bot_token, chat_id=req.chat_id)
+            total_sent += int(res.get("messagesSent", 1))
+            last_chat_id = str(res.get("chatId", ""))
+    except TelegramError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    full_preview = "\n\n".join(parts)
+    return {
+        "ok": True,
+        "messagesSent": total_sent,
+        "chatId": last_chat_id,
+        "preview": full_preview[:600],
+    }

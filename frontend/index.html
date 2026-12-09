@@ -375,6 +375,15 @@
           <span>Tab 4 — Phân tích &amp; Tối ưu</span>
         </button>
       </nav>
+
+      <button type="button" id="open-telegram-modal-btn" onclick="openTelegramModal()"
+        class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shrink-0"
+        title="Nhận đề xuất Top 5 &amp; cảnh báo Mua/Bán qua Telegram">
+        <svg class="w-4 h-4 text-sky-600" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+        </svg>
+        <span>Telegram</span>
+      </button>
     </header>
 
     <!-- Main Body -->
@@ -417,6 +426,14 @@
                   <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
                 <span>Phân tích lại</span>
+              </button>
+
+              <button type="button" onclick="openTelegramModal()"
+                class="px-2.5 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-xs font-semibold text-sky-700 flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5 text-sky-600" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                </svg>
+                <span>Gửi Telegram</span>
               </button>
 
               <button type="button" id="rec-toggle-btn" onclick="toggleRecommendationsPanel()"
@@ -870,6 +887,98 @@
       </section>
 
     </main>
+  </div>
+
+  <!-- Telegram Bot Modal -->
+  <div id="telegram-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4" onclick="if (event.target === this) closeTelegramModal()">
+    <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-sky-50 text-sky-600 border border-sky-200">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+            </svg>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A]">Nhận cảnh báo qua Telegram Bot</h3>
+            <span id="tg-env-status" class="text-[11px] font-medium text-[#475569]">Đang kiểm tra cấu hình server...</span>
+          </div>
+        </div>
+        <button type="button" onclick="closeTelegramModal()" class="p-1.5 rounded-lg text-[#475569] hover:bg-slate-100 transition" aria-label="Đóng">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <details class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+          <summary class="font-semibold text-[#0F172A] cursor-pointer select-none">Hướng dẫn lấy Bot Token &amp; Chat ID trong 60 giây</summary>
+          <ol class="mt-2 space-y-1.5 text-[#475569] list-decimal list-inside leading-relaxed">
+            <li>Mở Telegram, tìm <b class="text-[#0F172A]">@BotFather</b> → gửi lệnh <code>/newbot</code>, đặt tên Bot để nhận <b>Bot Token</b>.</li>
+            <li>Mở chat với Bot vừa tạo và bấm <b>Start</b> (hoặc gửi chữ <code>/start</code>).</li>
+            <li>Dán <b>Bot Token</b> vào ô dưới rồi bấm nút <b>Tự lấy Chat ID</b> (hệ thống tự dò ID của bạn).</li>
+            <li>Để tự động gửi lúc <b>15:15 mỗi chiều Thứ 2–6</b>, thêm <code>TELEGRAM_BOT_TOKEN</code> &amp; <code>TELEGRAM_CHAT_ID</code> vào GitHub Secrets.</li>
+          </ol>
+        </details>
+
+        <div class="space-y-3">
+          <div>
+            <label for="tg-bot-token" class="block font-semibold text-[#0F172A] mb-1">Telegram Bot Token</label>
+            <div class="flex gap-2">
+              <input id="tg-bot-token" type="password" oninput="saveTelegramLocalConfig()"
+                placeholder="Ví dụ: 7123456789:AAH..."
+                class="flex-1 px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+              <button type="button" onclick="toggleTgTokenVisibility()"
+                class="px-2.5 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#475569] font-medium transition">
+                Hiện
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="tg-chat-id" class="block font-semibold text-[#0F172A] mb-1">Telegram Chat ID</label>
+            <div class="flex gap-2">
+              <input id="tg-chat-id" type="text" oninput="saveTelegramLocalConfig()"
+                placeholder="Ví dụ: 123456789 (hoặc -100... cho Group)"
+                class="flex-1 px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+              <button type="button" id="tg-detect-btn" onclick="detectTelegramChatId()"
+                class="px-3 py-2 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold transition shrink-0">
+                Tự lấy Chat ID
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="tg-horizon" class="block font-semibold text-[#0F172A] mb-1">Kỳ hạn Top 5 muốn gửi</label>
+            <select id="tg-horizon"
+              class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+              <option value="short">Ngắn hạn (3 tháng — Khung Ngày)</option>
+              <option value="medium">Trung hạn (1 năm — Khung Ngày)</option>
+              <option value="long">Dài hạn (3 năm — Khung Tuần)</option>
+              <option value="all" selected>Cả 3 kỳ hạn (Ngắn + Trung + Dài hạn)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+          <button type="button" onclick="sendTelegramTest()"
+            class="py-2 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0F172A] font-semibold transition">
+            Gửi tin thử
+          </button>
+          <button type="button" onclick="sendTelegramAlert('recommendations')"
+            class="py-2 px-3 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-semibold shadow-sm transition">
+            Gửi Top 5 đề xuất
+          </button>
+          <button type="button" onclick="sendTelegramAlert('scanner')"
+            class="py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition">
+            Gửi Quét Watchlist
+          </button>
+        </div>
+
+        <div id="tg-status-msg" class="hidden rounded-lg px-3 py-2 text-xs leading-relaxed"></div>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Container -->
@@ -3342,6 +3451,142 @@
       renderQuickTickers();
       runBacktestFlow();
       showToast(`Đã nạp ${item.symbol} với chiến lược ${item.bestStrategyName} (${item.paramsLabel}).`, 'success');
+    }
+
+    // =========================================================================
+    // 11. TELEGRAM BOT MODAL & ALERTS
+    // =========================================================================
+    async function openTelegramModal() {
+      const modal = document.getElementById('telegram-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const savedToken = localStorage.getItem('vnquant_tg_token') || '';
+      const savedChat = localStorage.getItem('vnquant_tg_chat_id') || '';
+      const tokenEl = document.getElementById('tg-bot-token');
+      const chatEl = document.getElementById('tg-chat-id');
+      if (tokenEl && !tokenEl.value && savedToken) tokenEl.value = savedToken;
+      if (chatEl && !chatEl.value && savedChat) chatEl.value = savedChat;
+
+      const statusBadge = document.getElementById('tg-env-status');
+      try {
+        const st = await apiJson('/api/telegram/status');
+        if (st.configured) {
+          statusBadge.textContent = 'Đã cấu hình sẵn trên Server (có thể bấm gửi ngay)';
+          statusBadge.className = 'text-[11px] font-semibold text-[#16A34A]';
+        } else {
+          statusBadge.textContent = 'Nhập Bot Token & Chat ID cá nhân để bắt đầu';
+          statusBadge.className = 'text-[11px] font-medium text-[#475569]';
+        }
+      } catch (_) {
+        statusBadge.textContent = 'Nhập Bot Token & Chat ID cá nhân';
+      }
+    }
+
+    function closeTelegramModal() {
+      const modal = document.getElementById('telegram-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function toggleTgTokenVisibility() {
+      const el = document.getElementById('tg-bot-token');
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function saveTelegramLocalConfig() {
+      localStorage.setItem('vnquant_tg_token', document.getElementById('tg-bot-token').value.trim());
+      localStorage.setItem('vnquant_tg_chat_id', document.getElementById('tg-chat-id').value.trim());
+    }
+
+    function setTelegramModalStatus(msg, isError = false) {
+      const box = document.getElementById('tg-status-msg');
+      box.textContent = msg;
+      box.className = isError
+        ? 'rounded-lg px-3 py-2 text-xs leading-relaxed bg-[#FEE2E2] text-[#DC2626] border border-red-200'
+        : 'rounded-lg px-3 py-2 text-xs leading-relaxed bg-[#DCFCE7] text-[#16A34A] border border-green-200';
+    }
+
+    function _getTelegramCredPayload() {
+      const tok = document.getElementById('tg-bot-token').value.trim();
+      const cid = document.getElementById('tg-chat-id').value.trim();
+      return {
+        bot_token: tok || null,
+        chat_id: cid || null
+      };
+    }
+
+    async function detectTelegramChatId() {
+      saveTelegramLocalConfig();
+      const creds = _getTelegramCredPayload();
+      const btn = document.getElementById('tg-detect-btn');
+      btn.disabled = true;
+      btn.textContent = 'Đang dò...';
+      try {
+        const res = await apiJson('/api/telegram/detect-chat-id', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bot_token: creds.bot_token })
+        });
+        document.getElementById('tg-chat-id').value = res.chatId;
+        saveTelegramLocalConfig();
+        setTelegramModalStatus(`Đã tìm thấy Chat ID ${res.chatId} (${res.chatName}). Bấm "Gửi tin thử" để kiểm tra!`, false);
+      } catch (err) {
+        setTelegramModalStatus(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tự lấy Chat ID';
+      }
+    }
+
+    async function sendTelegramTest() {
+      saveTelegramLocalConfig();
+      const creds = _getTelegramCredPayload();
+      setTelegramModalStatus('Đang gửi tin nhắn kiểm tra tới Telegram...', false);
+      try {
+        const res = await apiJson('/api/telegram/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(creds)
+        });
+        setTelegramModalStatus(`Đã gửi tin thử thành công tới Chat ID ${res.chatId}!`, false);
+        showToast('Đã gửi tin thử qua Telegram.', 'success');
+      } catch (err) {
+        setTelegramModalStatus(err.message, true);
+      }
+    }
+
+    async function sendTelegramAlert(mode) {
+      saveTelegramLocalConfig();
+      readSidebarConfig();
+      const creds = _getTelegramCredPayload();
+      const horizon = document.getElementById('tg-horizon').value || 'short';
+      setTelegramModalStatus('Đang tối ưu hóa & gửi báo cáo qua Telegram (vui lòng chờ vài giây)...', false);
+      try {
+        const res = await apiJson('/api/telegram/send-alert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode,
+            horizon,
+            strategy: state.strategy,
+            params: state.params[state.strategy],
+            resolution: state.resolution,
+            capital: state.capital,
+            alloc_capital: state.allocCapital,
+            buy_fee_pct: state.buyFeePct,
+            sell_fee_pct: state.sellFeePct,
+            sell_tax_pct: state.sellTaxPct,
+            slippage_pct: state.slippagePct,
+            ...creds
+          })
+        });
+        const label = mode === 'scanner' ? 'Quét tín hiệu Watchlist' : 'Top 5 cổ phiếu tối ưu';
+        setTelegramModalStatus(`Đã gửi thành công ${label} (${res.messagesSent} tin nhắn) tới Chat ID ${res.chatId}.`, false);
+        showToast(`Đã gửi ${label} qua Telegram!`, 'success');
+      } catch (err) {
+        setTelegramModalStatus(err.message, true);
+      }
     }
 
     // =========================================================================
