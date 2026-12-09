@@ -47,6 +47,7 @@ class BacktestEngine:
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
         lightweight: bool = False,
+        precomputed_dates: Optional[pd.Series] = None,
     ) -> dict[str, Any]:
         if df.empty:
             raise ValueError("Dữ liệu đầu vào rỗng.")
@@ -57,7 +58,11 @@ class BacktestEngine:
         raw_signals, raw_indicators = strategy.generate_signals(full_df)
 
         # Slice to requested backtest window [start_date, end_date]
-        date_strs = pd.to_datetime(full_df["date"]).dt.strftime("%Y-%m-%d")
+        date_strs = (
+            precomputed_dates
+            if precomputed_dates is not None and len(precomputed_dates) == len(full_df)
+            else pd.to_datetime(full_df["date"]).dt.strftime("%Y-%m-%d")
+        )
         mask = pd.Series(True, index=full_df.index)
         if start_date:
             mask &= date_strs >= start_date

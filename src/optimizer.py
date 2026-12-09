@@ -10,11 +10,19 @@ from src.strategies import get_strategy
 
 STRATEGY_LABELS = {
     "sma": "SMA Crossover",
+    "ema_cross": "EMA Crossover",
     "rsi": "RSI Mean Reversion",
     "donchian": "Donchian Breakout",
     "trend_pullback": "Trend Pullback (SMA+RSI)",
     "bb_rsi": "Bollinger + RSI",
     "macd_trend": "MACD + Trend EMA",
+    "ichimoku": "Ichimoku Cloud",
+    "supertrend": "SuperTrend (ATR)",
+    "stochastic": "Stochastic (%K/%D)",
+    "adx_dmi": "ADX + DMI",
+    "mfi": "MFI (Dòng tiền)",
+    "cci": "CCI",
+    "obv_trend": "OBV + EMA",
 }
 
 METRIC_LABELS = {
@@ -158,6 +166,120 @@ def build_strategy_summary(
         ]
         buy_trigger = f"Giá thấp nhất chạm hoặc thủng dải Bollinger dưới BB({bb_p}, {bb_std}σ) đồng thời RSI({rsi_p}) ≤ {rsi_buy}."
         sell_trigger = f"Giá đóng cửa chạm hoặc vượt dải Bollinger trên BB({bb_p}, {bb_std}σ) hoặc RSI({rsi_p}) ≥ {rsi_sell}."
+    elif strat_key == "ema_cross":
+        fast = int(params.get("fast", 9))
+        slow = int(params.get("slow", 21))
+        concept = (
+            "Chiến lược giao cắt hai đường trung bình hàm mũ (EMA): đặt trọng số cao hơn cho các phiên "
+            "gần nhất nên bắt nhịp đảo chiều nhanh hơn SMA truyền thống."
+        )
+        param_details = [
+            f"EMA nhanh (fast = {fast}): Đường trung bình lũy thừa {fast} {unit} gần nhất, bám sát biến động ngắn hạn.",
+            f"EMA chậm (slow = {slow}): Đường trung bình lũy thừa {slow} {unit} gần nhất, đại diện cho xu hướng chủ đạo.",
+        ]
+        buy_trigger = f"Đường EMA({fast}) cắt lên trên đường EMA({slow}) lúc đóng cửa."
+        sell_trigger = f"Đường EMA({fast}) cắt xuống dưới đường EMA({slow}) lúc đóng cửa."
+    elif strat_key == "ichimoku":
+        tenkan = int(params.get("tenkan", 9))
+        kijun = int(params.get("kijun", 26))
+        senkou_b = int(params.get("senkouB", 52))
+        concept = (
+            "Hệ thống mây Ichimoku Kinko Hyo: nhìn toàn diện xu hướng, vùng hỗ trợ/kháng cự động "
+            "(đám mây Kumo quá khứ chiếu tại hiện tại) và giao cắt Tenkan/Kijun."
+        )
+        param_details = [
+            f"Tenkan-sen ({tenkan}): Trung bình đỉnh/đáy {tenkan} {unit}, đóng vai trò đường tín hiệu nhanh.",
+            f"Kijun-sen ({kijun}): Trung bình đỉnh/đáy {kijun} {unit}, đường xu hướng chuẩn và mốc dịch chuyển đám mây Kumo.",
+            f"Senkou Span B ({senkou_b}): Trung bình đỉnh/đáy {senkou_b} {unit}, tạo biên dài hạn cho đám mây Kumo.",
+        ]
+        buy_trigger = (
+            f"Tenkan({tenkan}) cắt lên Kijun({kijun}) phía trên mây Kumo, hoặc giá đóng cửa vượt lên trên "
+            f"mây Kumo khi Tenkan ≥ Kijun."
+        )
+        sell_trigger = f"Giá đóng cửa thủng xuống dưới mây Kumo, hoặc Tenkan({tenkan}) cắt xuống dưới Kijun({kijun})."
+    elif strat_key == "supertrend":
+        atr_p = int(params.get("atrPeriod", 10))
+        mult = params.get("multiplier", 3.0)
+        concept = (
+            "Chiến lược bám xu hướng tự động điều chỉnh theo độ biến động ATR (Average True Range): "
+            "giữ lệnh suốt sóng tăng và lập tức đảo chiều thoát vị thế khi giá gãy ngưỡng chặn ATR."
+        )
+        param_details = [
+            f"Chu kỳ ATR (atrPeriod = {atr_p}): Đo biên độ dao động trung bình của giá trong {atr_p} {unit}.",
+            f"Hệ số nhân (multiplier = {mult}): Khoảng cách nới rộng đường chặn lãi/lỗ bằng {mult} lần ATR để tránh nhiễu rung lắc.",
+        ]
+        buy_trigger = f"Giá đóng cửa vượt lên trên đường chặn giảm, kích hoạt SuperTrend({atr_p}, {mult}) chuyển sang xu hướng Tăng."
+        sell_trigger = f"Giá đóng cửa gãy xuống dưới đường chặn tăng, khiến SuperTrend({atr_p}, {mult}) đảo chiều sang Giảm."
+    elif strat_key == "stochastic":
+        k_p = int(params.get("kPeriod", 14))
+        d_p = int(params.get("dPeriod", 3))
+        oversold = params.get("oversold", 20)
+        overbought = params.get("overbought", 80)
+        concept = (
+            "Bộ dao động Stochastic (%K/%D) so sánh giá đóng cửa với biên độ đỉnh–đáy gần nhất để "
+            "tìm điểm mua khi lực bán cạn kiệt ở vùng quá bán và chốt lời khi quá mua."
+        )
+        param_details = [
+            f"Chu kỳ %K (kPeriod = {k_p}): Xác định vị trí tương đối của giá đóng cửa trong {k_p} {unit} gần nhất.",
+            f"Đường làm mượt %D (dPeriod = {d_p}): Trung bình {d_p} {unit} của %K chậm để lọc tín hiệu nhiễu.",
+            f"Vùng quá bán/quá mua ({oversold}/{overbought}): Ngưỡng vùng thấp ≤ {oversold} để canh mua và vùng cao ≥ {overbought} để canh bán.",
+        ]
+        buy_trigger = f"Đường %K cắt lên trên %D ngay sau khi ở vùng quá bán ≤ {oversold}."
+        sell_trigger = f"Đường %K cắt xuống dưới %D ngay sau khi ở vùng quá mua ≥ {overbought}."
+    elif strat_key == "adx_dmi":
+        period = int(params.get("period", 14))
+        adx_th = params.get("adxThreshold", 25)
+        concept = (
+            "Hệ thống ADX + DMI chỉ tham gia thị trường khi xu hướng đủ mạnh (ADX vượt ngưỡng) "
+            "và phe mua (+DI) áp đảo phe bán (-DI), giúp tránh bị bào phí khi cổ phiếu đi ngang."
+        )
+        param_details = [
+            f"Chu kỳ ADX/DMI (period = {period}): Đo sức mạnh xu hướng (ADX) và lực đẩy +DI / -DI trong {period} {unit}.",
+            f"Ngưỡng xu hướng mạnh (adxThreshold = {adx_th}): Chỉ xác nhận sóng tăng khi ADX ≥ {adx_th}.",
+        ]
+        buy_trigger = f"Chỉ số ADX({period}) ≥ {adx_th} và phe mua +DI nằm trên phe bán -DI (vừa cắt lên hoặc vừa vượt ngưỡng ADX)."
+        sell_trigger = f"Phe mua +DI cắt xuống dưới phe bán -DI lúc đóng cửa (phe bán lấy lại quyền kiểm soát)."
+    elif strat_key == "mfi":
+        period = int(params.get("period", 14))
+        oversold = params.get("oversold", 20)
+        overbought = params.get("overbought", 80)
+        concept = (
+            "Chỉ số Dòng tiền MFI (Money Flow Index — 'RSI có trọng số khối lượng') đo áp lực tiền thật "
+            "chảy vào hay rút ra khỏi cổ phiếu qua cả giá và thanh khoản."
+        )
+        param_details = [
+            f"Chu kỳ MFI (period = {period}): Tổng hợp dòng tiền dương/âm trong {period} {unit} gần nhất (thang 0–100).",
+            f"Ngưỡng quá bán/quá mua ({oversold}/{overbought}): Vùng rút tiền cạn kiệt ≤ {oversold} và vùng hưng phấn cao ≥ {overbought}.",
+        ]
+        buy_trigger = f"Chỉ số MFI({period}) từ vùng quá bán ≤ {oversold} hồi phục vượt lên trên {oversold} lúc đóng cửa."
+        sell_trigger = f"Chỉ số MFI({period}) từ vùng quá mua ≥ {overbought} quay đầu giảm xuống dưới {overbought} lúc đóng cửa."
+    elif strat_key == "cci":
+        period = int(params.get("period", 20))
+        buy_lv = params.get("buyLevel", -100)
+        sell_lv = params.get("sellLevel", 100)
+        concept = (
+            "Chỉ số CCI (Commodity Channel Index) đo mức độ lệch của giá hiện tại so với giá trị trung bình thống kê, "
+            "giúp bắt nhịp hồi khi giá lệch âm quá sâu và chốt lời khi hưng phấn quá mức."
+        )
+        param_details = [
+            f"Chu kỳ CCI (period = {period}): Tính giá trung bình điển hình (TP) và độ lệch chuẩn bình quân trong {period} {unit}.",
+            f"Ngưỡng mua/bán ({buy_lv}/{sell_lv}): Cắt lên trên {buy_lv} báo hiệu thoát vùng bán quá đà; cắt xuống dưới {sell_lv} báo hiệu suy yếu.",
+        ]
+        buy_trigger = f"Chỉ số CCI({period}) từ vùng ≤ {buy_lv} cắt lên vượt ngưỡng {buy_lv} lúc đóng cửa."
+        sell_trigger = f"Chỉ số CCI({period}) từ vùng ≥ {sell_lv} cắt xuống dưới ngưỡng {sell_lv} lúc đóng cửa."
+    elif strat_key == "obv_trend":
+        obv_ma = int(params.get("obvMaPeriod", 20))
+        price_ma = int(params.get("priceMaPeriod", 20))
+        concept = (
+            "Chiến lược Khối lượng cân bằng OBV + EMA giá: xác nhận dòng tiền tích lũy thật sự đi cùng "
+            "xu hướng giá tăng, hạn chế bẫy tăng giá thiếu thanh khoản (bull trap)."
+        )
+        param_details = [
+            f"EMA của OBV (obvMaPeriod = {obv_ma}): Đường trung bình {obv_ma} {unit} của khối lượng tích lũy dòng tiền OBV.",
+            f"EMA của giá (priceMaPeriod = {price_ma}): Đường trung bình {price_ma} {unit} xác nhận đồng thuận trên đồ thị giá.",
+        ]
+        buy_trigger = f"Cả OBV vượt trên EMA({obv_ma}) của OBV và giá đóng cửa vượt trên EMA({price_ma}) lúc đóng cửa."
+        sell_trigger = f"Đồng thời OBV giảm xuống dưới EMA({obv_ma}) và giá đóng cửa thủng dưới EMA({price_ma})."
     else:  # macd_trend
         fast = int(params.get("fast", 12))
         slow = int(params.get("slow", 26))
@@ -213,18 +335,24 @@ def build_strategy_summary(
 
 
 def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, Any], str]]:
-    """Build curated parameter combinations for all 6 strategies (or one selected family)."""
+    """Build curated parameter combinations across all 14 strategies (or one selected family)."""
     filt = (strategy_filter or "all").strip().lower()
     grid: list[tuple[str, dict[str, Any], str]] = []
 
     if filt in {"all", "sma"}:
-        for fast in (5, 10, 15, 20):
-            for slow in (20, 30, 50, 100):
+        for fast in (5, 10, 20):
+            for slow in (20, 50, 100):
                 if fast < slow:
                     grid.append(("sma", {"fast": fast, "slow": slow}, f"SMA {fast}/{slow}"))
 
+    if filt in {"all", "ema_cross"}:
+        for fast in (5, 9, 12):
+            for slow in (21, 50, 100):
+                if fast < slow:
+                    grid.append(("ema_cross", {"fast": fast, "slow": slow}, f"EMA {fast}/{slow}"))
+
     if filt in {"all", "rsi"}:
-        for period in (7, 14, 21):
+        for period in (7, 14):
             for oversold, overbought in ((25, 70), (30, 70), (30, 75), (35, 70)):
                 grid.append(
                     (
@@ -235,55 +363,60 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
                 )
 
     if filt in {"all", "donchian"}:
-        for entry in (10, 20, 30, 40, 55):
-            for exit_p in (5, 10, 20):
-                if exit_p <= entry:
-                    grid.append(
-                        (
-                            "donchian",
-                            {"entryPeriod": entry, "exitPeriod": exit_p},
-                            f"DC {entry}/{exit_p}",
-                        )
-                    )
+        for entry, exit_p in (
+            (10, 5),
+            (10, 10),
+            (20, 10),
+            (20, 20),
+            (40, 10),
+            (40, 20),
+            (55, 10),
+            (55, 20),
+        ):
+            grid.append(
+                (
+                    "donchian",
+                    {"entryPeriod": entry, "exitPeriod": exit_p},
+                    f"DC {entry}/{exit_p}",
+                )
+            )
 
     if filt in {"all", "trend_pullback"}:
         for trend_p in (50, 100, 150):
-            for rsi_p in (3, 5):
-                for rsi_buy in (25, 30, 35):
-                    grid.append(
-                        (
-                            "trend_pullback",
-                            {
-                                "trendPeriod": trend_p,
-                                "rsiPeriod": rsi_p,
-                                "rsiBuy": rsi_buy,
-                                "exitMaPeriod": 10,
-                            },
-                            f"SMA{trend_p} + RSI({rsi_p})≤{rsi_buy} / Exit10",
-                        )
+            for rsi_buy in (25, 30, 35):
+                grid.append(
+                    (
+                        "trend_pullback",
+                        {
+                            "trendPeriod": trend_p,
+                            "rsiPeriod": 5,
+                            "rsiBuy": rsi_buy,
+                            "exitMaPeriod": 10,
+                        },
+                        f"SMA{trend_p} + RSI(5)≤{rsi_buy} / Exit10",
                     )
+                )
 
     if filt in {"all", "bb_rsi"}:
-        for bb_p in (15, 20):
-            for bb_std in (1.8, 2.0, 2.2):
-                for rsi_buy, rsi_sell in ((30, 70), (35, 70), (40, 75)):
-                    grid.append(
-                        (
-                            "bb_rsi",
-                            {
-                                "bbPeriod": bb_p,
-                                "bbStd": bb_std,
-                                "rsiPeriod": 14,
-                                "rsiBuy": rsi_buy,
-                                "rsiSell": rsi_sell,
-                            },
-                            f"BB({bb_p},{bb_std}σ) + RSI {rsi_buy}/{rsi_sell}",
-                        )
+        for bb_std in (1.8, 2.0, 2.2):
+            for rsi_buy, rsi_sell in ((30, 70), (35, 70), (40, 75)):
+                grid.append(
+                    (
+                        "bb_rsi",
+                        {
+                            "bbPeriod": 20,
+                            "bbStd": bb_std,
+                            "rsiPeriod": 14,
+                            "rsiBuy": rsi_buy,
+                            "rsiSell": rsi_sell,
+                        },
+                        f"BB(20,{bb_std}σ) + RSI {rsi_buy}/{rsi_sell}",
                     )
+                )
 
     if filt in {"all", "macd_trend"}:
         for fast, slow, sig in ((8, 17, 9), (12, 26, 9), (10, 20, 7)):
-            for trend_p in (50, 100, 150, 200):
+            for trend_p in (50, 100, 200):
                 grid.append(
                     (
                         "macd_trend",
@@ -294,6 +427,89 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
                             "trendPeriod": trend_p,
                         },
                         f"MACD({fast},{slow},{sig}) + EMA{trend_p}",
+                    )
+                )
+
+    if filt in {"all", "ichimoku"}:
+        for tenkan, kijun, senkou_b in (
+            (7, 22, 44),
+            (9, 26, 52),
+            (9, 26, 44),
+            (10, 30, 60),
+            (6, 18, 36),
+            (12, 26, 52),
+        ):
+            grid.append(
+                (
+                    "ichimoku",
+                    {"tenkan": tenkan, "kijun": kijun, "senkouB": senkou_b},
+                    f"Ichimoku {tenkan}/{kijun}/{senkou_b}",
+                )
+            )
+
+    if filt in {"all", "supertrend"}:
+        for atr_p in (7, 10, 14):
+            for mult in (2.0, 2.5, 3.0):
+                grid.append(
+                    (
+                        "supertrend",
+                        {"atrPeriod": atr_p, "multiplier": mult},
+                        f"SuperTrend({atr_p}, {mult}×ATR)",
+                    )
+                )
+
+    if filt in {"all", "stochastic"}:
+        for k_p in (9, 14, 21):
+            for oversold, overbought in ((20, 80), (25, 75), (30, 70)):
+                grid.append(
+                    (
+                        "stochastic",
+                        {"kPeriod": k_p, "dPeriod": 3, "oversold": oversold, "overbought": overbought},
+                        f"Stoch({k_p},3) {oversold}/{overbought}",
+                    )
+                )
+
+    if filt in {"all", "adx_dmi"}:
+        for period in (10, 14, 20):
+            for adx_th in (20, 25, 30):
+                grid.append(
+                    (
+                        "adx_dmi",
+                        {"period": period, "adxThreshold": adx_th},
+                        f"ADX({period}) ≥ {adx_th}",
+                    )
+                )
+
+    if filt in {"all", "mfi"}:
+        for period in (10, 14, 20):
+            for oversold, overbought in ((20, 80), (25, 75), (30, 70)):
+                grid.append(
+                    (
+                        "mfi",
+                        {"period": period, "oversold": oversold, "overbought": overbought},
+                        f"MFI({period}) {oversold}/{overbought}",
+                    )
+                )
+
+    if filt in {"all", "cci"}:
+        for period in (14, 20, 30):
+            for buy_lv, sell_lv in ((-100, 100), (-120, 120), (-80, 100)):
+                grid.append(
+                    (
+                        "cci",
+                        {"period": period, "buyLevel": buy_lv, "sellLevel": sell_lv},
+                        f"CCI({period}) {buy_lv}/{sell_lv}",
+                    )
+                )
+
+    if filt in {"all", "obv_trend"}:
+        for obv_ma in (10, 20, 30):
+            for price_ma in (10, 20, 50):
+                grid.append(
+                    (
+                        "obv_trend",
+                        {"obvMaPeriod": obv_ma, "priceMaPeriod": price_ma},
+                        f"OBV({obv_ma}) + EMA({price_ma})",
                     )
                 )
 
@@ -347,7 +563,9 @@ def run_strategy_analysis(
     matching_indices = ordered.index[mask]
     first_idx = int(matching_indices[0])
     last_idx = int(matching_indices[-1])
-    work_df = ordered.iloc[max(0, first_idx - 500) : last_idx + 1].reset_index(drop=True)
+    start_slice = max(0, first_idx - 500)
+    work_df = ordered.iloc[start_slice : last_idx + 1].reset_index(drop=True)
+    work_dates = date_strs.iloc[start_slice : last_idx + 1].reset_index(drop=True)
 
     resolved_start = str(window_dates.iloc[0])
     resolved_end = str(window_dates.iloc[-1])
@@ -374,6 +592,7 @@ def run_strategy_analysis(
             start_date=resolved_start,
             end_date=resolved_end,
             lightweight=True,
+            precomputed_dates=work_dates,
         )
         kpis = res.get("kpis")
         if not kpis:
@@ -446,6 +665,7 @@ def run_strategy_analysis(
             start_date=oos_start_date,
             end_date=resolved_end,
             lightweight=True,
+            precomputed_dates=work_dates,
         )
         oos_ret = float(oos_res["kpis"]["totalRet"]) if oos_res.get("kpis") else 0.0
         entry = {**row, "rank": idx, "oosRetPct": round(oos_ret, 2)}

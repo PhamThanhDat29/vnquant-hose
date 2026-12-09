@@ -278,15 +278,31 @@
 
       <!-- Chiến lược & Tham số -->
       <section class="space-y-3 pt-1 border-t border-[#E2E8F0]">
-        <label for="strategy-select" class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Chiến lược giao dịch</label>
+        <label for="strategy-select" class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Chiến lược giao dịch (14 PTKT)</label>
         <select id="strategy-select" onchange="onStrategyChange()"
           class="w-full px-3 py-2 text-sm font-medium bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]">
-          <option value="sma">SMA Crossover (Cắt đường trung bình)</option>
-          <option value="rsi">RSI Mean Reversion (Đảo chiều RSI)</option>
-          <option value="donchian">Donchian Breakout (Phá vỡ kênh giá)</option>
-          <option value="trend_pullback">★ Trend Pullback (SMA + RSI) — Mua nhịp chỉnh Uptrend</option>
-          <option value="bb_rsi">★ Bollinger Bands + RSI — Đảo chiều Win Rate cao</option>
-          <option value="macd_trend">★ MACD + Lọc xu hướng EMA — Bảo vệ vốn mạnh</option>
+          <optgroup label="Xu hướng (Trend)">
+            <option value="sma">SMA Crossover (Cắt trung bình đơn)</option>
+            <option value="ema_cross">EMA Crossover (Cắt trung bình hàm mũ)</option>
+            <option value="supertrend">SuperTrend (ATR) — Theo sóng &amp; chặn lãi</option>
+            <option value="ichimoku">Ichimoku Cloud (Mây Kumo)</option>
+            <option value="adx_dmi">ADX + DMI — Lọc xu hướng mạnh</option>
+            <option value="donchian">Donchian Breakout (Phá vỡ kênh giá)</option>
+          </optgroup>
+          <optgroup label="Động lượng &amp; Đảo chiều (Momentum)">
+            <option value="rsi">RSI Mean Reversion (Đảo chiều RSI)</option>
+            <option value="stochastic">Stochastic (%K/%D) — Quá bán / Quá mua</option>
+            <option value="cci">CCI — Chỉ số kênh hàng hóa</option>
+          </optgroup>
+          <optgroup label="Dòng tiền &amp; Khối lượng (Volume)">
+            <option value="mfi">MFI — Chỉ số dòng tiền (RSI theo Vol)</option>
+            <option value="obv_trend">OBV + EMA — Khối lượng cân bằng</option>
+          </optgroup>
+          <optgroup label="Kết hợp đa chỉ báo (Hiệu quả cao)">
+            <option value="trend_pullback">★ Trend Pullback (SMA + RSI) — Mua nhịp chỉnh Uptrend</option>
+            <option value="bb_rsi">★ Bollinger Bands + RSI — Đảo chiều Win Rate cao</option>
+            <option value="macd_trend">★ MACD + Lọc xu hướng EMA — Bảo vệ vốn mạnh</option>
+          </optgroup>
         </select>
 
         <!-- Dynamic Strategy Sliders -->
@@ -698,10 +714,18 @@
               <label for="ana-strategy" class="text-[#475569] font-medium">Phạm vi:</label>
               <select id="ana-strategy" onchange="runAnalysisFlow(true)"
                 class="px-2.5 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
-                <option value="all" selected>Tất cả 6 chiến lược</option>
+                <option value="all" selected>Tất cả 14 chiến lược</option>
                 <option value="sma">Chỉ SMA Crossover</option>
-                <option value="rsi">Chỉ RSI Mean Reversion</option>
+                <option value="ema_cross">Chỉ EMA Crossover</option>
+                <option value="supertrend">Chỉ SuperTrend (ATR)</option>
+                <option value="ichimoku">Chỉ Ichimoku Cloud</option>
+                <option value="adx_dmi">Chỉ ADX + DMI</option>
                 <option value="donchian">Chỉ Donchian Breakout</option>
+                <option value="rsi">Chỉ RSI Mean Reversion</option>
+                <option value="stochastic">Chỉ Stochastic (%K/%D)</option>
+                <option value="cci">Chỉ CCI</option>
+                <option value="mfi">Chỉ MFI (Dòng tiền)</option>
+                <option value="obv_trend">Chỉ OBV + EMA</option>
                 <option value="trend_pullback">Chỉ Trend Pullback</option>
                 <option value="bb_rsi">Chỉ Bollinger + RSI</option>
                 <option value="macd_trend">Chỉ MACD + Trend EMA</option>
@@ -747,14 +771,14 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
             <h2 class="text-sm font-bold text-[#0F172A] mb-1">So sánh Lợi tức cao nhất theo từng Nhóm Chỉ báo (%)</h2>
-            <p class="text-xs text-[#475569] mb-2">Đối chiếu với Buy &amp; Hold trong cùng khoảng thời gian</p>
-            <div id="chart-analysis-bar" class="w-full h-[340px]"></div>
+            <p class="text-xs text-[#475569] mb-2">Đối chiếu toàn bộ 14 chiến lược PTKT với Buy &amp; Hold trong cùng khoảng thời gian</p>
+            <div id="chart-analysis-bar" class="w-full h-[410px]"></div>
           </div>
 
           <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
             <h2 class="text-sm font-bold text-[#0F172A] mb-1">Phân bố Rủi ro (Max Drawdown) vs Lợi nhuận (%)</h2>
             <p class="text-xs text-[#475569] mb-2">Mỗi điểm là một bộ tham số • Càng cao và càng sát 0% càng tối ưu</p>
-            <div id="chart-analysis-scatter" class="w-full h-[340px]"></div>
+            <div id="chart-analysis-scatter" class="w-full h-[410px]"></div>
           </div>
         </div>
 
@@ -859,6 +883,67 @@
           { key: 'signal', label: 'Đường tín hiệu (Signal)', min: 5, max: 15, step: 1, default: 9 },
           { key: 'trendPeriod', label: 'EMA lọc xu hướng', min: 50, max: 200, step: 10, default: 100 }
         ]
+      },
+      ema_cross: {
+        name: 'EMA Crossover',
+        params: [
+          { key: 'fast', label: 'EMA nhanh (phiên)', min: 3, max: 30, step: 1, default: 9 },
+          { key: 'slow', label: 'EMA chậm (phiên)', min: 12, max: 150, step: 1, default: 21 }
+        ]
+      },
+      ichimoku: {
+        name: 'Ichimoku Cloud',
+        params: [
+          { key: 'tenkan', label: 'Tenkan-sen', min: 5, max: 20, step: 1, default: 9 },
+          { key: 'kijun', label: 'Kijun-sen', min: 15, max: 45, step: 1, default: 26 },
+          { key: 'senkouB', label: 'Senkou Span B', min: 30, max: 80, step: 2, default: 52 }
+        ]
+      },
+      supertrend: {
+        name: 'SuperTrend (ATR)',
+        params: [
+          { key: 'atrPeriod', label: 'Chu kỳ ATR', min: 5, max: 21, step: 1, default: 10 },
+          { key: 'multiplier', label: 'Hệ số nhân ATR', min: 1.5, max: 4.5, step: 0.5, default: 3.0 }
+        ]
+      },
+      stochastic: {
+        name: 'Stochastic (%K/%D)',
+        params: [
+          { key: 'kPeriod', label: 'Chu kỳ %K', min: 5, max: 30, step: 1, default: 14 },
+          { key: 'dPeriod', label: 'Làm mượt %D', min: 2, max: 9, step: 1, default: 3 },
+          { key: 'oversold', label: 'Ngưỡng quá bán — Mua', min: 10, max: 40, step: 1, default: 20 },
+          { key: 'overbought', label: 'Ngưỡng quá mua — Bán', min: 60, max: 90, step: 1, default: 80 }
+        ]
+      },
+      adx_dmi: {
+        name: 'ADX + DMI',
+        params: [
+          { key: 'period', label: 'Chu kỳ ADX/DMI', min: 7, max: 30, step: 1, default: 14 },
+          { key: 'adxThreshold', label: 'Ngưỡng ADX xu hướng mạnh', min: 15, max: 40, step: 1, default: 25 }
+        ]
+      },
+      mfi: {
+        name: 'MFI (Dòng tiền)',
+        params: [
+          { key: 'period', label: 'Chu kỳ MFI', min: 7, max: 30, step: 1, default: 14 },
+          { key: 'oversold', label: 'Quá bán dòng tiền — Mua', min: 10, max: 40, step: 1, default: 20 },
+          { key: 'overbought', label: 'Quá mua dòng tiền — Bán', min: 60, max: 90, step: 1, default: 80 }
+        ]
+      },
+      cci: {
+        name: 'CCI',
+        params: [
+          { key: 'period', label: 'Chu kỳ CCI', min: 10, max: 40, step: 1, default: 20 },
+          { key: 'buyLevel', label: 'Ngưỡng cắt lên — Mua', min: -200, max: -40, step: 10, default: -100 },
+          { key: 'sellLevel', label: 'Ngưỡng cắt xuống — Bán', min: 40, max: 200, step: 10, default: 100 }
+        ]
+      },
+      obv_trend: {
+        name: 'OBV + EMA',
+        params: [
+          { key: 'obvMaPeriod', label: 'EMA của OBV', min: 5, max: 50, step: 1, default: 20 },
+          { key: 'priceMaPeriod', label: 'EMA của Giá', min: 5, max: 60, step: 1, default: 20 }
+        ]
       }
     };
 
@@ -880,7 +965,15 @@
         donchian: { entryPeriod: 20, exitPeriod: 10 },
         trend_pullback: { trendPeriod: 100, rsiPeriod: 5, rsiBuy: 30, exitMaPeriod: 10 },
         bb_rsi: { bbPeriod: 20, bbStd: 2.0, rsiPeriod: 14, rsiBuy: 35, rsiSell: 70 },
-        macd_trend: { fast: 12, slow: 26, signal: 9, trendPeriod: 100 }
+        macd_trend: { fast: 12, slow: 26, signal: 9, trendPeriod: 100 },
+        ema_cross: { fast: 9, slow: 21 },
+        ichimoku: { tenkan: 9, kijun: 26, senkouB: 52 },
+        supertrend: { atrPeriod: 10, multiplier: 3.0 },
+        stochastic: { kPeriod: 14, dPeriod: 3, oversold: 20, overbought: 80 },
+        adx_dmi: { period: 14, adxThreshold: 25 },
+        mfi: { period: 14, oversold: 20, overbought: 80 },
+        cci: { period: 20, buyLevel: -100, sellLevel: 100 },
+        obv_trend: { obvMaPeriod: 20, priceMaPeriod: 20 }
       },
       capital: 100000000,
       buyFeePct: 0.15,
@@ -1116,6 +1209,36 @@
       } else if (state.strategy === 'macd_trend' && state.params.macd_trend.fast >= state.params.macd_trend.slow) {
         if (key === 'fast') state.params.macd_trend.slow = Math.min(45, val + 2);
         else state.params.macd_trend.fast = Math.max(5, val - 2);
+        renderStrategyParams();
+      } else if (state.strategy === 'ema_cross' && state.params.ema_cross.fast >= state.params.ema_cross.slow) {
+        if (key === 'fast') state.params.ema_cross.slow = Math.min(150, val + 3);
+        else state.params.ema_cross.fast = Math.max(3, val - 3);
+        renderStrategyParams();
+      } else if (state.strategy === 'ichimoku') {
+        const p = state.params.ichimoku;
+        let changed = false;
+        if (p.tenkan >= p.kijun) {
+          if (key === 'tenkan') p.kijun = Math.min(45, val + 2);
+          else p.tenkan = Math.max(5, val - 2);
+          changed = true;
+        }
+        if (p.kijun >= p.senkouB) {
+          p.senkouB = Math.min(80, p.kijun + 6);
+          changed = true;
+        }
+        if (changed) renderStrategyParams();
+        else {
+          const valEl = document.getElementById(`val-${key}`);
+          if (valEl) valEl.textContent = val;
+        }
+      } else if ((state.strategy === 'stochastic' || state.strategy === 'mfi') && state.params[state.strategy].oversold >= state.params[state.strategy].overbought) {
+        const p = state.params[state.strategy];
+        if (key === 'oversold') p.overbought = Math.min(90, val + 10);
+        else p.oversold = Math.max(10, val - 10);
+        renderStrategyParams();
+      } else if (state.strategy === 'cci' && state.params.cci.buyLevel >= state.params.cci.sellLevel) {
+        if (key === 'buyLevel') state.params.cci.sellLevel = Math.max(40, val + 40);
+        else state.params.cci.buyLevel = Math.min(-40, val - 40);
         renderStrategyParams();
       } else {
         const valEl = document.getElementById(`val-${key}`);
@@ -1417,7 +1540,12 @@
       const indType = res.indicators.type;
       const hasRsiPanel = state.showIndicators && (indType === 'rsi' || indType === 'trend_pullback' || indType === 'bb_rsi');
       const hasMacdPanel = state.showIndicators && indType === 'macd_trend';
-      const hasSubPanel = hasRsiPanel || hasMacdPanel;
+      const hasStochPanel = state.showIndicators && indType === 'stochastic';
+      const hasAdxPanel = state.showIndicators && indType === 'adx_dmi';
+      const hasMfiPanel = state.showIndicators && indType === 'mfi';
+      const hasCciPanel = state.showIndicators && indType === 'cci';
+      const hasObvPanel = state.showIndicators && indType === 'obv_trend';
+      const hasSubPanel = hasRsiPanel || hasMacdPanel || hasStochPanel || hasAdxPanel || hasMfiPanel || hasCciPanel || hasObvPanel;
 
       const showP = state.showPrice;
       const showV = state.showVolume;
@@ -1549,6 +1677,77 @@
               line: { color: '#D97706', width: 1.9 },
               xaxis: 'x', yaxis: priceYAxis
             });
+          } else if (indType === 'ema_cross') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `EMA ${res.indicators.fastLen}`,
+              x: dates, y: res.indicators.emaFast,
+              line: { color: '#2563EB', width: 1.8 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `EMA ${res.indicators.slowLen}`,
+              x: dates, y: res.indicators.emaSlow,
+              line: { color: '#D97706', width: 1.8 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'ichimoku') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `Tenkan (${res.indicators.tenkanPeriod})`,
+              x: dates, y: res.indicators.tenkan,
+              line: { color: '#2563EB', width: 1.5 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `Kijun (${res.indicators.kijunPeriod})`,
+              x: dates, y: res.indicators.kijun,
+              line: { color: '#DC2626', width: 1.5 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: 'Senkou A',
+              x: dates, y: res.indicators.spanA,
+              line: { color: '#16A34A', width: 1.1, dash: 'dot' },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: 'Senkou B (Mây)',
+              x: dates, y: res.indicators.spanB,
+              line: { color: '#D97706', width: 1.1, dash: 'dot' },
+              fill: 'tonexty',
+              fillcolor: 'rgba(148, 163, 184, 0.16)',
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'supertrend') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `SuperTrend Tăng (${res.indicators.atrPeriod}, ${res.indicators.multiplier}×)`,
+              x: dates, y: res.indicators.stUp,
+              connectgaps: false,
+              line: { color: '#16A34A', width: 2.0 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: 'SuperTrend Giảm',
+              x: dates, y: res.indicators.stDown,
+              connectgaps: false,
+              line: { color: '#DC2626', width: 2.0 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
+          } else if (indType === 'obv_trend') {
+            traces.push({
+              type: 'scatter', mode: 'lines',
+              name: `EMA Giá (${res.indicators.priceMaPeriod})`,
+              x: dates, y: res.indicators.priceEma,
+              line: { color: '#D97706', width: 1.8 },
+              xaxis: 'x', yaxis: priceYAxis
+            });
           }
 
           if (res.buyMarkers && res.buyMarkers.length) {
@@ -1643,6 +1842,74 @@
           line: { color: '#D97706', width: 1.4 },
           xaxis: 'x', yaxis: subYAxis
         });
+      } else if (hasStochPanel) {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `%K (${res.indicators.kPeriod})`,
+          x: dates, y: res.indicators.stochK,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `%D (${res.indicators.dPeriod})`,
+          x: dates, y: res.indicators.stochD,
+          line: { color: '#D97706', width: 1.4 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+      } else if (hasAdxPanel) {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `ADX (${res.indicators.period})`,
+          x: dates, y: res.indicators.adx,
+          line: { color: '#0F172A', width: 1.8 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: '+DI',
+          x: dates, y: res.indicators.plusDi,
+          line: { color: '#16A34A', width: 1.3 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: '-DI',
+          x: dates, y: res.indicators.minusDi,
+          line: { color: '#DC2626', width: 1.3 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+      } else if (hasMfiPanel) {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `MFI (${res.indicators.period})`,
+          x: dates, y: res.indicators.mfi,
+          line: { color: '#0891B2', width: 1.6 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+      } else if (hasCciPanel) {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `CCI (${res.indicators.period})`,
+          x: dates, y: res.indicators.cci,
+          line: { color: '#7C3AED', width: 1.6 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+      } else if (hasObvPanel) {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: 'OBV',
+          x: dates, y: res.indicators.obv,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: subYAxis
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `OBV EMA (${res.indicators.obvMaPeriod})`,
+          x: dates, y: res.indicators.obvEma,
+          line: { color: '#D97706', width: 1.4 },
+          xaxis: 'x', yaxis: subYAxis
+        });
       }
 
       const layout = {
@@ -1697,6 +1964,54 @@
               type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: highLine, y1: highLine, line: { color: '#DC2626', width: 1, dash: 'dash' }
             });
           }
+        } else if (hasStochPanel) {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            range: [0, 100],
+            gridcolor: '#F1F5F9',
+            title: { text: 'Stoch %K/%D', font: { size: 10 } }
+          };
+          layout.shapes = [
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.oversold, y1: res.indicators.oversold, line: { color: '#16A34A', width: 1, dash: 'dash' } },
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.overbought, y1: res.indicators.overbought, line: { color: '#DC2626', width: 1, dash: 'dash' } }
+          ];
+        } else if (hasAdxPanel) {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            gridcolor: '#F1F5F9',
+            title: { text: 'ADX / DMI', font: { size: 10 } }
+          };
+          layout.shapes = [
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.adxThreshold, y1: res.indicators.adxThreshold, line: { color: '#2563EB', width: 1, dash: 'dash' } }
+          ];
+        } else if (hasMfiPanel) {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            range: [0, 100],
+            gridcolor: '#F1F5F9',
+            title: { text: 'MFI', font: { size: 10 } }
+          };
+          layout.shapes = [
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.oversold, y1: res.indicators.oversold, line: { color: '#16A34A', width: 1, dash: 'dash' } },
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.overbought, y1: res.indicators.overbought, line: { color: '#DC2626', width: 1, dash: 'dash' } }
+          ];
+        } else if (hasCciPanel) {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            gridcolor: '#F1F5F9',
+            title: { text: 'CCI', font: { size: 10 } }
+          };
+          layout.shapes = [
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.buyLevel, y1: res.indicators.buyLevel, line: { color: '#16A34A', width: 1, dash: 'dash' } },
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: 0, y1: 0, line: { color: '#94A3B8', width: 1, dash: 'dot' } },
+            { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: subYRef, y0: res.indicators.sellLevel, y1: res.indicators.sellLevel, line: { color: '#DC2626', width: 1, dash: 'dash' } }
+          ];
+        } else if (hasObvPanel) {
+          layout[subAxisKey] = {
+            domain: y3Dom,
+            gridcolor: '#F1F5F9',
+            title: { text: 'OBV', font: { size: 10 } }
+          };
         } else {
           layout[subAxisKey] = {
             domain: y3Dom,
@@ -2355,11 +2670,19 @@
     // =========================================================================
     const ANALYSIS_COLORS = {
       sma: '#2563EB',
+      ema_cross: '#0EA5E9',
       rsi: '#16A34A',
       donchian: '#D97706',
       trend_pullback: '#7C3AED',
       bb_rsi: '#0891B2',
-      macd_trend: '#DC2626'
+      macd_trend: '#DC2626',
+      ichimoku: '#EC4899',
+      supertrend: '#059669',
+      stochastic: '#F59E0B',
+      adx_dmi: '#4F46E5',
+      mfi: '#14B8A6',
+      cci: '#9333EA',
+      obv_trend: '#475569'
     };
 
     async function runAnalysisFlow(showNotification) {
@@ -2570,23 +2893,33 @@
         return;
       }
 
-      const labels = [...items.map(r => r.strategyName), 'Buy & Hold'];
-      const values = [...items.map(r => r.totalRet), res.benchmark.bhRet];
-      const colors = [
-        ...items.map(r => r.totalRet >= 0 ? '#2563EB' : '#DC2626'),
-        '#64748B'
+      const sorted = [...items].sort((a, b) => a.totalRet - b.totalRet);
+      const combined = [
+        {
+          strategyName: 'Buy & Hold (Tham chiếu)',
+          paramsLabel: 'Nắm giữ',
+          totalRet: res.benchmark.bhRet,
+          maxDd: res.benchmark.bhMaxDd,
+          isBh: true
+        },
+        ...sorted
       ];
-      const hoverTexts = [
-        ...items.map(r => `${r.strategyName}<br>${r.paramsLabel}<br>Lợi nhuận: ${fmtPct(r.totalRet)} | MaxDD: ${fmtPct(r.maxDd, false)}`),
-        `Buy & Hold<br>Lợi nhuận: ${fmtPct(res.benchmark.bhRet)} | MaxDD: ${fmtPct(res.benchmark.bhMaxDd, false)}`
-      ];
+
+      const labels = combined.map(r => r.strategyName);
+      const values = combined.map(r => r.totalRet);
+      const colors = combined.map(r => r.isBh ? '#64748B' : (r.totalRet >= 0 ? '#2563EB' : '#DC2626'));
+      const hoverTexts = combined.map(r =>
+        `${r.strategyName}<br>${r.paramsLabel}<br>Lợi nhuận: ${fmtPct(r.totalRet)} | MaxDD: ${fmtPct(r.maxDd, false)}`
+      );
 
       Plotly.newPlot(el, [{
         type: 'bar',
-        x: labels,
-        y: values,
+        orientation: 'h',
+        y: labels,
+        x: values,
         text: values.map(v => fmtPct(v)),
         textposition: 'outside',
+        cliponaxis: false,
         hovertext: hoverTexts,
         hoverinfo: 'text',
         marker: { color: colors, borderRadius: 4 }
@@ -2594,9 +2927,9 @@
         paper_bgcolor: '#FFFFFF',
         plot_bgcolor: '#FFFFFF',
         font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
-        margin: { l: 50, r: 16, t: 20, b: 68 },
-        xaxis: { tickangle: -18, gridcolor: '#F1F5F9' },
-        yaxis: { title: { text: 'Tổng lợi nhuận (%)', font: { size: 10 } }, gridcolor: '#F1F5F9', ticksuffix: '%', zeroline: true, zerolinecolor: '#94A3B8' }
+        margin: { l: 155, r: 58, t: 12, b: 40 },
+        xaxis: { title: { text: 'Tổng lợi nhuận (%)', font: { size: 10 } }, gridcolor: '#F1F5F9', ticksuffix: '%', zeroline: true, zerolinecolor: '#94A3B8' },
+        yaxis: { gridcolor: '#F1F5F9', automargin: true }
       }, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
     }
 

@@ -348,3 +348,57 @@ def test_engine_weekly_and_monthly_settlement_and_metrics():
     assert res_w["trades"][0]["holdingDays"] == 1
     assert res_w["kpis"]["totalRet"] > 0
 
+
+@pytest.mark.parametrize(
+    "key,expected_type,expected_keys",
+    [
+        ("ema_cross", "ema_cross", {"fastLen", "slowLen", "emaFast", "emaSlow"}),
+        ("ichimoku", "ichimoku", {"tenkanPeriod", "kijunPeriod", "senkouBPeriod", "tenkan", "kijun", "spanA", "spanB"}),
+        ("supertrend", "supertrend", {"atrPeriod", "multiplier", "stUp", "stDown"}),
+        ("stochastic", "stochastic", {"kPeriod", "dPeriod", "oversold", "overbought", "stochK", "stochD"}),
+        ("adx_dmi", "adx_dmi", {"period", "adxThreshold", "adx", "plusDi", "minusDi"}),
+        ("mfi", "mfi", {"period", "oversold", "overbought", "mfi"}),
+        ("cci", "cci", {"period", "buyLevel", "sellLevel", "cci"}),
+        ("obv_trend", "obv_trend", {"obvMaPeriod", "priceMaPeriod", "priceEma", "obv", "obvEma"}),
+    ],
+)
+def test_eight_new_ta_strategies_causal_and_engine_compatible(key, expected_type, expected_keys):
+    """Verify all 8 new TA strategies emit {-1,0,1}, are strictly causal, expose indicators, and run cleanly."""
+    import math
+
+    n = 180
+    dates = pd.date_range("2026-01-01", periods=n, freq="B", tz=VN_TZ)
+    closes = [32_000.0 + i * 75.0 + math.sin(i / 4.5) * 1_800.0 for i in range(n)]
+    vols = [1_200_000.0 + (i % 7) * 250_000.0 for i in range(n)]
+    df = pd.DataFrame(
+        {
+            "date": dates,
+            "open": [c - 120.0 for c in closes],
+            "high": [c + 380.0 for c in closes],
+            "low": [c - 420.0 for c in closes],
+            "close": closes,
+            "volume": vols,
+        }
+    )
+
+    strat = get_strategy(key)
+    sigs, indicators = strat.generate_signals(df)
+    assert set(sigs.unique()).issubset({-1, 0, 1})
+    assert indicators["type"] == expected_type
+    assert expected_keys.issubset(set(indicators.keys()))
+
+    # Causality / Zero look-ahead check across OHLCV mutations on last 10 bars
+    df_mut = df.copy()
+    df_mut.iloc[-10:, df_mut.columns.get_loc("close")] *= 1.35
+    df_mut.iloc[-10:, df_mut.columns.get_loc("high")] *= 1.40
+    df_mut.iloc[-10:, df_mut.columns.get_loc("low")] *= 0.85
+    df_mut.iloc[-10:, df_mut.columns.get_loc("volume")] *= 2.5
+    sigs_mut, _ = strat.generate_signals(df_mut)
+    assert sigs.iloc[:-10].equals(sigs_mut.iloc[:-10])
+
+    # Engine execution check
+    res = BacktestEngine(BacktestConfig(initial_capital=100_000_000)).run(df, strat)
+    assert len(res["bars"]) == n
+    assert len(res["equityCurve"]) == n
+    assert res["nextSignal"] in {"MUA", "BÁN", "GIỮ"}
+

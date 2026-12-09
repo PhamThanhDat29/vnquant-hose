@@ -40,8 +40,8 @@ def test_optimizer_ranks_all_6_strategies_and_reproduces_best():
         config=cfg,
     )
 
-    assert res["evaluatedCount"] >= 80
-    assert len(res["byStrategy"]) == 6
+    assert res["evaluatedCount"] == 120
+    assert len(res["byStrategy"]) == 14
     assert len(res["leaderboard"]) == 12
     assert len(res["scatterPoints"]) == res["evaluatedCount"]
     assert res["best"] == res["leaderboard"][0]
@@ -91,8 +91,8 @@ def test_optimizer_sharpe_metric_and_min_trades_relaxation():
     assert len(res_relaxed["leaderboard"]) > 0
 
 
-def test_optimizer_summary_covers_all_6_strategies_and_resolutions():
-    """Verify plain-Vietnamese summary fields, trade counts, and rules across all 6 strategies & timeframes."""
+def test_optimizer_summary_covers_all_14_strategies_and_resolutions():
+    """Verify plain-Vietnamese summary fields, trade counts, and rules across all 14 strategies & timeframes."""
     df = _make_sample_df(240)
     res = run_strategy_analysis(
         df=df,
@@ -125,11 +125,19 @@ def test_optimizer_summary_covers_all_6_strategies_and_resolutions():
 
     sample_params = {
         "sma": {"fast": 10, "slow": 30},
+        "ema_cross": {"fast": 9, "slow": 21},
         "rsi": {"period": 14, "oversold": 30, "overbought": 70},
         "donchian": {"entryPeriod": 20, "exitPeriod": 10},
         "trend_pullback": {"trendPeriod": 100, "rsiPeriod": 5, "rsiBuy": 30, "exitMaPeriod": 10},
         "bb_rsi": {"bbPeriod": 20, "bbStd": 2.0, "rsiPeriod": 14, "rsiBuy": 35, "rsiSell": 70},
         "macd_trend": {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 100},
+        "ichimoku": {"tenkan": 9, "kijun": 26, "senkouB": 52},
+        "supertrend": {"atrPeriod": 10, "multiplier": 3.0},
+        "stochastic": {"kPeriod": 14, "dPeriod": 3, "oversold": 20, "overbought": 80},
+        "adx_dmi": {"period": 14, "adxThreshold": 25},
+        "mfi": {"period": 14, "oversold": 20, "overbought": 80},
+        "cci": {"period": 20, "buyLevel": -100, "sellLevel": 100},
+        "obv_trend": {"obvMaPeriod": 20, "priceMaPeriod": 20},
     }
     expected_units = {"D": "phiên", "W": "tuần", "M": "tháng"}
 
