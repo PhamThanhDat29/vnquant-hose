@@ -129,6 +129,15 @@ def build_stock_universe(watchlist_path: Union[str, Path] = "watchlist.txt") -> 
     return merged
 
 
+def _round_hose_tick(price: float) -> float:
+    """Round price to standard HOSE tick increment (10 / 50 / 100 VND)."""
+    px = float(price)
+    if px <= 0.0:
+        return 0.0
+    step = 10.0 if px < 10_000.0 else (50.0 if px < 50_000.0 else 100.0)
+    return round(round(px / step) * step, 2)
+
+
 def evaluate_stock_for_horizon(
     symbol: str,
     daily_df: pd.DataFrame,
@@ -156,6 +165,18 @@ def evaluate_stock_for_horizon(
     prev_close = float(daily_ordered["close"].iloc[-2]) if len(daily_ordered) >= 2 else latest_close
     day_chg_pct = ((latest_close - prev_close) / prev_close) * 100.0 if prev_close > 0 else 0.0
     latest_date = pd.Timestamp(daily_ordered["date"].iloc[-1]).strftime("%Y-%m-%d")
+
+    d_high = daily_ordered["high"].astype(float)
+    d_low = daily_ordered["low"].astype(float)
+    d_close = daily_ordered["close"].astype(float)
+    d_prev_close = d_close.shift(1)
+    tr_daily = pd.concat(
+        [(d_high - d_low), (d_high - d_prev_close).abs(), (d_low - d_prev_close).abs()],
+        axis=1,
+    ).max(axis=1)
+    atr14_raw = tr_daily.rolling(14, min_periods=5).mean().iloc[-1]
+    atr14 = float(atr14_raw) if pd.notna(atr14_raw) and float(atr14_raw) > 0.0 else latest_close * 0.025
+    atr_pct14 = round((atr14 / latest_close) * 100.0, 2) if latest_close > 0 else 2.5
 
     target_df = resample_ohlcv(daily_ordered, res_code)
     if len(target_df) < 10:
@@ -272,12 +293,46 @@ def evaluate_stock_for_horizon(
     oos_ret = float(oos_res["kpis"]["totalRet"]) if oos_res.get("kpis") else 0.0
 
     alpha = round(best_row["totalRet"] - best_row["bhRet"], 2)
+    sig = best_row["signal"]
+    in_pos = best_row["inPosition"]
+    if sig == "MUA":
+        buy_low = _round_hose_tick(latest_close * 0.99)
+        buy_high = _round_hose_tick(latest_close * 1.02)
+        buy_ref = _round_hose_tick(latest_close)
+        buy_note = "Canh mua mở cửa / quanh tham chiếu (tránh đuổi quá +2%)"
+    elif sig == "GIỮ" and in_pos:
+        pullback = max(latest_close * 0.95, min(latest_close * 0.99, latest_close - 0.75 * atr14))
+        buy_low = _round_hose_tick(pullback)
+        buy_high = _round_hose_tick(latest_close * 1.005)
+        buy_ref = _round_hose_tick((buy_low + buy_high) / 2.0)
+        buy_note = "Canh mua nhịp rung lắc / điều chỉnh quanh hỗ trợ ngắn hạn"
+    elif sig == "GIỮ":
+        support = max(latest_close * 0.94, min(latest_close * 0.985, latest_close - 0.90 * atr14))
+        buy_low = _round_hose_tick(support)
+        buy_high = _round_hose_tick(latest_close)
+        buy_ref = _round_hose_tick((buy_low + buy_high) / 2.0)
+        buy_note = "Chờ tích lũy vùng hỗ trợ hoặc tín hiệu MUA mới"
+    else:  # BÁN
+        buy_low = _round_hose_tick(latest_close * 0.92)
+        buy_high = _round_hose_tick(latest_close * 0.96)
+        buy_ref = _round_hose_tick(latest_close * 0.94)
+        buy_note = "Đang có tín hiệu BÁN — Chưa mua ngay, chờ điều chỉnh & tín hiệu mới"
+
+    buy_low = min(buy_low, buy_high)
+    buy_ref = min(max(buy_ref, buy_low), buy_high)
+    stop_loss = _round_hose_tick(buy_ref * 0.93)
+
     return {
         "symbol": symbol.strip().upper(),
         "latestDate": latest_date,
         "latestClose": round(latest_close, 2),
         "dayChgPct": round(day_chg_pct, 2),
-        "stopLoss": round(latest_close * 0.93, 2),
+        "atrPct14": atr_pct14,
+        "buyPriceLow": buy_low,
+        "buyPriceHigh": buy_high,
+        "buyPriceRef": buy_ref,
+        "buyPriceNote": buy_note,
+        "stopLoss": stop_loss,
         "startDate": resolved_start,
         "endDate": resolved_end,
         "resolution": res_code,
@@ -316,9 +371,12 @@ def _minmax_normalize(values: list[float]) -> list[float]:
 
 
 def score_and_rank_candidates(
-    candidates: list[dict[str, Any]], horizon: str, top_k: int = 5
+    candidates: list[dict[str, Any]],
+    horizon: str,
+    top_k: int = 5,
+    config: Optional[BacktestConfig] = None,
 ) -> list[dict[str, Any]]:
-    """Score optimized stock candidates by return, OOS consistency, Sharpe, drawdown, win rate & signal."""
+    """Score optimized stock candidates and assign volatility-adjusted % NAV sizing."""
     if not candidates:
         return []
 
@@ -372,9 +430,55 @@ def score_and_rank_candidates(
         reverse=True,
     )
     limited = scored[: max(1, int(top_k))]
+
+    raw_weights: list[float] = []
+    for item in limited:
+        if item["signal"] == "BÁN":
+            raw_weights.append(0.0)
+        else:
+            vol_clamped = max(1.2, min(6.0, float(item.get("atrPct14", 2.5))))
+            sig_mult = 1.15 if item["signal"] == "MUA" else (1.0 if item["inPosition"] else 0.85)
+            raw_weights.append((max(float(item["score"]), 20.0) / 100.0) * sig_mult / vol_clamped)
+
+    active_indices = [i for i, w in enumerate(raw_weights) if w > 0.0]
+    nav_pcts = [0] * len(limited)
+    sum_w = sum(raw_weights)
+    if sum_w > 0.0 and active_indices:
+        target_total = min(90.0, 20.0 * len(active_indices))
+        for i in active_indices:
+            pct = round(target_total * (raw_weights[i] / sum_w))
+            nav_pcts[i] = max(5, min(25, int(pct)))
+        while sum(nav_pcts) > 95:
+            largest_i = max(active_indices, key=lambda idx: nav_pcts[idx])
+            if nav_pcts[largest_i] <= 5:
+                break
+            nav_pcts[largest_i] -= 1
+
+    cfg = config or BacktestConfig()
+    capital = float(cfg.initial_capital)
+    buy_fee_rate = float(cfg.buy_fee_pct) / 100.0
+    lot_size = int(cfg.lot_size)
+
     ranked: list[dict[str, Any]] = []
     for rank_idx, row in enumerate(limited, start=1):
-        ranked.append({**row, "rank": rank_idx})
+        nav_pct = int(nav_pcts[rank_idx - 1])
+        alloc_vnd = int(round(capital * (nav_pct / 100.0)))
+        buy_ref = float(row.get("buyPriceRef") or row["latestClose"])
+        unit_cost = buy_ref * (1.0 + buy_fee_rate)
+        shares = (
+            int((alloc_vnd + 1e-9) // (unit_cost * lot_size)) * lot_size
+            if (nav_pct > 0 and unit_cost > 0)
+            else 0
+        )
+        ranked.append(
+            {
+                **row,
+                "rank": rank_idx,
+                "navPct": nav_pct,
+                "suggestedAllocVnd": alloc_vnd,
+                "suggestedShares": shares,
+            }
+        )
     return ranked
 
 
@@ -431,7 +535,7 @@ def recommend_top_stocks(
     if not candidates:
         raise ValueError("Không đủ dữ liệu cổ phiếu hợp lệ để phân tích đề xuất.")
 
-    ranked = score_and_rank_candidates(candidates, h_key, top_k=top_k)
+    ranked = score_and_rank_candidates(candidates, h_key, top_k=top_k, config=config)
     elapsed_ms = int(round((time.perf_counter() - t0) * 1000))
 
     return {
@@ -439,9 +543,12 @@ def recommend_top_stocks(
         "horizonLabel": spec["label"],
         "resolution": spec["resolution"],
         "description": spec["description"],
+        "universeSource": "Watchlist hiện tại + Rổ 15 cổ phiếu thanh khoản cao HOSE (VN30)",
+        "universeSymbols": list(loaded_data.keys()),
         "universeCount": len(candidates),
         "strategiesPerStock": len(spec["grid"]),
         "totalEvaluations": len(candidates) * len(spec["grid"]),
+        "totalAllocatedNavPct": sum(int(r["navPct"]) for r in ranked),
         "elapsedMs": elapsed_ms,
         "recommendations": ranked,
     }

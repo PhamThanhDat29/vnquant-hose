@@ -8,7 +8,7 @@ import pytest
 
 from src.data_loader import VN_TZ, resample_ohlcv
 from src.engine import BacktestConfig, run_backtest
-from src.recommender import HORIZON_SPECS, recommend_top_stocks
+from src.recommender import HORIZON_SPECS, _round_hose_tick, recommend_top_stocks
 
 
 def _build_universe_dfs(n: int = 1050) -> dict[str, pd.DataFrame]:
@@ -63,6 +63,8 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
 
     assert res["horizon"] == horizon
     assert res["resolution"] == HORIZON_SPECS[horizon]["resolution"]
+    assert res["universeSource"]
+    assert "VNINDEX" not in res["universeSymbols"]
     recs = res["recommendations"]
     assert len(recs) == 5
     assert "VNINDEX" not in [r["symbol"] for r in recs]
@@ -71,10 +73,23 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
     scores = [r["score"] for r in recs]
     assert scores == sorted(scores, reverse=True)
 
+    total_nav = 0
     for r in recs:
         assert r["reason"]
         assert r["signal"] in {"MUA", "BÁN", "GIỮ"}
-        assert r["stopLoss"] == pytest.approx(round(r["latestClose"] * 0.93, 2), abs=0.01)
+        assert 0 <= r["navPct"] <= 25
+        total_nav += r["navPct"]
+        if r["signal"] == "BÁN":
+            assert r["navPct"] == 0
+            assert r["suggestedShares"] == 0
+        else:
+            assert r["navPct"] >= 5
+            assert r["suggestedShares"] % 100 == 0
+        assert r["buyPriceLow"] <= r["buyPriceRef"] <= r["buyPriceHigh"]
+        assert r["buyPriceNote"]
+        assert r["stopLoss"] == pytest.approx(_round_hose_tick(r["buyPriceRef"] * 0.93), abs=0.01)
+    assert total_nav <= 100
+    assert res["totalAllocatedNavPct"] == total_nav
 
     # Re-running run_backtest directly on the #1 pick reproduces its exact totalRet
     top1 = recs[0]

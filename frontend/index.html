@@ -3208,8 +3208,13 @@
       const badge = document.getElementById('rec-meta-badge');
       if (!data || !data.recommendations) return;
 
-      badge.textContent = `${data.universeCount} mã • ${data.totalEvaluations} cấu hình • ${data.elapsedMs}ms`;
-      desc.textContent = data.description;
+      const allocTotal = Number.isFinite(data.totalAllocatedNavPct) ? data.totalAllocatedNavPct : 0;
+      badge.textContent = `${data.universeCount} mã • Tổng phân bổ: ${allocTotal}% NAV • ${data.elapsedMs}ms`;
+      const symList = Array.isArray(data.universeSymbols) && data.universeSymbols.length
+        ? ` (${data.universeSymbols.join(', ')})`
+        : '';
+      const srcNote = data.universeSource ? ` • Nguồn: ${data.universeSource}${symList}` : '';
+      desc.textContent = `${data.description}${srcNote}`;
 
       const items = data.recommendations;
       if (!items.length) {
@@ -3246,6 +3251,24 @@
                   <span class="text-[11px] font-mono-num font-semibold ml-1 ${dayCls}">${fmtPct(item.dayChgPct)}</span>
                 </div>
                 <span class="text-[10px] font-mono-num text-[#475569]">SL -7%: ${fmtVND(item.stopLoss)}</span>
+              </div>
+
+              <div class="rounded-lg border ${item.navPct > 0 ? 'border-emerald-200 bg-[#DCFCE7]/35' : 'border-red-200 bg-[#FEE2E2]/35'} p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wide text-[#475569]">Kế hoạch mua</span>
+                  <span class="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full ${item.navPct > 0 ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]'}">
+                    ${item.navPct > 0 ? `${item.navPct}% NAV` : '0% NAV (Chờ)'}
+                  </span>
+                </div>
+                <div class="flex items-baseline justify-between gap-1 text-[11px]">
+                  <span class="text-[#475569]">Vùng giá mua:</span>
+                  <span class="font-mono-num font-bold text-[#0F172A]">${fmtVND(item.buyPriceLow)} – ${fmtVND(item.buyPriceHigh)}</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-1 text-[10px]">
+                  <span class="text-[#475569]">Phân bổ vốn:</span>
+                  <span class="font-mono-num font-semibold text-[#0F172A]">${item.navPct > 0 ? `${fmtVND(item.suggestedAllocVnd)}đ (${fmtVND(item.suggestedShares)} CP)` : '0đ (0 CP)'}</span>
+                </div>
+                <p class="text-[10px] text-[#475569] leading-snug">${escHtml(item.buyPriceNote)}</p>
               </div>
 
               <div class="bg-white rounded-lg border border-[#E2E8F0] p-2.5 space-y-1">
