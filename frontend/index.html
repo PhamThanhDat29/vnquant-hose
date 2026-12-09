@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VNQuant — Backtest &amp; Quét Tín Hiệu Chứng Khoán Việt Nam</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            surface: '#FFFFFF',
+            borderline: '#E2E8F0',
+            ink: '#0F172A',
+            muted: '#475569',
+            vnGreen: '#16A34A',
+            vnGreenBg: '#DCFCE7',
+            vnRed: '#DC2626',
+            vnRedBg: '#FEE2E2',
+            vnBlue: '#2563EB',
+            vnAmber: '#D97706',
+            vnAmberBg: '#FEF3C7',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Plotly.js CDN -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+  <style>
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* Range slider styling */
+    input[type="range"].vn-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #E2E8F0;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].vn-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #2563EB;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    input[type="range"].vn-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #2563EB;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+    }
+    /* Sidebar collapse transition on desktop */
+    @media (min-width: 1024px) {
+      #sidebar {
+        width: 320px;
+        min-width: 320px;
+        transition: margin-left 0.22s ease, opacity 0.2s ease;
+      }
+      #sidebar.collapsed {
+        margin-left: -320px;
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#F8FAFC] text-[#0F172A] antialiased">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/30 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- LEFT SIDEBAR -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-[320px] bg-white border-r border-[#E2E8F0] flex flex-col shadow-sm -translate-x-full lg:translate-x-0 transition-transform duration-200">
+    <!-- Brand Header -->
+    <div class="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-[#2563EB] flex items-center justify-center text-white font-bold shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-base tracking-tight text-[#0F172A]">VNQuant</span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-[#16A34A] border border-emerald-200">VNDirect Live</span>
+          </div>
+          <p class="text-[11px] text-[#475569]">Backtest &amp; Signal Scanner HOSE</p>
+        </div>
+      </div>
+      <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-[#475569] hover:bg-slate-100" aria-label="Đóng thanh bên">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Scrollable Controls -->
+    <div class="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+
+      <!-- Nguồn dữ liệu -->
+      <section>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[#475569] mb-2">Nguồn dữ liệu</label>
+        <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-lg border border-[#E2E8F0]">
+          <button type="button" id="src-api-btn" onclick="setDataSource('api')" class="py-1.5 text-xs font-semibold rounded-md bg-white text-[#0F172A] shadow-sm transition">
+            VNDirect API
+          </button>
+          <button type="button" id="src-csv-btn" onclick="setDataSource('csv')" class="py-1.5 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">
+            Upload CSV
+          </button>
+        </div>
+
+        <!-- CSV Upload Panel -->
+        <div id="csv-upload-panel" class="hidden mt-3 p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50">
+          <p class="text-[11px] text-[#475569] mb-2">Chọn file <code>.csv</code> chuẩn 6 cột: <code>date,open,high,low,close,volume</code></p>
+          <label class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-md bg-white border border-[#E2E8F0] text-xs font-medium text-[#2563EB] hover:bg-blue-50 cursor-pointer transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" />
+            </svg>
+            <span id="csv-filename">Tải lên tệp CSV...</span>
+            <input type="file" id="csv-file-input" accept=".csv,text/csv" class="hidden" onchange="handleCsvUpload(event)" />
+          </label>
+          <p id="csv-status" class="text-[11px] text-[#475569] mt-1.5 hidden"></p>
+        </div>
+      </section>
+
+      <!-- Mã cổ phiếu & Khoảng ngày -->
+      <section class="space-y-3">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="symbol-input" class="text-xs font-semibold uppercase tracking-wider text-[#475569]">Mã cổ phiếu</label>
+            <span id="exchange-badge" class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-[#475569]">HOSE</span>
+          </div>
+          <input id="symbol-input" type="text" value="FPT" maxlength="12"
+            onkeydown="if(event.key==='Enter') runBacktestFlow()"
+            class="w-full px-3 py-2 text-sm font-semibold uppercase tracking-wide bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]"
+            placeholder="VD: FPT, VCB, VNINDEX" />
+          <div class="flex flex-wrap gap-1.5 mt-2" id="quick-tickers">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="start-date" class="block text-[11px] font-medium text-[#475569] mb-1">Từ ngày</label>
+            <input id="start-date" type="date" value=""
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label for="end-date" class="block text-[11px] font-medium text-[#475569] mb-1">Đến ngày</label>
+            <input id="end-date" type="date" value=""
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
+          </div>
+        </div>
+
+        <!-- Trạng thái dữ liệu & Nút cập nhật -->
+        <div class="p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#475569]">Dữ liệu cập nhật đến:</span>
+            <span id="data-updated-date" class="font-mono-num font-semibold text-[#0F172A]">—</span>
+          </div>
+          <button type="button" id="refresh-data-btn" onclick="refreshLatestData()"
+            class="w-full py-1.5 px-3 rounded-md bg-white border border-[#E2E8F0] hover:border-[#2563EB] hover:text-[#2563EB] text-xs font-medium text-[#0F172A] flex items-center justify-center gap-1.5 transition shadow-2xs">
+            <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="refresh-label">Cập nhật dữ liệu mới nhất</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Vốn & Chi phí giao dịch -->
+      <section class="space-y-3 pt-1 border-t border-[#E2E8F0]">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Vốn &amp; Chi phí giao dịch</label>
+
+        <div>
+          <label for="capital-input" class="block text-[11px] font-medium text-[#475569] mb-1">Vốn ban đầu (VNĐ)</label>
+          <input id="capital-input" type="text" value="100,000,000"
+            class="w-full px-3 py-2 text-sm font-mono-num font-semibold bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="buy-fee" class="block text-[11px] font-medium text-[#475569] mb-1">Phí mua (%)</label>
+            <input id="buy-fee" type="number" step="0.01" min="0" max="5" value="0.15"
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label for="sell-fee" class="block text-[11px] font-medium text-[#475569] mb-1">Phí bán (%)</label>
+            <input id="sell-fee" type="number" step="0.01" min="0" max="5" value="0.15"
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label for="sell-tax" class="block text-[11px] font-medium text-[#475569] mb-1">Thuế TNCN (%)</label>
+            <input id="sell-tax" type="number" step="0.01" min="0" max="5" value="0.10"
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label for="slippage" class="block text-[11px] font-medium text-[#475569] mb-1">Trượt giá (%)</label>
+            <input id="slippage" type="number" step="0.05" min="0" max="5" value="0.00"
+              class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+          </div>
+        </div>
+
+        <div class="px-2.5 py-2 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[11px] text-[#92400E] leading-relaxed">
+          <span class="font-semibold">Quy tắc HOSE:</span> Long-only • Lô 100 • T+2.5 • Khớp Open T+1 • Biên độ ±7%
+        </div>
+      </section>
+
+      <!-- Chiến lược & Tham số -->
+      <section class="space-y-3 pt-1 border-t border-[#E2E8F0]">
+        <label for="strategy-select" class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Chiến lược giao dịch</label>
+        <select id="strategy-select" onchange="onStrategyChange()"
+          class="w-full px-3 py-2 text-sm font-medium bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]">
+          <option value="sma">SMA Crossover (Cắt đường trung bình)</option>
+          <option value="rsi">RSI Mean Reversion (Đảo chiều RSI)</option>
+          <option value="donchian">Donchian Breakout (Phá vỡ kênh giá)</option>
+          <option value="trend_pullback">★ Trend Pullback (SMA + RSI) — Mua nhịp chỉnh Uptrend</option>
+          <option value="bb_rsi">★ Bollinger Bands + RSI — Đảo chiều Win Rate cao</option>
+          <option value="macd_trend">★ MACD + Lọc xu hướng EMA — Bảo vệ vốn mạnh</option>
+        </select>
+
+        <!-- Dynamic Strategy Sliders -->
+        <div id="strategy-params" class="space-y-3 pt-1"></div>
+      </section>
+
+    </div>
+
+    <!-- Sidebar Primary CTA Footer -->
+    <div class="p-4 border-t border-[#E2E8F0] bg-white shrink-0">
+      <button type="button" id="run-backtest-btn" onclick="runBacktestFlow()"
+        class="w-full py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 3l14 9-14 9V3z" />
+        </svg>
+        <span id="run-backtest-label">Chạy Backtest</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- RIGHT MAIN CONTENT AREA -->
+  <div class="flex-1 min-w-0 flex flex-col min-h-screen">
+
+    <!-- Top Header & Navigation Tabs -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-[#E2E8F0] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="toggleSidebar()" class="p-2 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-slate-50 transition" title="Thu gọn / Mở thanh bên">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <!-- Active Ticker Snapshot Pill -->
+        <div class="flex items-center gap-2.5">
+          <span id="hdr-symbol" class="text-base font-bold text-[#0F172A]">FPT</span>
+          <span id="hdr-price" class="font-mono-num text-sm font-semibold text-[#0F172A]">—</span>
+          <span id="hdr-change" class="font-mono-num text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">—</span>
+          <span id="hdr-date-range" class="hidden sm:inline text-xs text-[#475569] pl-2 border-l border-[#E2E8F0]">—</span>
+        </div>
+      </div>
+
+      <!-- 3 Main Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-[#E2E8F0] overflow-x-auto whitespace-nowrap">
+        <button type="button" id="tab-btn-backtest" onclick="switchTab('backtest')"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span>Tab 1 — Backtest Chiến lược</span>
+        </button>
+        <button type="button" id="tab-btn-scanner" onclick="switchTab('scanner')"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+          </svg>
+          <span>Tab 2 — Quét tín hiệu</span>
+        </button>
+        <button type="button" id="tab-btn-pattern" onclick="switchTab('pattern')"
+          class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+          </svg>
+          <span>Tab 3 — Mẫu hình Quá khứ</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Body -->
+    <main class="flex-1 p-4 lg:p-6 space-y-5 max-w-[1600px] w-full mx-auto">
+
+      <!-- TAB 1: BACKTEST CHIẾN LƯỢC -->
+      <section id="tab-backtest" class="space-y-5">
+
+        <!-- KPI Cards Row (Chiến lược vs Buy & Hold) -->
+        <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Biểu đồ 1: Candlestick + Indicators + Signals -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ 1 — Diễn biến giá OHLCV, Chỉ báo &amp; Tín hiệu khớp lệnh</h2>
+              <p id="chart1-subtitle" class="text-xs text-[#475569]">Tín hiệu Close(t) → Khớp tại Open(t+1) • Mũi tên xanh: Mua • Mũi tên đỏ: Bán</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-1.5 text-[#16A34A] font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span> Mua (Open T+1)
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-[#DC2626] font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span> Bán (Open T+1)
+              </span>
+            </div>
+          </div>
+          <div id="chart-price" class="w-full h-[460px]"></div>
+        </div>
+
+        <!-- Biểu đồ 2: Equity Curve vs Buy & Hold + Drawdown -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ 2 — Tăng trưởng tài sản (Equity Curve) &amp; Sụt giảm tối đa (Drawdown)</h2>
+              <p class="text-xs text-[#475569]">So sánh hiệu suất Chiến lược (đường xanh liền) với Buy &amp; Hold (đường xám nét đứt)</p>
+            </div>
+          </div>
+          <div id="chart-equity" class="w-full h-[410px]"></div>
+        </div>
+
+        <!-- Bảng Nhật ký lệnh (Trade Log) -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm font-bold text-[#0F172A]">Nhật ký lệnh (Trade Log)</h2>
+              <span id="trade-count-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-[#475569]">0 lệnh</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative">
+                <svg class="w-3.5 h-3.5 text-[#475569] absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+                </svg>
+                <input id="trade-search" type="text" oninput="renderTradeLog()" placeholder="Tìm ngày, ghi chú..."
+                  class="pl-8 pr-3 py-1.5 text-xs bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
+              </div>
+
+              <select id="trade-filter" onchange="renderTradeLog()"
+                class="px-2.5 py-1.5 text-xs font-medium bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]">
+                <option value="all">Tất cả lệnh</option>
+                <option value="win">Lệnh Lãi (&gt; 0)</option>
+                <option value="loss">Lệnh Lỗ (&le; 0)</option>
+              </select>
+
+              <button type="button" onclick="exportTradesCsv()"
+                class="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                <span>Xuất CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] font-semibold uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3">Ngày mua</th>
+                  <th class="py-2.5 px-3 text-right">Giá mua</th>
+                  <th class="py-2.5 px-3">Ngày bán</th>
+                  <th class="py-2.5 px-3 text-right">Giá bán</th>
+                  <th class="py-2.5 px-3 text-right">Khối lượng</th>
+                  <th class="py-2.5 px-3 text-right">Phiên giữ</th>
+                  <th class="py-2.5 px-3 text-right">Phí &amp; Thuế</th>
+                  <th class="py-2.5 px-3 text-right">Lãi/Lỗ (VNĐ)</th>
+                  <th class="py-2.5 px-3 text-right">Lãi/Lỗ (%)</th>
+                  <th class="py-2.5 px-3">Trạng thái / Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody id="trade-log-body" class="divide-y divide-[#E2E8F0]">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: QUÉT TÍN HIỆU (SIGNAL SCANNER) -->
+      <section id="tab-scanner" class="hidden space-y-5">
+
+        <!-- Control Bar -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" id="scan-watchlist-btn" onclick="runWatchlistScan(true)"
+              class="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition">
+              <svg id="scan-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+              </svg>
+              <span>Quét toàn bộ Watchlist</span>
+            </button>
+
+            <div class="flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-3 py-1.5">
+              <label for="alloc-capital" class="text-xs font-medium text-[#475569] whitespace-nowrap">Vốn phân bổ mỗi lệnh (VNĐ):</label>
+              <input id="alloc-capital" type="text" value="50,000,000" oninput="onAllocCapitalInput()"
+                class="w-32 text-xs font-mono-num font-semibold text-[#0F172A] bg-transparent focus:outline-none text-right" />
+            </div>
+
+            <span id="scanner-strategy-tag" class="text-xs font-medium px-2.5 py-1 rounded-md bg-blue-50 text-[#2563EB] border border-blue-200">
+              SMA Crossover (10 / 30)
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Quick Filter Pills -->
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-[#E2E8F0]" id="scanner-filter-pills">
+              <!-- Populated by JS -->
+            </div>
+
+            <button type="button" onclick="exportScannerCsv()"
+              class="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              <span>Xuất CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Watchlist Summary Table -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Bảng quét tín hiệu Watchlist (7 mã mặc định)</h2>
+              <p class="text-xs text-[#475569]">Nhấn vào một dòng để mở chi tiết Backtest ở Tab 1</p>
+            </div>
+            <span id="scanner-last-run" class="text-xs text-[#475569] font-mono-num">Cập nhật: —</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] font-semibold uppercase tracking-wider text-[11px]">
+                  <th class="py-3 px-4">Mã CP</th>
+                  <th class="py-3 px-3">Ngày phiên gần nhất</th>
+                  <th class="py-3 px-3 text-right">Giá đóng cửa (VNĐ)</th>
+                  <th class="py-3 px-3 text-center">Tín hiệu phiên tới</th>
+                  <th class="py-3 px-4">Độ tin cậy quá khứ</th>
+                  <th class="py-3 px-3 text-right">Cắt lỗ tham khảo (-7%)</th>
+                  <th class="py-3 px-4 text-right">KL mua gợi ý (lô 100)</th>
+                </tr>
+              </thead>
+              <tbody id="scanner-table-body" class="divide-y divide-[#E2E8F0]">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Disclaimer Footer -->
+        <p class="text-xs text-center text-[#475569] italic pt-1">
+          Tín hiệu chỉ mang tính tham khảo kỹ thuật theo quy tắc định lượng, không phải khuyến nghị đầu tư.
+        </p>
+      </section>
+
+      <!-- TAB 3: MẪU HÌNH QUÁ KHỨ & DỰ PHÓNG (PATTERN ANALOG) -->
+      <section id="tab-pattern" class="hidden space-y-5">
+
+        <!-- Control Bar -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span id="pattern-symbol-badge" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200">FPT</span>
+
+            <div class="flex items-center p-1 bg-slate-100 rounded-lg border border-[#E2E8F0]">
+              <button type="button" id="pat-mode-seasonal" onclick="setPatternMode('seasonal')"
+                class="px-3 py-1 rounded-md text-xs font-semibold bg-white text-[#0F172A] shadow-sm transition">
+                Cùng mùa vụ (±45 ngày)
+              </button>
+              <button type="button" id="pat-mode-all" onclick="setPatternMode('all')"
+                class="px-3 py-1 rounded-md text-xs font-semibold text-[#475569] hover:text-[#0F172A] transition">
+                Toàn bộ lịch sử
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="pat-window" class="text-[#475569] font-medium">Độ dài mẫu:</label>
+              <select id="pat-window" onchange="runPatternAnalog(true)"
+                class="px-2 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="15">15 phiên</option>
+                <option value="20" selected>20 phiên</option>
+                <option value="30">30 phiên</option>
+                <option value="45">45 phiên</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="pat-horizon" class="text-[#475569] font-medium">Dự phóng:</label>
+              <select id="pat-horizon" onchange="runPatternAnalog(true)"
+                class="px-2 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="10">10 phiên</option>
+                <option value="20" selected>20 phiên</option>
+                <option value="30">30 phiên</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 text-xs">
+              <label for="pat-topk" class="text-[#475569] font-medium">Top khớp:</label>
+              <select id="pat-topk" onchange="runPatternAnalog(true)"
+                class="px-2 py-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg font-mono-num font-semibold text-xs focus:outline-none focus:border-[#2563EB]">
+                <option value="5">5 mẫu</option>
+                <option value="8" selected>8 mẫu</option>
+                <option value="10">10 mẫu</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" id="pat-run-btn" onclick="runPatternAnalog(true)"
+              class="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-sm flex items-center gap-1.5 transition">
+              <svg id="pat-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+              </svg>
+              <span>Quét mẫu hình</span>
+            </button>
+
+            <button type="button" onclick="exportPatternCsv()"
+              class="px-3 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#0F172A] flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              <span>Xuất CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 Probability KPI Cards -->
+        <div id="pattern-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Plotly Fan Projection Chart -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ Mẫu hình Tương đồng &amp; Dải Dự phóng Lịch sử</h2>
+              <p id="pattern-chart-subtitle" class="text-xs text-[#475569]">Chuẩn hóa về mốc 0% tại phiên gần nhất (x = 0) • Vùng xanh nhạt: dải xác suất 25%–75%</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-xs">
+              <span class="inline-flex items-center gap-1.5 text-[#2563EB] font-medium"><span class="w-3 h-0.5 bg-[#2563EB]"></span> Hiện tại</span>
+              <span class="inline-flex items-center gap-1.5 text-[#0F172A] font-medium"><span class="w-3 h-0.5 border-t-2 border-dashed border-[#16A34A]"></span> Trung vị dự phóng</span>
+              <span class="inline-flex items-center gap-1.5 text-[#475569]"><span class="w-3 h-0.5 bg-slate-300"></span> Các mẫu quá khứ</span>
+            </div>
+          </div>
+          <div id="chart-pattern" class="w-full h-[430px]"></div>
+        </div>
+
+        <!-- Top Matched Historical Periods Table -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+          <div class="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-[#0F172A]">Top mẫu hình quá khứ tương đồng nhất</h2>
+              <p id="pattern-table-subtitle" class="text-xs text-[#475569]">Diễn biến thực tế trong quá khứ sau khi kết thúc các giai đoạn giống hiện tại</p>
+            </div>
+            <span id="pattern-scanned-badge" class="text-xs font-mono-num text-[#475569]">—</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] font-semibold uppercase tracking-wider text-[11px]">
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3">Giai đoạn quá khứ</th>
+                  <th class="py-2.5 px-3 text-right">Độ tương đồng</th>
+                  <th class="py-2.5 px-3 text-right">Pearson</th>
+                  <th class="py-2.5 px-3 text-right">Sau 5 phiên</th>
+                  <th class="py-2.5 px-3 text-right">Sau 10 phiên</th>
+                  <th id="pat-col-horizon" class="py-2.5 px-3 text-right">Sau 20 phiên</th>
+                  <th class="py-2.5 px-4 text-right">Giá quy đổi theo hiện tại</th>
+                </tr>
+              </thead>
+              <tbody id="pattern-table-body" class="divide-y divide-[#E2E8F0]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <p class="text-xs text-center text-[#475569] italic pt-1">
+          Phân tích mẫu hình lịch sử chỉ phản ánh xác suất thống kê quá khứ, không đảm bảo kết quả tương lai và không phải khuyến nghị đầu tư.
+        </p>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURATION & STATE (CONNECTED TO FASTAPI BACKEND)
+    // =========================================================================
+    let WATCHLIST = ['VNINDEX', 'FPT', 'VCB', 'HPG', 'MWG', 'SSI', 'TCB'];
+    const INDEX_SYMBOLS = new Set(['VNINDEX', 'VN30', 'HNXINDEX', 'UPCOM', 'HNX30']);
+
+    const STRATEGY_DEFS = {
+      sma: {
+        name: 'SMA Crossover',
+        params: [
+          { key: 'fast', label: 'SMA ngắn (phiên)', min: 5, max: 50, step: 1, default: 10 },
+          { key: 'slow', label: 'SMA dài (phiên)', min: 20, max: 200, step: 1, default: 30 }
+        ]
+      },
+      rsi: {
+        name: 'RSI Mean Reversion',
+        params: [
+          { key: 'period', label: 'Chu kỳ RSI', min: 5, max: 30, step: 1, default: 14 },
+          { key: 'oversold', label: 'Quá bán — Mua', min: 15, max: 45, step: 1, default: 30 },
+          { key: 'overbought', label: 'Quá mua — Bán', min: 55, max: 85, step: 1, default: 70 }
+        ]
+      },
+      donchian: {
+        name: 'Donchian Breakout',
+        params: [
+          { key: 'entryPeriod', label: 'Kênh vào lệnh (phiên)', min: 10, max: 60, step: 1, default: 20 },
+          { key: 'exitPeriod', label: 'Kênh thoát lệnh (phiên)', min: 5, max: 40, step: 1, default: 10 }
+        ]
+      },
+      trend_pullback: {
+        name: 'Trend Pullback (SMA + RSI)',
+        params: [
+          { key: 'trendPeriod', label: 'SMA xu hướng (phiên)', min: 50, max: 200, step: 5, default: 100 },
+          { key: 'rsiPeriod', label: 'Chu kỳ RSI ngắn', min: 2, max: 14, step: 1, default: 5 },
+          { key: 'rsiBuy', label: 'Ngưỡng RSI mua nhịp chỉnh', min: 15, max: 45, step: 1, default: 30 },
+          { key: 'exitMaPeriod', label: 'SMA chốt lời (phiên)', min: 5, max: 30, step: 1, default: 10 }
+        ]
+      },
+      bb_rsi: {
+        name: 'Bollinger + RSI',
+        params: [
+          { key: 'bbPeriod', label: 'Chu kỳ Bollinger', min: 10, max: 40, step: 1, default: 20 },
+          { key: 'bbStd', label: 'Độ lệch chuẩn (σ)', min: 1.5, max: 3.0, step: 0.1, default: 2.0 },
+          { key: 'rsiPeriod', label: 'Chu kỳ RSI', min: 5, max: 21, step: 1, default: 14 },
+          { key: 'rsiBuy', label: 'RSI tối đa để Mua', min: 20, max: 50, step: 1, default: 35 },
+          { key: 'rsiSell', label: 'RSI Bán chốt lời', min: 60, max: 85, step: 1, default: 70 }
+        ]
+      },
+      macd_trend: {
+        name: 'MACD + Trend EMA',
+        params: [
+          { key: 'fast', label: 'EMA nhanh', min: 5, max: 20, step: 1, default: 12 },
+          { key: 'slow', label: 'EMA chậm', min: 15, max: 45, step: 1, default: 26 },
+          { key: 'signal', label: 'Đường tín hiệu (Signal)', min: 5, max: 15, step: 1, default: 9 },
+          { key: 'trendPeriod', label: 'EMA lọc xu hướng', min: 50, max: 200, step: 10, default: 100 }
+        ]
+      }
+    };
+
+    const state = {
+      activeTab: 'backtest',
+      dataSource: 'api', // 'api' | 'csv'
+      symbol: 'FPT',
+      startDate: '',
+      endDate: '',
+      strategy: 'sma',
+      params: {
+        sma: { fast: 10, slow: 30 },
+        rsi: { period: 14, oversold: 30, overbought: 70 },
+        donchian: { entryPeriod: 20, exitPeriod: 10 },
+        trend_pullback: { trendPeriod: 100, rsiPeriod: 5, rsiBuy: 30, exitMaPeriod: 10 },
+        bb_rsi: { bbPeriod: 20, bbStd: 2.0, rsiPeriod: 14, rsiBuy: 35, rsiSell: 70 },
+        macd_trend: { fast: 12, slow: 26, signal: 9, trendPeriod: 100 }
+      },
+      capital: 100000000,
+      buyFeePct: 0.15,
+      sellFeePct: 0.15,
+      sellTaxPct: 0.10,
+      slippagePct: 0.00,
+      allocCapital: 50000000,
+      scannerFilter: 'ALL',
+      csvId: null,
+      lastBacktest: null,
+      lastScanRows: [],
+      patternMode: 'seasonal',
+      lastPatternResult: null,
+      sidebarCollapsed: false,
+      paramTimer: null
+    };
+
+    // =========================================================================
+    // 2. API HELPERS
+    // =========================================================================
+    async function apiJson(url, options = {}) {
+      const resp = await fetch(url, options);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || `HTTP ${resp.status}`);
+      }
+      return data;
+    }
+
+    async function loadWatchlistFromServer() {
+      try {
+        const data = await apiJson('/api/watchlist');
+        if (Array.isArray(data.symbols) && data.symbols.length) {
+          WATCHLIST = data.symbols;
+          renderQuickTickers();
+        }
+      } catch (err) {
+        console.warn('Could not load watchlist:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. FORMATTING HELPERS
+    // =========================================================================
+    function fmtVND(num) {
+      return Math.round(num).toLocaleString('en-US');
+    }
+    function fmtPrice(num, symbol) {
+      if (INDEX_SYMBOLS.has((symbol || '').toUpperCase())) {
+        return Number(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      return Math.round(num).toLocaleString('en-US');
+    }
+    function fmtPct(num, showPlus = true) {
+      const sign = showPlus && num > 0 ? '+' : '';
+      return `${sign}${Number(num).toFixed(2)}%`;
+    }
+    function parseNumberInput(str, fallback) {
+      const cleaned = String(str).replace(/[^\d]/g, '');
+      const n = parseInt(cleaned, 10);
+      return Number.isFinite(n) && n > 0 ? n : fallback;
+    }
+
+    // =========================================================================
+    // 4. UI INTERACTION & STATE SYNC
+    // =========================================================================
+    function toggleSidebar(forceOpen) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const isDesktop = window.innerWidth >= 1024;
+
+      if (isDesktop) {
+        state.sidebarCollapsed = typeof forceOpen === 'boolean' ? !forceOpen : !state.sidebarCollapsed;
+        sidebar.classList.toggle('collapsed', state.sidebarCollapsed);
+        setTimeout(resizeCharts, 250);
+      } else {
+        const open = typeof forceOpen === 'boolean' ? forceOpen : sidebar.classList.contains('-translate-x-full');
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const views = {
+        backtest: { el: document.getElementById('tab-backtest'), btn: document.getElementById('tab-btn-backtest') },
+        scanner:  { el: document.getElementById('tab-scanner'),  btn: document.getElementById('tab-btn-scanner') },
+        pattern:  { el: document.getElementById('tab-pattern'),  btn: document.getElementById('tab-btn-pattern') }
+      };
+
+      Object.entries(views).forEach(([key, v]) => {
+        const active = key === tab;
+        v.el.classList.toggle('hidden', !active);
+        v.btn.className = active
+          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition flex items-center gap-1.5'
+          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5';
+      });
+
+      if (tab === 'backtest') {
+        setTimeout(resizeCharts, 60);
+      } else if (tab === 'scanner' && !state.lastScanRows.length) {
+        runWatchlistScan(false);
+      } else if (tab === 'pattern') {
+        if (!state.lastPatternResult || state.lastPatternResult.symbol !== state.symbol) {
+          runPatternAnalog(false);
+        } else {
+          setTimeout(resizeCharts, 60);
+        }
+      }
+    }
+
+    function setDataSource(src) {
+      state.dataSource = src;
+      const apiBtn = document.getElementById('src-api-btn');
+      const csvBtn = document.getElementById('src-csv-btn');
+      const panel = document.getElementById('csv-upload-panel');
+
+      if (src === 'api') {
+        apiBtn.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-[#0F172A] shadow-sm transition';
+        csvBtn.className = 'py-1.5 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition';
+        panel.classList.add('hidden');
+        state.csvId = null;
+      } else {
+        csvBtn.className = 'py-1.5 text-xs font-semibold rounded-md bg-white text-[#0F172A] shadow-sm transition';
+        apiBtn.className = 'py-1.5 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition';
+        panel.classList.remove('hidden');
+      }
+    }
+
+    async function handleCsvUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('csv-filename').textContent = file.name;
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await apiJson('/api/upload-csv', { method: 'POST', body: formData });
+        state.csvId = res.csv_id;
+        state.symbol = res.symbol || state.symbol;
+        document.getElementById('symbol-input').value = state.symbol;
+        document.getElementById('start-date').value = res.start_date;
+        document.getElementById('end-date').value = res.end_date;
+        document.getElementById('data-updated-date').textContent = res.end_date;
+
+        const statusEl = document.getElementById('csv-status');
+        statusEl.textContent = `Đã nạp ${res.rows} phiên từ ${res.filename}`;
+        statusEl.classList.remove('hidden');
+        showToast(`Đã nạp ${res.rows} phiên từ CSV (${res.filename})`, 'success');
+        await runBacktestFlow();
+      } catch (err) {
+        showToast(`Lỗi tải CSV: ${err.message}`, 'error');
+      }
+    }
+
+    function renderQuickTickers() {
+      const wrap = document.getElementById('quick-tickers');
+      wrap.innerHTML = WATCHLIST.map(sym => {
+        const active = sym === state.symbol;
+        return `<button type="button" onclick="selectTicker('${sym}')"
+          class="px-2 py-0.5 text-[11px] font-semibold rounded border transition ${
+            active
+              ? 'bg-[#2563EB] text-white border-[#2563EB]'
+              : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] hover:border-slate-300 hover:text-[#0F172A]'
+          }">${sym}</button>`;
+      }).join('');
+    }
+
+    function selectTicker(sym) {
+      state.symbol = sym.toUpperCase();
+      document.getElementById('symbol-input').value = state.symbol;
+      if (state.dataSource === 'csv') setDataSource('api');
+      renderQuickTickers();
+      runBacktestFlow();
+    }
+
+    function renderStrategyParams() {
+      const def = STRATEGY_DEFS[state.strategy];
+      const curParams = state.params[state.strategy];
+      const container = document.getElementById('strategy-params');
+      container.innerHTML = def.params.map(p => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#475569] font-medium">${p.label}</span>
+            <span id="val-${p.key}" class="font-mono-num font-bold text-[#2563EB]">${curParams[p.key]}</span>
+          </div>
+          <input type="range" class="w-full vn-slider" min="${p.min}" max="${p.max}" step="${p.step}"
+            value="${curParams[p.key]}"
+            oninput="updateParam('${p.key}', this.value)" />
+        </div>
+      `).join('');
+    }
+
+    function onStrategyChange() {
+      state.strategy = document.getElementById('strategy-select').value;
+      renderStrategyParams();
+      runBacktestFlow();
+      if (state.activeTab === 'scanner') runWatchlistScan(false);
+    }
+
+    function updateParam(key, rawVal) {
+      const defParam = STRATEGY_DEFS[state.strategy].params.find(p => p.key === key);
+      const isFloat = defParam && defParam.step < 1;
+      const val = isFloat ? Math.round(parseFloat(rawVal) * 10) / 10 : parseInt(rawVal, 10);
+      state.params[state.strategy][key] = val;
+      if (state.strategy === 'sma' && state.params.sma.fast >= state.params.sma.slow) {
+        if (key === 'fast') state.params.sma.slow = Math.min(200, val + 5);
+        else state.params.sma.fast = Math.max(5, val - 5);
+        renderStrategyParams();
+      } else if (state.strategy === 'macd_trend' && state.params.macd_trend.fast >= state.params.macd_trend.slow) {
+        if (key === 'fast') state.params.macd_trend.slow = Math.min(45, val + 2);
+        else state.params.macd_trend.fast = Math.max(5, val - 2);
+        renderStrategyParams();
+      } else {
+        const valEl = document.getElementById(`val-${key}`);
+        if (valEl) valEl.textContent = val;
+      }
+      clearTimeout(state.paramTimer);
+      state.paramTimer = setTimeout(() => {
+        runBacktestFlow();
+        if (state.activeTab === 'scanner') runWatchlistScan(false);
+      }, 140);
+    }
+
+    async function refreshLatestData() {
+      readSidebarConfig();
+      const icon = document.getElementById('refresh-icon');
+      const label = document.getElementById('refresh-label');
+      const btn = document.getElementById('refresh-data-btn');
+      icon.classList.add('animate-spin');
+      label.textContent = 'Đang đồng bộ VNDirect...';
+      btn.disabled = true;
+
+      try {
+        const res = await apiJson('/api/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: state.symbol, resolution: 'D' })
+        });
+        document.getElementById('data-updated-date').textContent = res.latestDate;
+        if (!state.endDate || res.latestDate > state.endDate) {
+          document.getElementById('end-date').value = res.latestDate;
+        }
+        showToast(`Đã cập nhật ${res.symbol} (${res.rows} phiên, mới nhất ${res.latestDate}).`, 'success');
+        await runBacktestFlow();
+      } catch (err) {
+        showToast(`Lỗi cập nhật dữ liệu: ${err.message}`, 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+        label.textContent = 'Cập nhật dữ liệu mới nhất';
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 5. BACKTEST FLOW & RENDERING (TAB 1)
+    // =========================================================================
+    function readSidebarConfig() {
+      state.symbol = (document.getElementById('symbol-input').value || 'FPT').toUpperCase().trim();
+      document.getElementById('symbol-input').value = state.symbol;
+      state.startDate = document.getElementById('start-date').value || '';
+      state.endDate = document.getElementById('end-date').value || '';
+      state.capital = parseNumberInput(document.getElementById('capital-input').value, 100000000);
+      document.getElementById('capital-input').value = fmtVND(state.capital);
+      state.buyFeePct = parseFloat(document.getElementById('buy-fee').value) || 0;
+      state.sellFeePct = parseFloat(document.getElementById('sell-fee').value) || 0;
+      state.sellTaxPct = parseFloat(document.getElementById('sell-tax').value) || 0;
+      state.slippagePct = parseFloat(document.getElementById('slippage').value) || 0;
+    }
+
+    async function runBacktestFlow() {
+      readSidebarConfig();
+      renderQuickTickers();
+
+      const btn = document.getElementById('run-backtest-btn');
+      const lbl = document.getElementById('run-backtest-label');
+      btn.disabled = true;
+      lbl.textContent = 'Đang tính toán...';
+
+      try {
+        const res = await apiJson('/api/backtest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            symbol: state.symbol,
+            resolution: 'D',
+            start_date: state.startDate || null,
+            end_date: state.endDate || null,
+            strategy: state.strategy,
+            params: state.params[state.strategy],
+            capital: state.capital,
+            buy_fee_pct: state.buyFeePct,
+            sell_fee_pct: state.sellFeePct,
+            sell_tax_pct: state.sellTaxPct,
+            slippage_pct: state.slippagePct,
+            csv_id: state.dataSource === 'csv' ? state.csvId : null
+          })
+        });
+
+        state.startDate = res.startDate;
+        state.endDate = res.endDate;
+        document.getElementById('start-date').value = res.startDate;
+        document.getElementById('end-date').value = res.endDate;
+
+        state.lastBacktest = res;
+        updateHeaderSnapshot(res);
+        renderKPICards(res.kpis);
+        renderPriceChart(res);
+        renderEquityChart(res);
+        renderTradeLog();
+        updateScannerStrategyTag();
+        if (state.activeTab === 'pattern') {
+          runPatternAnalog(false);
+        } else {
+          state.lastPatternResult = null;
+        }
+      } catch (err) {
+        showToast(`Không thể chạy Backtest: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'Chạy Backtest';
+      }
+    }
+
+    function updateHeaderSnapshot(res) {
+      const bars = res.bars || [];
+      document.getElementById('hdr-symbol').textContent = state.symbol;
+      document.getElementById('exchange-badge').textContent = res.isIndex || INDEX_SYMBOLS.has(state.symbol) ? 'INDEX' : 'HOSE';
+      document.getElementById('hdr-date-range').textContent = `${state.startDate} → ${state.endDate}`;
+      document.getElementById('data-updated-date').textContent = res.latestDate || (bars.length ? bars[bars.length - 1].date : '—');
+
+      if (bars.length < 2) return;
+      const last = bars[bars.length - 1];
+      const prev = bars[bars.length - 2];
+      const chg = prev.close > 0 ? ((last.close - prev.close) / prev.close) * 100 : 0;
+      const unit = res.isIndex || INDEX_SYMBOLS.has(state.symbol) ? 'điểm' : 'VNĐ';
+
+      document.getElementById('hdr-price').textContent = `${fmtPrice(last.close, state.symbol)} ${unit}`;
+      const chgEl = document.getElementById('hdr-change');
+      chgEl.textContent = fmtPct(chg);
+      if (chg >= 0) {
+        chgEl.className = 'font-mono-num text-xs font-semibold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#16A34A]';
+      } else {
+        chgEl.className = 'font-mono-num text-xs font-semibold px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#DC2626]';
+      }
+    }
+
+    function renderKPICards(kpis) {
+      const grid = document.getElementById('kpi-grid');
+      if (!kpis) {
+        grid.innerHTML = `<div class="col-span-full p-4 bg-white rounded-xl border border-[#E2E8F0] text-sm text-[#475569]">Không đủ dữ liệu trong khoảng ngày đã chọn.</div>`;
+        return;
+      }
+
+      const cards = [
+        {
+          title: 'Tổng lợi nhuận (%)',
+          val: fmtPct(kpis.totalRet),
+          bh: fmtPct(kpis.bhRet),
+          positive: kpis.totalRet >= 0
+        },
+        {
+          title: 'CAGR (%)',
+          val: fmtPct(kpis.cagr),
+          bh: fmtPct(kpis.bhCagr),
+          positive: kpis.cagr >= 0
+        },
+        {
+          title: 'Max Drawdown (%)',
+          val: fmtPct(kpis.maxDd, false),
+          bh: fmtPct(kpis.bhMaxDd, false),
+          positive: kpis.maxDd >= kpis.bhMaxDd,
+          isDanger: true
+        },
+        {
+          title: 'Win Rate (%)',
+          val: `${kpis.winRate.toFixed(1)}%`,
+          bh: `${kpis.closedCount} lệnh đóng`,
+          bhLabel: 'Số lệnh',
+          positive: kpis.winRate >= 50
+        },
+        {
+          title: 'Profit Factor',
+          val: Number(kpis.profitFactor).toFixed(2),
+          bh: typeof kpis.bhProfitFactor === 'number' ? kpis.bhProfitFactor.toFixed(2) : kpis.bhProfitFactor,
+          positive: kpis.profitFactor >= 1.2
+        },
+        {
+          title: 'Sharpe Ratio',
+          val: Number(kpis.sharpe).toFixed(2),
+          bh: Number(kpis.bhSharpe).toFixed(2),
+          positive: kpis.sharpe >= 1.0
+        },
+        {
+          title: 'Tổng phí & thuế',
+          val: `${fmtVND(kpis.totalFeesPaid)} ₫`,
+          bh: `${(state.buyFeePct + state.sellFeePct + state.sellTaxPct).toFixed(2)}% vòng`,
+          bhLabel: 'Biểu phí',
+          neutral: true
+        }
+      ];
+
+      grid.innerHTML = cards.map(c => {
+        const valColor = c.neutral
+          ? 'text-[#0F172A]'
+          : (c.isDanger
+              ? 'text-[#DC2626]'
+              : (c.positive ? 'text-[#16A34A]' : 'text-[#DC2626]'));
+        return `
+          <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-3.5 flex flex-col justify-between">
+            <span class="text-[11px] font-semibold text-[#475569] truncate">${c.title}</span>
+            <div class="mt-1.5 text-lg font-bold font-mono-num ${valColor} tracking-tight">${c.val}</div>
+            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="text-[#475569]">${c.bhLabel || 'Buy & Hold'}</span>
+              <span class="font-mono-num font-semibold text-[#0F172A]">${c.bh}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPriceChart(res) {
+      const el = document.getElementById('chart-price');
+      if (!res.bars || !res.bars.length) {
+        Plotly.purge(el);
+        return;
+      }
+
+      const dates = res.bars.map(b => b.date);
+      const indType = res.indicators.type;
+      const hasRsiPanel = indType === 'rsi' || indType === 'trend_pullback' || indType === 'bb_rsi';
+      const hasMacdPanel = indType === 'macd_trend';
+      const hasSubPanel = hasRsiPanel || hasMacdPanel;
+
+      const traces = [
+        {
+          type: 'candlestick',
+          name: state.symbol,
+          x: dates,
+          open: res.bars.map(b => b.open),
+          high: res.bars.map(b => b.high),
+          low: res.bars.map(b => b.low),
+          close: res.bars.map(b => b.close),
+          increasing: { line: { color: '#16A34A', width: 1 }, fillcolor: '#16A34A' },
+          decreasing: { line: { color: '#DC2626', width: 1 }, fillcolor: '#DC2626' },
+          xaxis: 'x',
+          yaxis: 'y'
+        },
+        {
+          type: 'bar',
+          name: 'Khối lượng',
+          x: dates,
+          y: res.bars.map(b => b.volume),
+          marker: {
+            color: res.bars.map(b => b.close >= b.open ? 'rgba(22,163,74,0.38)' : 'rgba(220,38,38,0.38)')
+          },
+          xaxis: 'x',
+          yaxis: 'y2',
+          showlegend: false
+        }
+      ];
+
+      if (indType === 'sma') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `SMA ${res.indicators.fastLen}`,
+          x: dates, y: res.indicators.smaFast,
+          line: { color: '#2563EB', width: 1.8 },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `SMA ${res.indicators.slowLen}`,
+          x: dates, y: res.indicators.smaSlow,
+          line: { color: '#D97706', width: 1.8 },
+          xaxis: 'x', yaxis: 'y'
+        });
+      } else if (indType === 'donchian') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `Kênh trên (${res.indicators.entryPeriod})`,
+          x: dates, y: res.indicators.upper,
+          line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `Kênh dưới (${res.indicators.exitPeriod})`,
+          x: dates, y: res.indicators.lower,
+          line: { color: '#D97706', width: 1.5, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y'
+        });
+      } else if (indType === 'rsi') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `RSI (${res.indicators.period})`,
+          x: dates, y: res.indicators.rsi,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: 'y3'
+        });
+      } else if (indType === 'trend_pullback') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `SMA Xu hướng (${res.indicators.trendPeriod})`,
+          x: dates, y: res.indicators.trendMa,
+          line: { color: '#D97706', width: 1.9 },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `SMA Chốt lời (${res.indicators.exitMaPeriod})`,
+          x: dates, y: res.indicators.exitMa,
+          line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `RSI (${res.indicators.rsiPeriod})`,
+          x: dates, y: res.indicators.rsi,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: 'y3'
+        });
+      } else if (indType === 'bb_rsi') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `BB Trên (${res.indicators.bbPeriod}, ${res.indicators.bbStd}σ)`,
+          x: dates, y: res.indicators.bbUpper,
+          line: { color: '#2563EB', width: 1.4, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `BB Giữa`,
+          x: dates, y: res.indicators.bbMid,
+          line: { color: '#64748B', width: 1.2, dash: 'dash' },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `BB Dưới`,
+          x: dates, y: res.indicators.bbLower,
+          line: { color: '#16A34A', width: 1.4, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `RSI (${res.indicators.rsiPeriod})`,
+          x: dates, y: res.indicators.rsi,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: 'y3'
+        });
+      } else if (indType === 'macd_trend') {
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `EMA Xu hướng (${res.indicators.trendPeriod})`,
+          x: dates, y: res.indicators.trendEma,
+          line: { color: '#D97706', width: 1.9 },
+          xaxis: 'x', yaxis: 'y'
+        });
+        traces.push({
+          type: 'bar',
+          name: 'MACD Hist',
+          x: dates, y: res.indicators.macdHist,
+          marker: {
+            color: (res.indicators.macdHist || []).map(v => (v !== null && v >= 0) ? 'rgba(22,163,74,0.45)' : 'rgba(220,38,38,0.45)')
+          },
+          xaxis: 'x', yaxis: 'y3',
+          showlegend: false
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `MACD (${res.indicators.fastLen},${res.indicators.slowLen})`,
+          x: dates, y: res.indicators.macd,
+          line: { color: '#2563EB', width: 1.6 },
+          xaxis: 'x', yaxis: 'y3'
+        });
+        traces.push({
+          type: 'scatter', mode: 'lines',
+          name: `Signal (${res.indicators.signalLen})`,
+          x: dates, y: res.indicators.macdSignal,
+          line: { color: '#D97706', width: 1.4 },
+          xaxis: 'x', yaxis: 'y3'
+        });
+      }
+
+      if (res.buyMarkers && res.buyMarkers.length) {
+        traces.push({
+          type: 'scatter', mode: 'markers',
+          name: 'Lệnh MUA',
+          x: res.buyMarkers.map(m => m.date),
+          y: res.buyMarkers.map(m => m.price * 0.985),
+          text: res.buyMarkers.map(m => `MUA ${fmtVND(m.shares)} CP @ ${fmtPrice(m.price, state.symbol)}`),
+          hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
+          marker: { symbol: 'triangle-up', size: 11, color: '#16A34A', line: { color: '#FFFFFF', width: 1.2 } },
+          xaxis: 'x', yaxis: 'y'
+        });
+      }
+      if (res.sellMarkers && res.sellMarkers.length) {
+        traces.push({
+          type: 'scatter', mode: 'markers',
+          name: 'Lệnh BÁN',
+          x: res.sellMarkers.map(m => m.date),
+          y: res.sellMarkers.map(m => m.price * 1.015),
+          text: res.sellMarkers.map(m => `BÁN @ ${fmtPrice(m.price, state.symbol)} (${fmtPct(m.pnlPct)})`),
+          hovertemplate: '%{x}<br><b>%{text}</b><extra></extra>',
+          marker: { symbol: 'triangle-down', size: 11, color: '#DC2626', line: { color: '#FFFFFF', width: 1.2 } },
+          xaxis: 'x', yaxis: 'y'
+        });
+      }
+
+      const layout = {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+        margin: { l: 62, r: 20, t: 10, b: 32 },
+        hovermode: 'x unified',
+        legend: { orientation: 'h', y: 1.05, x: 0, bgcolor: 'rgba(255,255,255,0)' },
+        xaxis: {
+          rangeslider: { visible: false },
+          gridcolor: '#F1F5F9',
+          linecolor: '#E2E8F0',
+          rangebreaks: [{ bounds: ['sat', 'mon'] }]
+        },
+        yaxis: {
+          domain: hasSubPanel ? [0.42, 1.0] : [0.24, 1.0],
+          gridcolor: '#F1F5F9',
+          tickformat: ',.0f',
+          title: { text: INDEX_SYMBOLS.has(state.symbol) ? 'Điểm' : 'VNĐ', font: { size: 10 } }
+        },
+        yaxis2: {
+          domain: hasSubPanel ? [0.23, 0.38] : [0.0, 0.19],
+          gridcolor: '#F1F5F9',
+          showticklabels: false
+        }
+      };
+
+      if (hasRsiPanel) {
+        const lowLine = indType === 'rsi' ? res.indicators.oversold : res.indicators.rsiBuy;
+        const highLine = indType === 'rsi' ? res.indicators.overbought : (indType === 'bb_rsi' ? res.indicators.rsiSell : null);
+        layout.yaxis3 = {
+          domain: [0.0, 0.19],
+          range: [0, 100],
+          gridcolor: '#F1F5F9',
+          title: { text: 'RSI', font: { size: 10 } }
+        };
+        layout.shapes = [
+          { type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y3', y0: lowLine, y1: lowLine, line: { color: '#16A34A', width: 1, dash: 'dash' } }
+        ];
+        if (highLine !== null) {
+          layout.shapes.push({
+            type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y3', y0: highLine, y1: highLine, line: { color: '#DC2626', width: 1, dash: 'dash' }
+          });
+        }
+      } else if (hasMacdPanel) {
+        layout.yaxis3 = {
+          domain: [0.0, 0.19],
+          gridcolor: '#F1F5F9',
+          title: { text: 'MACD', font: { size: 10 } }
+        };
+      }
+
+      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+    }
+
+    function renderEquityChart(res) {
+      const el = document.getElementById('chart-equity');
+      if (!res.bars || !res.bars.length) {
+        Plotly.purge(el);
+        return;
+      }
+
+      const dates = res.bars.map(b => b.date);
+      const traces = [
+        {
+          type: 'scatter', mode: 'lines',
+          name: 'Chiến lược (VNĐ)',
+          x: dates, y: res.equityCurve,
+          line: { color: '#2563EB', width: 2.3 },
+          fill: 'tozeroy',
+          fillcolor: 'rgba(37, 99, 235, 0.06)',
+          xaxis: 'x', yaxis: 'y'
+        },
+        {
+          type: 'scatter', mode: 'lines',
+          name: 'Buy & Hold (VNĐ)',
+          x: dates, y: res.bhCurve,
+          line: { color: '#64748B', width: 1.7, dash: 'dash' },
+          xaxis: 'x', yaxis: 'y'
+        },
+        {
+          type: 'scatter', mode: 'lines',
+          name: 'Drawdown Chiến lược (%)',
+          x: dates, y: res.drawdown,
+          line: { color: '#DC2626', width: 1.5 },
+          fill: 'tozeroy',
+          fillcolor: 'rgba(220, 38, 38, 0.14)',
+          xaxis: 'x', yaxis: 'y2'
+        },
+        {
+          type: 'scatter', mode: 'lines',
+          name: 'Drawdown Buy & Hold (%)',
+          x: dates, y: res.bhDrawdown,
+          line: { color: '#94A3B8', width: 1.2, dash: 'dot' },
+          xaxis: 'x', yaxis: 'y2'
+        }
+      ];
+
+      const layout = {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+        margin: { l: 74, r: 20, t: 10, b: 32 },
+        hovermode: 'x unified',
+        legend: { orientation: 'h', y: 1.07, x: 0, bgcolor: 'rgba(255,255,255,0)' },
+        xaxis: {
+          gridcolor: '#F1F5F9',
+          linecolor: '#E2E8F0',
+          rangebreaks: [{ bounds: ['sat', 'mon'] }]
+        },
+        yaxis: {
+          domain: [0.36, 1.0],
+          gridcolor: '#F1F5F9',
+          tickformat: ',.0f',
+          title: { text: 'Tài sản (VNĐ)', font: { size: 10 } }
+        },
+        yaxis2: {
+          domain: [0.0, 0.28],
+          gridcolor: '#F1F5F9',
+          ticksuffix: '%',
+          title: { text: 'Drawdown %', font: { size: 10 } }
+        }
+      };
+
+      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+    }
+
+    function renderTradeLog() {
+      const tbody = document.getElementById('trade-log-body');
+      const badge = document.getElementById('trade-count-badge');
+      const trades = state.lastBacktest?.trades || [];
+      const search = (document.getElementById('trade-search').value || '').toLowerCase().trim();
+      const filter = document.getElementById('trade-filter').value;
+
+      const filtered = trades.filter(t => {
+        if (filter === 'win' && t.pnl <= 0) return false;
+        if (filter === 'loss' && t.pnl > 0) return false;
+        if (search) {
+          const hay = `${t.buyDate} ${t.sellDate} ${t.status}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      badge.textContent = `${filtered.length} / ${trades.length} lệnh`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-[#475569]">Không có lệnh khớp nào phù hợp bộ lọc hiện tại.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const isWin = t.pnl > 0;
+        const pnlClass = isWin ? 'text-[#16A34A] font-semibold' : 'text-[#DC2626] font-semibold';
+        const pillClass = isWin ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]';
+        const statusClass = t.status === 'Đã đóng'
+          ? 'bg-slate-100 text-[#475569]'
+          : 'bg-[#FEF3C7] text-[#D97706]';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-3 font-mono-num text-[#475569]">${t.id}</td>
+            <td class="py-2.5 px-3 font-mono-num text-[#0F172A]">${t.buyDate}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num">${fmtPrice(t.buyPrice, state.symbol)}</td>
+            <td class="py-2.5 px-3 font-mono-num text-[#0F172A]">${t.sellDate}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num">${fmtPrice(t.sellPrice, state.symbol)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num font-medium">${fmtVND(t.shares)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num text-[#475569]">${t.holdingDays} phiên</td>
+            <td class="py-2.5 px-3 text-right font-mono-num text-[#475569]">${fmtVND(t.fees)}</td>
+            <td class="py-2.5 px-3 text-right font-mono-num ${pnlClass}">${t.pnl > 0 ? '+' : ''}${fmtVND(t.pnl)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="inline-block px-2 py-0.5 rounded-full font-mono-num text-[11px] font-semibold ${pillClass}">${fmtPct(t.pnlPct)}</span>
+            </td>
+            <td class="py-2.5 px-3">
+              <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium ${statusClass}">${t.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. SIGNAL SCANNER FLOW & RENDERING (TAB 2)
+    // =========================================================================
+    function updateScannerStrategyTag() {
+      const def = STRATEGY_DEFS[state.strategy];
+      const pVals = def.params.map(p => state.params[state.strategy][p.key]).join(' / ');
+      document.getElementById('scanner-strategy-tag').textContent = `${def.name} (${pVals})`;
+    }
+
+    function onAllocCapitalInput() {
+      state.allocCapital = parseNumberInput(document.getElementById('alloc-capital').value, 50000000);
+      renderScannerTable();
+    }
+
+    async function runWatchlistScan(showNotification) {
+      readSidebarConfig();
+      state.allocCapital = parseNumberInput(document.getElementById('alloc-capital').value, 50000000);
+      document.getElementById('alloc-capital').value = fmtVND(state.allocCapital);
+      updateScannerStrategyTag();
+
+      const icon = document.getElementById('scan-icon');
+      const btn = document.getElementById('scan-watchlist-btn');
+      icon.classList.add('animate-spin');
+      btn.disabled = true;
+
+      try {
+        const res = await apiJson('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            strategy: state.strategy,
+            params: state.params[state.strategy],
+            alloc_capital: state.allocCapital,
+            capital: state.capital,
+            start_date: state.startDate || null,
+            end_date: state.endDate || null,
+            buy_fee_pct: state.buyFeePct,
+            sell_fee_pct: state.sellFeePct,
+            sell_tax_pct: state.sellTaxPct,
+            slippage_pct: state.slippagePct
+          })
+        });
+
+        state.lastScanRows = res.rows || [];
+        document.getElementById('scanner-last-run').textContent = `Cập nhật: ${res.latestDate || '—'}`;
+        renderScannerFilterPills();
+        renderScannerTable();
+
+        if (showNotification) {
+          showToast(`Đã quét xong ${state.lastScanRows.length} mã trong Watchlist theo ${STRATEGY_DEFS[state.strategy].name}.`, 'success');
+        }
+      } catch (err) {
+        showToast(`Lỗi quét Watchlist: ${err.message}`, 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+        btn.disabled = false;
+      }
+    }
+
+    function setScannerFilter(filterVal) {
+      state.scannerFilter = filterVal;
+      renderScannerFilterPills();
+      renderScannerTable();
+    }
+
+    function renderScannerFilterPills() {
+      const counts = { ALL: state.lastScanRows.length, MUA: 0, 'BÁN': 0, 'GIỮ': 0 };
+      state.lastScanRows.forEach(r => { if (counts[r.signal] !== undefined) counts[r.signal]++; });
+
+      const opts = [
+        { key: 'ALL', label: 'Tất cả' },
+        { key: 'MUA', label: 'MUA' },
+        { key: 'BÁN', label: 'BÁN' },
+        { key: 'GIỮ', label: 'GIỮ' }
+      ];
+
+      document.getElementById('scanner-filter-pills').innerHTML = opts.map(o => {
+        const active = state.scannerFilter === o.key;
+        return `
+          <button type="button" onclick="setScannerFilter('${o.key}')"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+              active ? 'bg-white text-[#0F172A] shadow-sm' : 'text-[#475569] hover:text-[#0F172A]'
+            }">
+            ${o.label} <span class="font-mono-num text-[11px] opacity-75">(${counts[o.key]})</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderScannerTable() {
+      const tbody = document.getElementById('scanner-table-body');
+      const alloc = state.allocCapital;
+      const buyFeeRate = state.buyFeePct / 100;
+
+      const filtered = state.lastScanRows.filter(r => state.scannerFilter === 'ALL' || r.signal === state.scannerFilter);
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-[#475569]">Không có mã nào có tín hiệu "${state.scannerFilter}".</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const badgeClass = r.signal === 'MUA'
+          ? 'bg-[#DCFCE7] text-[#16A34A] border border-green-200'
+          : (r.signal === 'BÁN'
+              ? 'bg-[#FEE2E2] text-[#DC2626] border border-red-200'
+              : 'bg-[#FEF3C7] text-[#D97706] border border-amber-200');
+
+        const chgColor = r.dayChg >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        const retColor = r.totalRet >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+        const suggestedShares = r.isIndex
+          ? null
+          : Math.floor(alloc / (r.close * (1 + buyFeeRate)) / 100) * 100;
+
+        return `
+          <tr onclick="openSymbolFromScanner('${r.symbol}')" class="hover:bg-blue-50/40 cursor-pointer transition">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-[#0F172A]">${r.symbol}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-[#475569] font-medium">${r.isIndex ? 'INDEX' : 'HOSE'}</span>
+              </div>
+            </td>
+            <td class="py-3 px-3 font-mono-num text-[#475569]">${r.date || '—'}</td>
+            <td class="py-3 px-3 text-right">
+              <div class="font-mono-num font-bold text-[#0F172A]">${fmtPrice(r.close, r.symbol)}</div>
+              <div class="font-mono-num text-[11px] font-semibold ${chgColor}">${fmtPct(r.dayChg)}</div>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">${r.signal}</span>
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                <span>Win: <strong class="font-mono-num text-[#0F172A]">${Number(r.winRate).toFixed(1)}%</strong></span>
+                <span>PF: <strong class="font-mono-num text-[#0F172A]">${Number(r.profitFactor).toFixed(2)}</strong></span>
+                <span>Lịch sử: <strong class="font-mono-num ${retColor}">${fmtPct(r.totalRet)}</strong></span>
+              </div>
+            </td>
+            <td class="py-3 px-3 text-right font-mono-num font-semibold text-[#DC2626]">
+              ${r.stopLoss ? fmtPrice(r.stopLoss, r.symbol) : '—'}
+            </td>
+            <td class="py-3 px-4 text-right">
+              ${r.isIndex
+                ? '<span class="text-[#475569]">Chỉ số tham chiếu</span>'
+                : `<span class="font-mono-num font-bold text-[#0F172A]">${fmtVND(suggestedShares)} CP</span>
+                   <div class="text-[10px] text-[#475569] font-mono-num">~${fmtVND(suggestedShares * r.close)} ₫</div>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openSymbolFromScanner(sym) {
+      selectTicker(sym);
+      switchTab('backtest');
+      showToast(`Đã tải Backtest chi tiết cho ${sym}.`, 'info');
+    }
+
+    // =========================================================================
+    // 7. CSV EXPORTS & TOASTS
+    // =========================================================================
+    function downloadCsv(filename, rows) {
+      const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportTradesCsv() {
+      const trades = state.lastBacktest?.trades || [];
+      if (!trades.length) {
+        showToast('Chưa có lệnh để xuất CSV.', 'error');
+        return;
+      }
+      const rows = [
+        ['STT', 'Ma_CP', 'Ngay_Mua', 'Gia_Mua', 'Ngay_Ban', 'Gia_Ban', 'Khoi_Luong', 'Phien_Giu', 'Phi_Thue', 'Lai_Lo_VND', 'Lai_Lo_Pct', 'Trang_Thai'],
+        ...trades.map(t => [t.id, state.symbol, t.buyDate, Math.round(t.buyPrice), t.sellDate, Math.round(t.sellPrice), t.shares, t.holdingDays, Math.round(t.fees), Math.round(t.pnl), Number(t.pnlPct).toFixed(2), t.status])
+      ];
+      downloadCsv(`tradelog_${state.symbol}_${state.strategy}.csv`, rows);
+      showToast(`Đã xuất file tradelog_${state.symbol}_${state.strategy}.csv`, 'success');
+    }
+
+    function exportScannerCsv() {
+      if (!state.lastScanRows.length) {
+        showToast('Chưa có dữ liệu quét.', 'error');
+        return;
+      }
+      const buyFeeRate = state.buyFeePct / 100;
+      const rows = [
+        ['Ma_CP', 'Ngay', 'Gia_Dong_Cua', 'Tin_Hieu', 'Win_Rate_Pct', 'Profit_Factor', 'Loi_Nhuan_Lich_Su_Pct', 'Cat_Lo_7_Pct', 'KL_Goi_Y'],
+        ...state.lastScanRows.map(r => {
+          const qty = r.isIndex ? 0 : Math.floor(state.allocCapital / (r.close * (1 + buyFeeRate)) / 100) * 100;
+          return [r.symbol, r.date, r.close, r.signal, Number(r.winRate).toFixed(1), Number(r.profitFactor).toFixed(2), Number(r.totalRet).toFixed(2), r.stopLoss || '', qty];
+        })
+      ];
+      downloadCsv(`signal_scanner_${state.strategy}.csv`, rows);
+      showToast(`Đã xuất file signal_scanner_${state.strategy}.csv`, 'success');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-white border-l-4 border-[#16A34A] text-[#0F172A]',
+        error: 'bg-white border-l-4 border-[#DC2626] text-[#0F172A]',
+        info: 'bg-white border-l-4 border-[#2563EB] text-[#0F172A]'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-lg shadow-lg border border-[#E2E8F0] text-xs font-medium flex items-center gap-2 transition-opacity duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function resizeCharts() {
+      ['chart-price', 'chart-equity', 'chart-pattern'].forEach(id => {
+        const node = document.getElementById(id);
+        if (node && node.data) {
+          Plotly.Plots.resize(node);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. PATTERN ANALOG FORECASTING (TAB 3)
+    // =========================================================================
+    function setPatternMode(mode) {
+      state.patternMode = mode;
+      const sBtn = document.getElementById('pat-mode-seasonal');
+      const aBtn = document.getElementById('pat-mode-all');
+      if (mode === 'seasonal') {
+        sBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-[#0F172A] shadow-sm transition';
+        aBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      } else {
+        aBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-[#0F172A] shadow-sm transition';
+        sBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      }
+      runPatternAnalog(true);
+    }
+
+    async function runPatternAnalog(showNotification) {
+      readSidebarConfig();
+      const windowLen = parseInt(document.getElementById('pat-window').value, 10) || 20;
+      const horizonLen = parseInt(document.getElementById('pat-horizon').value, 10) || 20;
+      const topK = parseInt(document.getElementById('pat-topk').value, 10) || 8;
+
+      document.getElementById('pattern-symbol-badge').textContent = state.symbol;
+      document.getElementById('pat-col-horizon').textContent = `Sau ${horizonLen} phiên`;
+
+      const icon = document.getElementById('pat-icon');
+      const btn = document.getElementById('pat-run-btn');
+      icon.classList.add('animate-spin');
+      btn.disabled = true;
+
+      try {
+        const res = await apiJson('/api/pattern-analog', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            symbol: state.symbol,
+            window: windowLen,
+            horizon: horizonLen,
+            top_k: topK,
+            mode: state.patternMode,
+            seasonal_days: 45,
+            csv_id: state.dataSource === 'csv' ? state.csvId : null
+          })
+        });
+
+        state.lastPatternResult = res;
+        renderPatternKPIs(res);
+        renderPatternChart(res);
+        renderPatternTable(res);
+        if (showNotification) {
+          showToast(`Đã tìm thấy ${res.matchCount} mẫu hình tương đồng cho ${res.symbol}.`, 'success');
+        }
+      } catch (err) {
+        showToast(`Lỗi quét mẫu hình: ${err.message}`, 'error');
+      } finally {
+        icon.classList.remove('animate-spin');
+        btn.disabled = false;
+      }
+    }
+
+    function renderPatternKPIs(res) {
+      const grid = document.getElementById('pattern-kpi-grid');
+      const s = res.summary;
+      if (!s) {
+        grid.innerHTML = `<div class="col-span-full p-4 bg-white rounded-xl border border-[#E2E8F0] text-sm text-[#475569]">Không tìm thấy mẫu hình phù hợp trong chế độ này (thử chuyển sang <strong>Toàn bộ lịch sử</strong>).</div>`;
+        return;
+      }
+
+      const unit = res.isIndex ? 'điểm' : '₫';
+      const medPos = s.medianRetPct >= 0;
+      const meanPos = s.meanRetPct >= 0;
+      const probPos = s.upProbPct >= 50;
+
+      const cards = [
+        {
+          title: `Xác suất tăng (${res.horizon}p)`,
+          val: `${s.upProbPct.toFixed(1)}%`,
+          subLabel: 'Số mẫu tăng',
+          subVal: `${s.upCount} / ${s.matchCount} lần`,
+          color: probPos ? 'text-[#16A34A]' : 'text-[#DC2626]'
+        },
+        {
+          title: `Dự phóng Trung vị (${res.horizon}p)`,
+          val: fmtPct(s.medianRetPct),
+          subLabel: 'Giá quy đổi',
+          subVal: `${fmtPrice(s.projectedPriceMedian, res.symbol)} ${unit}`,
+          color: medPos ? 'text-[#16A34A]' : 'text-[#DC2626]'
+        },
+        {
+          title: `Trung bình & Ngắn hạn`,
+          val: fmtPct(s.meanRetPct),
+          subLabel: '5p / 10p',
+          subVal: `${fmtPct(s.medianRet5Pct)} / ${fmtPct(s.medianRet10Pct)}`,
+          color: meanPos ? 'text-[#16A34A]' : 'text-[#DC2626]'
+        },
+        {
+          title: 'Vùng xác suất (P25–P75)',
+          val: `${fmtPct(s.p25RetPct)} .. ${fmtPct(s.p75RetPct)}`,
+          subLabel: 'Biên độ cực đại',
+          subVal: `${fmtPct(s.worstRetPct)} / ${fmtPct(s.bestRetPct)}`,
+          color: 'text-[#0F172A]'
+        },
+        {
+          title: 'Độ tương đồng Top K',
+          val: `${s.avgSimilarityPct.toFixed(1)}%`,
+          subLabel: 'Mẫu đã quét',
+          subVal: `${fmtVND(s.scannedCount)} cửa sổ`,
+          color: 'text-[#2563EB]'
+        }
+      ];
+
+      grid.innerHTML = cards.map(c => `
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-3.5 flex flex-col justify-between">
+          <span class="text-[11px] font-semibold text-[#475569] truncate">${c.title}</span>
+          <div class="mt-1.5 text-base sm:text-lg font-bold font-mono-num ${c.color} tracking-tight">${c.val}</div>
+          <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] gap-2">
+            <span class="text-[#475569] truncate">${c.subLabel}</span>
+            <span class="font-mono-num font-semibold text-[#0F172A] truncate">${c.subVal}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderPatternChart(res) {
+      const el = document.getElementById('chart-pattern');
+      if (!res.matches || !res.matches.length) {
+        Plotly.purge(el);
+        return;
+      }
+
+      document.getElementById('pattern-chart-subtitle').textContent =
+        `${res.symbol} (${res.targetStartDate} → ${res.latestDate}) • ${res.mode === 'seasonal' ? 'So sánh cùng mùa vụ (±45 ngày)' : 'Quét toàn bộ lịch sử'} • Chuẩn hóa 0% tại phiên gần nhất`;
+
+      const traces = [];
+      const fullX = [...res.xPast, ...res.xFuture.slice(1)];
+
+      // Individual historical analogs
+      res.matches.forEach(m => {
+        const fullY = [...m.pastCurve, ...m.futureCurve.slice(1)];
+        traces.push({
+          type: 'scatter',
+          mode: 'lines',
+          name: `#${m.rank} ${m.startDate.slice(0, 7)} (${m.similarityPct}%)`,
+          x: fullX,
+          y: fullY,
+          line: { color: 'rgba(148, 163, 184, 0.45)', width: 1.3 },
+          hovertemplate: `Mẫu #${m.rank} (${m.startDate}→${m.endDate}, giống ${m.similarityPct}%)<br>Phiên %{x}: %{y:+.2f}%<extra></extra>`,
+          showlegend: false
+        });
+      });
+
+      // P25 - P75 shaded fan for future horizon
+      traces.push({
+        type: 'scatter',
+        mode: 'lines',
+        name: 'P75',
+        x: res.xFuture,
+        y: res.fan.p75,
+        line: { width: 0 },
+        showlegend: false,
+        hoverinfo: 'skip'
+      });
+      traces.push({
+        type: 'scatter',
+        mode: 'lines',
+        name: 'Vùng xác suất 25%–75%',
+        x: res.xFuture,
+        y: res.fan.p25,
+        fill: 'tonexty',
+        fillcolor: 'rgba(37, 99, 235, 0.14)',
+        line: { width: 0 },
+        hovertemplate: 'P25 phiên +%{x}: %{y:+.2f}%<extra></extra>'
+      });
+
+      // Median projection line
+      const medFinal = res.fan.median[res.fan.median.length - 1] || 0;
+      const medColor = medFinal >= 0 ? '#16A34A' : '#DC2626';
+      traces.push({
+        type: 'scatter',
+        mode: 'lines+markers',
+        name: 'Trung vị dự phóng',
+        x: res.xFuture,
+        y: res.fan.median,
+        line: { color: medColor, width: 2.6, dash: 'dash' },
+        marker: { size: 4, color: medColor },
+        hovertemplate: 'Trung vị (+%{x} phiên): <b>%{y:+.2f}%</b><extra></extra>'
+      });
+
+      // Current price path
+      traces.push({
+        type: 'scatter',
+        mode: 'lines',
+        name: `${res.symbol} hiện tại`,
+        x: res.xPast,
+        y: res.targetCurve,
+        line: { color: '#2563EB', width: 3 },
+        hovertemplate: 'Hiện tại (%{x} phiên): <b>%{y:+.2f}%</b><extra></extra>'
+      });
+
+      const layout = {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
+        margin: { l: 56, r: 20, t: 16, b: 42 },
+        hovermode: 'x unified',
+        legend: { orientation: 'h', y: 1.07, x: 0, bgcolor: 'rgba(255,255,255,0)' },
+        xaxis: {
+          title: { text: 'Số phiên tương đối so với hôm nay (0 = phiên gần nhất)', font: { size: 11 } },
+          gridcolor: '#F1F5F9',
+          zeroline: true,
+          zerolinecolor: '#0F172A',
+          zerolinewidth: 1.5
+        },
+        yaxis: {
+          title: { text: 'Biến động (%)', font: { size: 11 } },
+          gridcolor: '#F1F5F9',
+          ticksuffix: '%',
+          zeroline: true,
+          zerolinecolor: '#CBD5E1'
+        },
+        shapes: [
+          {
+            type: 'line',
+            xref: 'x', x0: 0, x1: 0,
+            yref: 'paper', y0: 0, y1: 1,
+            line: { color: '#0F172A', width: 1.5, dash: 'dot' }
+          }
+        ]
+      };
+
+      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+    }
+
+    function renderPatternTable(res) {
+      const tbody = document.getElementById('pattern-table-body');
+      const badge = document.getElementById('pattern-scanned-badge');
+      badge.textContent = `Đã quét ${fmtVND(res.scannedCount)} cửa sổ • Top ${res.matchCount}`;
+
+      if (!res.matches || !res.matches.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-[#475569]">Không tìm thấy mẫu hình phù hợp trong chế độ hiện tại.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = res.matches.map(m => {
+        const fmtCell = val => {
+          const cls = val >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+          return `<span class="font-mono-num font-semibold ${cls}">${fmtPct(val)}</span>`;
+        };
+        const pillCls = m.retHorizonPct >= 0 ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]';
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-3 font-mono-num text-[#475569]">#${m.rank}</td>
+            <td class="py-2.5 px-3 font-mono-num font-medium text-[#0F172A]">${m.startDate} → ${m.endDate}</td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#2563EB] font-mono-num font-bold">${m.similarityPct.toFixed(1)}%</span>
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono-num text-[#475569]">${m.pearsonPct.toFixed(1)}%</td>
+            <td class="py-2.5 px-3 text-right">${fmtCell(m.ret5Pct)}</td>
+            <td class="py-2.5 px-3 text-right">${fmtCell(m.ret10Pct)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <span class="inline-block px-2 py-0.5 rounded-full font-mono-num font-semibold ${pillCls}">${fmtPct(m.retHorizonPct)}</span>
+            </td>
+            <td class="py-2.5 px-4 text-right font-mono-num font-semibold text-[#0F172A]">${fmtPrice(m.projectedPrice, res.symbol)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function exportPatternCsv() {
+      const res = state.lastPatternResult;
+      if (!res || !res.matches || !res.matches.length) {
+        showToast('Chưa có dữ liệu mẫu hình để xuất CSV.', 'error');
+        return;
+      }
+      const rows = [
+        ['STT', 'Ma_CP', 'Che_Do', 'Tu_Ngay', 'Den_Ngay', 'Do_Tuong_Dong_Pct', 'Pearson_Pct', 'Sau_5p_Pct', 'Sau_10p_Pct', `Sau_${res.horizon}p_Pct`, 'Gia_Quy_Doi'],
+        ...res.matches.map(m => [m.rank, res.symbol, res.mode, m.startDate, m.endDate, m.similarityPct, m.pearsonPct, m.ret5Pct, m.ret10Pct, m.retHorizonPct, m.projectedPrice])
+      ];
+      downloadCsv(`pattern_analog_${res.symbol}_${res.mode}.csv`, rows);
+      showToast(`Đã xuất file pattern_analog_${res.symbol}_${res.mode}.csv`, 'success');
+    }
+
+    // =========================================================================
+    // 8. BOOTSTRAP ON LOAD
+    // =========================================================================
+    window.addEventListener('resize', resizeCharts);
+    document.addEventListener('DOMContentLoaded', async () => {
+      renderQuickTickers();
+      renderStrategyParams();
+      await loadWatchlistFromServer();
+      await runBacktestFlow();
+      runWatchlistScan(false);
+    });
+  </script>
+</body>
+</html>
