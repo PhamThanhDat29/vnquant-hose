@@ -24,14 +24,14 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
     grid: list[tuple[str, dict[str, Any], str]] = []
 
     if filt in {"all", "sma"}:
-        for fast in (5, 8, 10, 15, 20):
-            for slow in (20, 30, 50, 80, 100):
+        for fast in (5, 10, 15, 20):
+            for slow in (20, 30, 50, 100):
                 if fast < slow:
                     grid.append(("sma", {"fast": fast, "slow": slow}, f"SMA {fast}/{slow}"))
 
     if filt in {"all", "rsi"}:
         for period in (7, 14, 21):
-            for oversold, overbought in ((25, 70), (30, 70), (30, 75), (35, 65), (35, 75)):
+            for oversold, overbought in ((25, 70), (30, 70), (30, 75), (35, 70)):
                 grid.append(
                     (
                         "rsi",
@@ -41,8 +41,8 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
                 )
 
     if filt in {"all", "donchian"}:
-        for entry in (10, 15, 20, 30, 40, 55):
-            for exit_p in (5, 10, 15, 20):
+        for entry in (10, 20, 30, 40, 55):
+            for exit_p in (5, 10, 20):
                 if exit_p <= entry:
                     grid.append(
                         (
@@ -54,7 +54,7 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
 
     if filt in {"all", "trend_pullback"}:
         for trend_p in (50, 100, 150):
-            for rsi_p in (3, 5, 7):
+            for rsi_p in (3, 5):
                 for rsi_buy in (25, 30, 35):
                     grid.append(
                         (
@@ -70,7 +70,7 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
                     )
 
     if filt in {"all", "bb_rsi"}:
-        for bb_p in (15, 20, 30):
+        for bb_p in (15, 20):
             for bb_std in (1.8, 2.0, 2.2):
                 for rsi_buy, rsi_sell in ((30, 70), (35, 70), (40, 75)):
                     grid.append(
@@ -88,7 +88,7 @@ def build_param_grid(strategy_filter: str = "all") -> list[tuple[str, dict[str, 
                     )
 
     if filt in {"all", "macd_trend"}:
-        for fast, slow, sig in ((8, 17, 9), (12, 26, 9), (10, 20, 7), (5, 13, 5)):
+        for fast, slow, sig in ((8, 17, 9), (12, 26, 9), (10, 20, 7)):
             for trend_p in (50, 100, 150, 200):
                 grid.append(
                     (
@@ -150,6 +150,11 @@ def run_strategy_analysis(
     if len(window_dates) < 5:
         raise ValueError("Khoảng ngày đã chọn không đủ dữ liệu để phân tích tối ưu (< 5 phiên).")
 
+    matching_indices = ordered.index[mask]
+    first_idx = int(matching_indices[0])
+    last_idx = int(matching_indices[-1])
+    work_df = ordered.iloc[max(0, first_idx - 500) : last_idx + 1].reset_index(drop=True)
+
     resolved_start = str(window_dates.iloc[0])
     resolved_end = str(window_dates.iloc[-1])
     oos_idx = max(0, int(len(window_dates) * 0.70))
@@ -169,7 +174,13 @@ def run_strategy_analysis(
 
     for strat_key, params, label in grid:
         strat = get_strategy(strat_key, params)
-        res = engine.run(ordered, strat, start_date=resolved_start, end_date=resolved_end)
+        res = engine.run(
+            work_df,
+            strat,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            lightweight=True,
+        )
         kpis = res.get("kpis")
         if not kpis:
             continue
@@ -220,7 +231,13 @@ def run_strategy_analysis(
 
     for idx, row in enumerate(ranked[:top_n], start=1):
         strat = get_strategy(row["strategy"], row["params"])
-        oos_res = engine.run(ordered, strat, start_date=oos_start_date, end_date=resolved_end)
+        oos_res = engine.run(
+            work_df,
+            strat,
+            start_date=oos_start_date,
+            end_date=resolved_end,
+            lightweight=True,
+        )
         oos_ret = float(oos_res["kpis"]["totalRet"]) if oos_res.get("kpis") else 0.0
         entry = {**row, "rank": idx, "oosRetPct": round(oos_ret, 2)}
         leaderboard.append(entry)

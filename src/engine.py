@@ -46,11 +46,12 @@ class BacktestEngine:
         strategy: BaseStrategy,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
+        lightweight: bool = False,
     ) -> dict[str, Any]:
         if df.empty:
             raise ValueError("Dữ liệu đầu vào rỗng.")
 
-        full_df = df.sort_values("date").reset_index(drop=True)
+        full_df = df.reset_index(drop=True) if df["date"].is_monotonic_increasing else df.sort_values("date").reset_index(drop=True)
 
         # Compute strategy indicators & signals on full history first (warm-up accurate)
         raw_signals, raw_indicators = strategy.generate_signals(full_df)
@@ -68,11 +69,12 @@ class BacktestEngine:
         sliced_dates = date_strs.loc[mask].reset_index(drop=True).tolist()
 
         sliced_indicators: dict[str, Any] = {}
-        for k, v in raw_indicators.items():
-            if isinstance(v, pd.Series):
-                sliced_indicators[k] = _clean_float_list(v.loc[mask].reset_index(drop=True))
-            else:
-                sliced_indicators[k] = v
+        if not lightweight:
+            for k, v in raw_indicators.items():
+                if isinstance(v, pd.Series):
+                    sliced_indicators[k] = _clean_float_list(v.loc[mask].reset_index(drop=True))
+                else:
+                    sliced_indicators[k] = v
 
         if len(sliced_df) < 2:
             return {
@@ -162,15 +164,16 @@ class BacktestEngine:
                             "buyFee": buy_fee,
                             "buyBarIdx": i,
                         }
-                        buy_markers.append(
-                            {
-                                "idx": i,
-                                "type": "MUA",
-                                "date": date_i,
-                                "price": round(exec_price, 2),
-                                "shares": max_shares,
-                            }
-                        )
+                        if not lightweight:
+                            buy_markers.append(
+                                {
+                                    "idx": i,
+                                    "type": "MUA",
+                                    "date": date_i,
+                                    "price": round(exec_price, 2),
+                                    "shares": max_shares,
+                                }
+                            )
                 pending_order = 0
 
             elif pending_order == -1 and shares > 0:
@@ -209,16 +212,17 @@ class BacktestEngine:
                                 "status": "Đã đóng",
                             }
                         )
-                        sell_markers.append(
-                            {
-                                "idx": i,
-                                "type": "BÁN",
-                                "date": date_i,
-                                "price": round(exec_price, 2),
-                                "pnl": round(pnl, 2),
-                                "pnlPct": round(pnl_pct, 2),
-                            }
-                        )
+                        if not lightweight:
+                            sell_markers.append(
+                                {
+                                    "idx": i,
+                                    "type": "BÁN",
+                                    "date": date_i,
+                                    "price": round(exec_price, 2),
+                                    "pnl": round(pnl, 2),
+                                    "pnlPct": round(pnl_pct, 2),
+                                }
+                            )
                         shares = 0
                         open_trade = None
                         pending_order = 0
@@ -275,17 +279,21 @@ class BacktestEngine:
         last_sig = int(sig_arr[-1])
         next_signal = "MUA" if last_sig == 1 else ("BÁN" if last_sig == -1 else "GIỮ")
 
-        bars_out = [
-            {
-                "date": sliced_dates[i],
-                "open": round(float(opens[i]), 2),
-                "high": round(float(highs[i]), 2),
-                "low": round(float(lows[i]), 2),
-                "close": round(float(closes[i]), 2),
-                "volume": int(round(float(volumes[i]))),
-            }
-            for i in range(n)
-        ]
+        bars_out = (
+            []
+            if lightweight
+            else [
+                {
+                    "date": sliced_dates[i],
+                    "open": round(float(opens[i]), 2),
+                    "high": round(float(highs[i]), 2),
+                    "low": round(float(lows[i]), 2),
+                    "close": round(float(closes[i]), 2),
+                    "volume": int(round(float(volumes[i]))),
+                }
+                for i in range(n)
+            ]
+        )
 
         return {
             "bars": bars_out,
