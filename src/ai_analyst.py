@@ -18,7 +18,7 @@ AI_BRIEF_TTL_SECONDS = 600.0
 _GEMINI_RR_INDEX = 0
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
-FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite")
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
 
 
 def _parse_key_list(*raw_values: str) -> list[str]:
@@ -177,6 +177,7 @@ def _call_gemini(
     for mod_name in models:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod_name}:generateContent"
         try_next_model = False
+        per_call_timeout = min(int(timeout), 14)
         for key in ordered_keys:
             try:
                 resp = requests.post(
@@ -186,7 +187,7 @@ def _call_gemini(
                         "Content-Type": "application/json",
                     },
                     json=payload,
-                    timeout=timeout,
+                    timeout=per_call_timeout,
                 )
                 if resp.status_code == 404:
                     try_next_model = True
