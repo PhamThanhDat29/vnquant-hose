@@ -194,7 +194,7 @@ def _resolve_date_window(
         resolved_start = start_date.strip()
     else:
         res_code = (resolution or "D").strip().upper()
-        lookback_years = 1 if res_code == "D" else (3 if res_code == "W" else 10)
+        lookback_years = 5 if res_code in {"D", "W"} else 10
         lookback_date = (pd.Timestamp(resolved_end) - pd.DateOffset(years=lookback_years)).strftime("%Y-%m-%d")
         resolved_start = max(earliest, lookback_date)
     return resolved_start, resolved_end
@@ -452,7 +452,7 @@ def _rec_cache_key(
     slippage_pct: float,
 ) -> tuple[Any, ...]:
     h_key = (horizon or "short").strip().lower()
-    if h_key not in {"short", "medium", "long"}:
+    if h_key not in {"short", "medium", "long", "5y", "7y", "10y"}:
         h_key = "short"
     k = max(1, min(10, int(top_k)))
     return (

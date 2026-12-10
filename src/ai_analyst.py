@@ -168,7 +168,11 @@ def _call_gemini(
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 1500},
+        "generationConfig": {
+            "temperature": 0.25,
+            "maxOutputTokens": 1800,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
     }
 
     for mod_name in models:

@@ -54,7 +54,7 @@ def _build_universe_dfs(n: int = 1050) -> dict[str, pd.DataFrame]:
     return out
 
 
-@pytest.mark.parametrize("horizon", ["short", "medium", "long"])
+@pytest.mark.parametrize("horizon", ["short", "medium", "long", "5y", "7y", "10y"])
 def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
     """Verify Top-5 recommendation ranking, index exclusion, stop-loss math, and exact reproduction."""
     universe_dfs = _build_universe_dfs(1050)
@@ -81,6 +81,9 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
 
     scores = [r["score"] for r in recs]
     assert scores == sorted(scores, reverse=True)
+    for r in recs:
+        assert 0.0 <= r["provenModelScore"] <= 100.0
+        assert 0.0 <= r["macroMarketScore"] <= 100.0
 
     total_nav = 0
     for r in recs:

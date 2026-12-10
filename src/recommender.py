@@ -11,7 +11,11 @@ import requests
 
 from src.data_loader import is_index_symbol, load_data, read_watchlist, resample_ohlcv
 from src.engine import BacktestConfig, BacktestEngine
-from src.macro_market import compute_symbol_macro_adjustment
+from src.macro_market import (
+    compute_symbol_macro_adjustment,
+    fetch_symbol_live_news,
+    get_symbol_sector_info,
+)
 from src.optimizer import STRATEGY_LABELS
 from src.strategies import get_strategy
 
@@ -78,6 +82,69 @@ HORIZON_SPECS: dict[str, dict[str, Any]] = {
         "lookback_days": 1095,
         "warmup_bars": 150,
         "description": "Khung Tuần (3 năm gần nhất) • Quét tối ưu 12 chiến lược xu hướng lớn trên toàn bộ 100 mã rổ VN100 (HOSE).",
+        "grid": [
+            ("sma", {"fast": 5, "slow": 20}, "SMA 5/20"),
+            ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
+            ("ema_cross", {"fast": 5, "slow": 21}, "EMA 5/21"),
+            ("ema_cross", {"fast": 12, "slow": 50}, "EMA 12/50"),
+            ("supertrend", {"atrPeriod": 7, "multiplier": 2.0}, "SuperTrend(7, 2.0×ATR)"),
+            ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
+            ("ichimoku", {"tenkan": 9, "kijun": 26, "senkouB": 52}, "Ichimoku 9/26/52"),
+            ("ichimoku", {"tenkan": 6, "kijun": 18, "senkouB": 36}, "Ichimoku 6/18/36"),
+            ("donchian", {"entryPeriod": 10, "exitPeriod": 5}, "DC 10/5"),
+            ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
+            ("adx_dmi", {"period": 14, "adxThreshold": 25}, "ADX(14) ≥ 25"),
+            ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 50}, "MACD(12,26,9) + EMA50"),
+        ],
+    },
+    "5y": {
+        "label": "5 năm",
+        "resolution": "W",
+        "lookback_days": 1825,
+        "warmup_bars": 150,
+        "description": "Khung Tuần (5 năm gần nhất) • Kết hợp kiểm chứng mô hình đa chu kỳ, OOS, dòng tiền & vĩ mô trên toàn bộ 100 mã VN100.",
+        "grid": [
+            ("sma", {"fast": 5, "slow": 20}, "SMA 5/20"),
+            ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
+            ("ema_cross", {"fast": 5, "slow": 21}, "EMA 5/21"),
+            ("ema_cross", {"fast": 12, "slow": 50}, "EMA 12/50"),
+            ("supertrend", {"atrPeriod": 7, "multiplier": 2.0}, "SuperTrend(7, 2.0×ATR)"),
+            ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
+            ("ichimoku", {"tenkan": 9, "kijun": 26, "senkouB": 52}, "Ichimoku 9/26/52"),
+            ("ichimoku", {"tenkan": 6, "kijun": 18, "senkouB": 36}, "Ichimoku 6/18/36"),
+            ("donchian", {"entryPeriod": 10, "exitPeriod": 5}, "DC 10/5"),
+            ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
+            ("adx_dmi", {"period": 14, "adxThreshold": 25}, "ADX(14) ≥ 25"),
+            ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 50}, "MACD(12,26,9) + EMA50"),
+        ],
+    },
+    "7y": {
+        "label": "7 năm",
+        "resolution": "W",
+        "lookback_days": 2555,
+        "warmup_bars": 150,
+        "description": "Khung Tuần (7 năm gần nhất) • Kiểm chứng hiệu quả bền vững qua nhiều chu kỳ tăng/giảm trên toàn bộ 100 mã VN100.",
+        "grid": [
+            ("sma", {"fast": 5, "slow": 20}, "SMA 5/20"),
+            ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
+            ("ema_cross", {"fast": 5, "slow": 21}, "EMA 5/21"),
+            ("ema_cross", {"fast": 12, "slow": 50}, "EMA 12/50"),
+            ("supertrend", {"atrPeriod": 7, "multiplier": 2.0}, "SuperTrend(7, 2.0×ATR)"),
+            ("supertrend", {"atrPeriod": 10, "multiplier": 2.5}, "SuperTrend(10, 2.5×ATR)"),
+            ("ichimoku", {"tenkan": 9, "kijun": 26, "senkouB": 52}, "Ichimoku 9/26/52"),
+            ("ichimoku", {"tenkan": 6, "kijun": 18, "senkouB": 36}, "Ichimoku 6/18/36"),
+            ("donchian", {"entryPeriod": 10, "exitPeriod": 5}, "DC 10/5"),
+            ("donchian", {"entryPeriod": 20, "exitPeriod": 10}, "DC 20/10"),
+            ("adx_dmi", {"period": 14, "adxThreshold": 25}, "ADX(14) ≥ 25"),
+            ("macd_trend", {"fast": 12, "slow": 26, "signal": 9, "trendPeriod": 50}, "MACD(12,26,9) + EMA50"),
+        ],
+    },
+    "10y": {
+        "label": "10 năm",
+        "resolution": "W",
+        "lookback_days": 3650,
+        "warmup_bars": 104,
+        "description": "Khung Tuần (10 năm gần nhất) • Đánh giá sức bền dài hạn xuyên suốt 1 thập kỷ trên toàn bộ 100 mã VN100.",
         "grid": [
             ("sma", {"fast": 5, "slow": 20}, "SMA 5/20"),
             ("sma", {"fast": 10, "slow": 30}, "SMA 10/30"),
@@ -317,15 +384,17 @@ def evaluate_stock_for_horizon(
     if not evaluated:
         return None
 
-    with_trades = [pair for pair in evaluated if pair[0]["tradeCount"] >= 1]
+    with_multi_trades = [pair for pair in evaluated if pair[0]["tradeCount"] >= 2]
+    with_trades = with_multi_trades or [pair for pair in evaluated if pair[0]["tradeCount"] >= 1]
     pool = with_trades if with_trades else evaluated
     best_row, _ = max(
         pool,
         key=lambda pair: (
+            pair[0]["sharpe"] * 12.0
+            + min(float(pair[0]["profitFactor"]), 4.0) * 8.0
+            + float(pair[0]["totalRet"]) * 0.45
+            - abs(float(pair[0]["maxDd"])) * 0.35,
             pair[0]["totalRet"],
-            pair[0]["sharpe"],
-            pair[0]["profitFactor"],
-            -abs(pair[0]["maxDd"]),
         ),
     )
 
@@ -339,6 +408,10 @@ def evaluate_stock_for_horizon(
         precomputed_dates=work_dates,
     )
     oos_ret = float(oos_res["kpis"]["totalRet"]) if oos_res.get("kpis") else 0.0
+
+    expected_bars = max(10.0, float(spec["lookback_days"]) / (7.0 if res_code == "W" else 1.45))
+    history_coverage = round(max(0.35, min(1.0, len(window_dates) / expected_bars)), 2)
+    sec_info = get_symbol_sector_info(symbol)
 
     alpha = round(best_row["totalRet"] - best_row["bhRet"], 2)
     sig = best_row["signal"]
@@ -384,6 +457,9 @@ def evaluate_stock_for_horizon(
         "startDate": resolved_start,
         "endDate": resolved_end,
         "resolution": res_code,
+        "historyCoverage": history_coverage,
+        "sectorName": sec_info["sectorName"],
+        "globalPeerLabel": sec_info["globalPeerLabel"],
         "bestStrategy": best_row["strategy"],
         "bestStrategyName": best_row["strategyName"],
         "params": best_row["params"],
@@ -425,72 +501,124 @@ def score_and_rank_candidates(
     config: Optional[BacktestConfig] = None,
     macro_snapshot: Optional[dict[str, Any]] = None,
 ) -> list[dict[str, Any]]:
-    """Score optimized stock candidates and assign volatility-adjusted % NAV sizing."""
+    """Rank stocks by proven model validity (OOS/Alpha/Sharpe/PF), historical timing, and macro/market tailwinds."""
     if not candidates:
         return []
 
-    ret_norm = _minmax_normalize([float(c["totalRet"]) for c in candidates])
     oos_norm = _minmax_normalize([float(c["oosRetPct"]) for c in candidates])
+    alpha_norm = _minmax_normalize([float(c["alpha"]) for c in candidates])
     sharpe_norm = _minmax_normalize([float(c["sharpe"]) for c in candidates])
+    pf_norm = _minmax_normalize([min(float(c.get("profitFactor", 1.0)), 5.0) for c in candidates])
     dd_norm = _minmax_normalize([-abs(float(c["maxDd"])) for c in candidates])
     wr_norm = _minmax_normalize([float(c["winRate"]) for c in candidates])
 
+    reg_code = ((macro_snapshot or {}).get("regime") or {}).get("code", "neutral")
+    reg_tilt = 5.0 if reg_code == "bullish" else (-5.0 if reg_code == "defensive" else 0.0)
+
     scored: list[dict[str, Any]] = []
     for idx, item in enumerate(candidates):
-        base_score = 100.0 * (
-            0.40 * ret_norm[idx]
-            + 0.20 * oos_norm[idx]
-            + 0.15 * sharpe_norm[idx]
-            + 0.15 * dd_norm[idx]
-            + 0.10 * wr_norm[idx]
+        tc = int(item.get("tradeCount", 0))
+        trade_conf = 1.0 if tc >= 3 else (0.90 if tc == 2 else (0.78 if tc == 1 else 0.40))
+        cov = float(item.get("historyCoverage", 1.0))
+        cov_mult = 0.75 + 0.25 * cov
+
+        raw_model = 100.0 * (
+            0.30 * oos_norm[idx]
+            + 0.20 * alpha_norm[idx]
+            + 0.18 * sharpe_norm[idx]
+            + 0.14 * pf_norm[idx]
+            + 0.10 * dd_norm[idx]
+            + 0.08 * wr_norm[idx]
         )
-        sig = item["signal"]
-        adj = 5.0 if sig == "MUA" else (2.0 if (sig == "GIỮ" and item["inPosition"]) else (-4.0 if sig == "BÁN" else 0.0))
+        penalty = 0.0
+        if float(item["oosRetPct"]) < 0.0:
+            penalty += 6.0
+        if float(item.get("profitFactor", 1.0)) < 1.0:
+            penalty += 5.0
+        proven_model_score = round(max(0.0, min(100.0, raw_model * trade_conf * cov_mult - penalty)), 1)
+
         macro_adj, macro_note, foreign_net_bn = compute_symbol_macro_adjustment(
             item["symbol"], macro_snapshot
         )
-        final_score = round(max(0.0, min(100.0, base_score + adj + macro_adj)), 1)
+        macro_market_score = round(max(0.0, min(100.0, 52.0 + macro_adj * 5.0 + reg_tilt)), 1)
+
+        sig = item["signal"]
+        timing_score = 86.0 if sig == "MUA" else (68.0 if (sig == "GIỮ" and item["inPosition"]) else (52.0 if sig == "GIỮ" else 20.0))
+
+        final_score = round(
+            max(0.0, min(100.0, 0.55 * proven_model_score + 0.25 * macro_market_score + 0.20 * timing_score)),
+            1,
+        )
 
         alpha = float(item["alpha"])
         alpha_txt = (
             f"vượt Buy & Hold {alpha:+.1f}%"
             if alpha >= 0
-            else f"giữ ổn định ({item['totalRet']:+.1f}% vs B&H {item['bhRet']:+.1f}%)"
+            else f"({item['totalRet']:+.1f}% vs B&H {item['bhRet']:+.1f}%)"
         )
         sig_note = (
-            "Đang có tín hiệu MUA cho kỳ kế tiếp."
+            "Tín hiệu MUA cho phiên tới."
             if sig == "MUA"
             else (
-                "Đang giữ vị thế mở từ nhịp tăng trước."
+                "Đang giữ vị thế tăng trưởng."
                 if (sig == "GIỮ" and item["inPosition"])
                 else (
-                    "Đang có tín hiệu BÁN chốt lời/cơ cấu."
+                    "Đang có tín hiệu BÁN cơ cấu."
                     if sig == "BÁN"
-                    else "Đứng ngoài chờ điểm kích hoạt mới."
+                    else "Chờ điểm kích hoạt MUA mới."
                 )
             )
         )
-        macro_suffix = f" ({macro_note})." if macro_note else ""
+        macro_suffix = f" | Vĩ mô/TT: {macro_note}" if macro_note else ""
         reason = (
-            f"Tối ưu nhất với {item['bestStrategyName']} ({item['paramsLabel']}): "
-            f"đạt {item['totalRet']:+.1f}% ({alpha_txt}), OOS 30% cuối {item['oosRetPct']:+.1f}%, "
-            f"MaxDD {item['maxDd']:.1f}%. {sig_note}{macro_suffix}"
+            f"Kiểm chứng {item['bestStrategyName']} ({item['paramsLabel']}): "
+            f"OOS 30% cuối {item['oosRetPct']:+.1f}%, Sharpe {item['sharpe']:.2f}, PF {item['profitFactor']:.2f}, "
+            f"{alpha_txt}, MaxDD {item['maxDd']:.1f}%. {sig_note}{macro_suffix}"
         )
         scored.append(
             {
                 **item,
                 "score": final_score,
+                "provenModelScore": proven_model_score,
+                "macroMarketScore": macro_market_score,
                 "foreignNetBn": foreign_net_bn,
                 "macroAdj": macro_adj,
                 "macroNote": macro_note,
+                "symbolNews": [],
                 "reason": reason,
             }
         )
 
     scored.sort(
-        key=lambda x: (x["score"], x["totalRet"], x["oosRetPct"], x["sharpe"]),
+        key=lambda x: (x["score"], x["provenModelScore"], x["oosRetPct"], x["sharpe"]),
         reverse=True,
     )
+
+    # Enrich top 10 finalists with live symbol news sentiment when live macro_snapshot is active
+    if macro_snapshot:
+        for cand in scored[:10]:
+            try:
+                s_news = fetch_symbol_live_news(cand["symbol"], limit=2, timeout=4)
+            except Exception:
+                s_news = []
+            if s_news:
+                cand["symbolNews"] = [
+                    {"title": n["title"], "sentiment": n["sentiment"]} for n in s_news[:2]
+                ]
+                avg_s = sum(int(n.get("sentimentVal", 0)) for n in s_news) / len(s_news)
+                if avg_s > 0.2:
+                    cand["score"] = round(min(100.0, cand["score"] + 1.8), 1)
+                    cand["macroMarketScore"] = round(min(100.0, cand["macroMarketScore"] + 4.0), 1)
+                    cand["reason"] += f" | Tin mới: {s_news[0]['title'][:70]}"
+                elif avg_s < -0.2:
+                    cand["score"] = round(max(0.0, cand["score"] - 1.8), 1)
+                    cand["macroMarketScore"] = round(max(0.0, cand["macroMarketScore"] - 4.0), 1)
+
+        scored.sort(
+            key=lambda x: (x["score"], x["provenModelScore"], x["oosRetPct"], x["sharpe"]),
+            reverse=True,
+        )
+
     limited = scored[: max(1, int(top_k))]
 
     raw_weights: list[float] = []

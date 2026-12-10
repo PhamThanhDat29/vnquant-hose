@@ -227,20 +227,20 @@ def test_generate_bot_reply_covers_all_app_data_intents(tmp_path, monkeypatch):
     assert "T+2.5" in generate_bot_reply("Quy tắc T+2.5 và biên độ trần sàn")
 
     # 2. Top 5 VN100
-    top5_reply = generate_bot_reply("Ngắn hạn nên mua mã nào?", get_recommendations_fn=_mock_recs)
+    top5_reply = generate_bot_reply("Ngắn hạn nên mua mã nào?", get_recommendations_fn=_mock_recs, env_path=empty_env)
     assert "SZC" in top5_reply and "22% NAV" in top5_reply and "100 mã" in top5_reply
 
     # 3. Price Snapshot
-    price_reply = generate_bot_reply("/gia FPT", load_data_fn=_mock_loader)
+    price_reply = generate_bot_reply("/gia FPT", load_data_fn=_mock_loader, env_path=empty_env)
     assert "FPT" in price_reply and "RSI(14)" in price_reply and "SL -7%" in price_reply
 
     # 4. Optimize 1 stock
-    opt_reply = generate_bot_reply("HPG có nên mua không? Khi nào bán?", load_data_fn=_mock_loader)
+    opt_reply = generate_bot_reply("HPG có nên mua không? Khi nào bán?", load_data_fn=_mock_loader, env_path=empty_env)
     assert "TỐI ƯU HÓA CHIẾN LƯỢC — HPG" in opt_reply
     assert "Khi nào MUA" in opt_reply and "Khi nào BÁN" in opt_reply
 
     # 5. Pattern Analog Forecast
-    pat_reply = generate_bot_reply("Dự đoán mẫu hình quá khứ FPT sắp tới", load_data_fn=_mock_loader)
+    pat_reply = generate_bot_reply("Dự đoán mẫu hình quá khứ FPT sắp tới", load_data_fn=_mock_loader, env_path=empty_env)
     assert "MẪU HÌNH QUÁ KHỨ — FPT" in pat_reply and "Xác suất tăng" in pat_reply
 
     # 6. Compare 2 stocks (deterministic without AI key)

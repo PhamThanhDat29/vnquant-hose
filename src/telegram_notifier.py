@@ -353,10 +353,13 @@ def set_telegram_bot_commands(
         raise TelegramError("Thiếu TELEGRAM_BOT_TOKEN để đăng ký menu lệnh.")
 
     commands = [
-        {"command": "top5", "description": "Top 5 cổ phiếu VN100 tối ưu (Ngắn hạn)"},
+        {"command": "top5", "description": "Top 5 cổ phiếu tiềm năng VN100 (Ngắn hạn)"},
         {"command": "nganhan", "description": "Top 5 VN100 Ngắn hạn (3 tháng)"},
         {"command": "trunghan", "description": "Top 5 VN100 Trung hạn (1 năm)"},
         {"command": "daihan", "description": "Top 5 VN100 Dài hạn (3 năm)"},
+        {"command": "5nam", "description": "Top 5 VN100 tầm nhìn 5 năm"},
+        {"command": "7nam", "description": "Top 5 VN100 tầm nhìn 7 năm"},
+        {"command": "10nam", "description": "Top 5 VN100 tầm nhìn 10 năm"},
         {"command": "gia", "description": "Xem giá & kỹ thuật 1 mã (VD: /gia FPT)"},
         {"command": "toiuu", "description": "Chiến lược tối ưu & điểm mua/bán (VD: /toiuu HPG)"},
         {"command": "dudoan", "description": "Mẫu hình quá khứ & dự phóng (VD: /dudoan VCB)"},
@@ -449,11 +452,18 @@ def format_recommendations_message(
             note = html.escape(str(item.get("buyPriceNote", "")))
             f_net_sym = item.get("foreignNetBn")
             f_sym_txt = f" • NN <code>{float(f_net_sym):+.1f} tỷ</code>" if (f_net_sym is not None and abs(float(f_net_sym)) >= 0.5) else ""
+            pm_score = item.get("provenModelScore")
+            mm_score = item.get("macroMarketScore")
+            pillar_txt = (
+                f"\n• Kiểm chứng: Mô hình <b>{float(pm_score):.0f}đ</b> | Vĩ mô/TT <b>{float(mm_score):.0f}đ</b>"
+                if (pm_score is not None and mm_score is not None)
+                else ""
+            )
 
             nav_txt = f"<b>{nav_pct}% NAV</b> ({alloc_vnd}đ • {shares} CP)" if nav_pct > 0 else "<b>0% NAV (Chờ)</b>"
             lines.append(
                 f"<b>#{item.get('rank')} {sym}</b> — {sig_tag} • Điểm {float(item.get('score', 0)):.0f}/100{f_sym_txt}\n"
-                f"• Giá: <code>{close_px}</code> ({day_chg:+.2f}%) | SL -7%: <code>{stop_loss}</code>\n"
+                f"• Giá: <code>{close_px}</code> ({day_chg:+.2f}%) | SL -7%: <code>{stop_loss}</code>{pillar_txt}\n"
                 f"• Tỷ trọng: {nav_txt}\n"
                 f"• Vùng mua: <code>{buy_lo} – {buy_hi}</code> ({note})\n"
                 f"• Tối ưu: {strat_name} (<i>{params_lbl}</i>) → <b>{tot_ret:+.1f}%</b> (B&amp;H {bh_ret:+.1f}%, Win {win_rate:.0f}%)"

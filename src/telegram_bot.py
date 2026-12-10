@@ -639,9 +639,20 @@ def _assemble_ai_context(
                     rec = evaluate_stock_for_horizon(sym, df, "medium")
                     if rec:
                         parts.append(
-                            f"[TỐI ƯU {sym}] {rec['bestStrategyName']} ({rec['paramsLabel']}), Signal={rec['signal']}, "
-                            f"LN={rec['totalRet']:+.1f}%, Win={rec['winRate']:.0f}%, Buy={rec['buyPriceLow']}–{rec['buyPriceHigh']}, SL={rec['stopLoss']}"
+                            f"[TỐI ƯU 1N {sym}] {rec['bestStrategyName']} ({rec['paramsLabel']}), Signal={rec['signal']}, "
+                            f"LN={rec['totalRet']:+.1f}%, OOS={rec['oosRetPct']:+.1f}%, Sharpe={rec['sharpe']:.2f}, "
+                            f"PF={rec['profitFactor']:.2f}, Win={rec['winRate']:.0f}%, "
+                            f"Buy={rec['buyPriceLow']}–{rec['buyPriceHigh']}, SL={rec['stopLoss']}"
                         )
+                try:
+                    pat = find_pattern_analogs(df=df, window=20, horizon=20, top_k=6, mode="seasonal", seasonal_days=45, symbol=sym)
+                    pst = pat.get("summary") or {}
+                    parts.append(
+                        f"[MẪU HÌNH 20P {sym}] Xác suất tăng={float(pst.get('winRateHorizon', 0)):.0f}%, "
+                        f"Trung vị={float(pst.get('medianRetHorizon', 0)):+.2f}%, Mục tiêu={pst.get('projectedMedian')}"
+                    )
+                except Exception:
+                    pass
                 news_list = fetch_symbol_live_news(sym, limit=3)
                 for n_it in news_list:
                     parts.append(f"[Tin {sym}] {n_it['title']}")
@@ -769,27 +780,41 @@ def generate_bot_reply(
         return format_scanner_message(rows=rows, strategy_name=strat.name, resolution="D", app_url=app_url)
 
     # Top 5 VN100 Recommendations
-    is_top5_cmd = cmd in {"/top5", "/nganhan", "/trunghan", "/daihan"}
+    is_top5_cmd = cmd in {"/top5", "/nganhan", "/trunghan", "/daihan", "/5nam", "/7nam", "/10nam"}
     is_top5_nl = not symbols and any(
         k in ascii_low
         for k in (
             "top 5", "top5", "de xuat", "khuyen nghi", "co phieu tiem nang",
             "mua ma nao", "nen mua gi", "chon ma nao", "co phieu nao",
-            "ngan han", "trung han", "dai han",
+            "ngan han", "trung han", "dai han", "5 nam", "7 nam", "10 nam",
         )
     )
     if is_top5_cmd or is_top5_nl:
-        if cmd == "/daihan" or "dai han" in ascii_low or "3 nam" in ascii_low:
+        if cmd == "/10nam" or "10 nam" in ascii_low:
+            horizon = "10y"
+        elif cmd == "/7nam" or "7 nam" in ascii_low:
+            horizon = "7y"
+        elif cmd == "/5nam" or "5 nam" in ascii_low:
+            horizon = "5y"
+        elif cmd == "/daihan" or "dai han" in ascii_low or "3 nam" in ascii_low:
             horizon = "long"
         elif cmd == "/trunghan" or "trung han" in ascii_low or "1 nam" in ascii_low:
             horizon = "medium"
         else:
             horizon = "short"
 
+        h_names = {
+            "short": "Ngắn hạn (3T)",
+            "medium": "Trung hạn (1N)",
+            "long": "Dài hạn (3N)",
+            "5y": "5 năm",
+            "7y": "7 năm",
+            "10y": "10 năm",
+        }
         if send_progress_fn:
-            h_txt = "Ngắn hạn (3T)" if horizon == "short" else ("Trung hạn (1N)" if horizon == "medium" else "Dài hạn (3N)")
-            send_progress_fn(f"⏳ Đang tổng hợp Top 5 VN100 {h_txt} từ cơ sở dữ liệu VNQuant...")
+            send_progress_fn(f"⏳ Đang tổng hợp Top 5 VN100 {h_names.get(horizon, horizon)} từ cơ sở dữ liệu VNQuant...")
 
+        macro_snap: Optional[dict[str, Any]] = None
         if get_recommendations_fn is not None:
             payload = get_recommendations_fn(horizon)
         else:
@@ -802,6 +827,32 @@ def generate_bot_reply(
                 cache_dir=cache_dir,
                 macro_snapshot=macro_snap,
             )
+
+        if ai_cfg.get("configured") and not cmd:
+            if macro_snap is None:
+                try:
+                    macro_snap = _get_macro()
+                except Exception:
+                    macro_snap = None
+            rec_lines = [
+                f"[TOP 5 VN100 - {payload.get('horizonLabel', horizon)}] "
+                f"Tổng phân bổ={payload.get('totalAllocatedNavPct', 0)}% NAV"
+            ]
+            for r in (payload.get("recommendations") or []):
+                rec_lines.append(
+                    f"#{r.get('rank')} {r.get('symbol')}: Điểm={r.get('score')}/100 "
+                    f"(Mô hình={r.get('provenModelScore')}, Vĩ mô/TT={r.get('macroMarketScore')}), "
+                    f"Tín hiệu={r.get('signal')}, Giá={r.get('latestClose')}, "
+                    f"Vùng mua={r.get('buyPriceLow')}–{r.get('buyPriceHigh')}, SL={r.get('stopLoss')}, "
+                    f"Tỷ trọng={r.get('navPct')}% NAV, OOS={r.get('oosRetPct')}%, Sharpe={r.get('sharpe')}, "
+                    f"Lý do={r.get('reason')}"
+                )
+            ctx = _assemble_ai_context([], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            full_ctx = "\n".join(rec_lines) + ("\n" + ctx if ctx else "")
+            ai_ans = answer_with_ai(raw, full_ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
+
         return format_recommendations_message([payload], app_url=app_url)
 
     # Symbol-specific intents
@@ -830,7 +881,18 @@ def generate_bot_reply(
         if df is None or df.empty:
             return f"❌ Không tìm thấy dữ liệu lịch sử cho mã <b>{html.escape(sym)}</b> trên VNDirect."
 
-        # Deep multi-factor analysis (when explicitly asking macro/news/sector/forecast/outlook)
+        # Natural-language symbol query -> Prefer Hybrid AI with full quantitative & macro context
+        if ai_cfg.get("configured") and not cmd:
+            try:
+                macro_snap = _get_macro()
+            except Exception:
+                macro_snap = None
+            ctx = _assemble_ai_context([sym], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
+            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
+            if ai_ans:
+                return ai_ans
+
+        # Deep multi-factor analysis (fallback or explicit when AI unavailable)
         deep_cues = (
             "phan tich", "chuyen sau", "trien vong", "danh gia", "ben le",
             "cung nganh", "vi mo", "chinh sach", "tin tuc", "tin gi", "khoi ngoai",
@@ -846,11 +908,6 @@ def generate_bot_reply(
                 news_items = fetch_symbol_live_news(sym, limit=4)
             except Exception:
                 news_items = []
-            if ai_cfg.get("configured"):
-                ctx = _assemble_ai_context([sym], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
-                ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
-                if ai_ans:
-                    return ai_ans
             return _answer_deep_stock_report(sym, df, macro_snap, news_items, app_url)
 
         # Historical Pattern Analog
@@ -871,15 +928,6 @@ def generate_bot_reply(
             return _answer_optimize_stock(sym, df, app_url)
 
         # Default ticker query -> Live Price & Technical Snapshot
-        if ai_cfg.get("configured") and not cmd and len(ascii_low.split()) >= 6:
-            try:
-                macro_snap = _get_macro()
-            except Exception:
-                macro_snap = None
-            ctx = _assemble_ai_context([sym], macro_snap, load_data_fn=load_data_fn, cache_dir=cache_dir)
-            ai_ans = answer_with_ai(raw, ctx, env_path=env_path)
-            if ai_ans:
-                return ai_ans
         return _answer_price_snapshot(sym, df, app_url)
 
     # Open-ended natural question (if AI configured, answer grounded in macro context!)

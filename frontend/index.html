@@ -465,13 +465,19 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+              <div class="flex flex-wrap items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
                 <button type="button" id="rec-btn-short" onclick="selectRecommendationHorizon('short')"
                   class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">Ngắn hạn (3T)</button>
                 <button type="button" id="rec-btn-medium" onclick="selectRecommendationHorizon('medium')"
                   class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Trung hạn (1N)</button>
                 <button type="button" id="rec-btn-long" onclick="selectRecommendationHorizon('long')"
                   class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Dài hạn (3N)</button>
+                <button type="button" id="rec-btn-5y" onclick="selectRecommendationHorizon('5y')"
+                  class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">5 năm</button>
+                <button type="button" id="rec-btn-7y" onclick="selectRecommendationHorizon('7y')"
+                  class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">7 năm</button>
+                <button type="button" id="rec-btn-10y" onclick="selectRecommendationHorizon('10y')"
+                  class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">10 năm</button>
               </div>
 
               <button type="button" id="rec-refresh-btn" onclick="loadRecommendations(state.recHorizon, true)"
@@ -516,6 +522,16 @@
               <p id="chart1-subtitle" class="text-xs text-[#475569]">Tín hiệu Close(t) → Khớp tại Open(t+1) • Mũi tên xanh: Mua • Mũi tên đỏ: Bán</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <!-- Chọn thời gian phân tích (Mặc định 5 năm) -->
+              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs" title="Chọn khoảng thời gian phân tích Backtest (Mặc định: 5 năm)">
+                <button type="button" id="c1-range-3m" onclick="setAnalysisRange('3m')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">3T</button>
+                <button type="button" id="c1-range-1y" onclick="setAnalysisRange('1y')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">1N</button>
+                <button type="button" id="c1-range-3y" onclick="setAnalysisRange('3y')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">3N</button>
+                <button type="button" id="c1-range-5y" onclick="setAnalysisRange('5y')" class="px-2 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">5N</button>
+                <button type="button" id="c1-range-7y" onclick="setAnalysisRange('7y')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">7N</button>
+                <button type="button" id="c1-range-10y" onclick="setAnalysisRange('10y')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">10N</button>
+                <button type="button" id="c1-range-all" onclick="setAnalysisRange('all')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Tất cả</button>
+              </div>
               <!-- Khung nến đồng bộ -->
               <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
                 <button type="button" id="c1-res-D" onclick="setResolution('D')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
@@ -1174,6 +1190,7 @@
       dataSource: 'api', // 'api' | 'csv'
       symbol: 'FPT',
       resolution: 'D', // 'D' | 'W' | 'M'
+      analysisRange: '5y', // '3m' | '1y' | '3y' | '5y' | '7y' | '10y' | 'all'
       priceStyle: 'candlestick', // 'candlestick' | 'line' | 'area'
       showPrice: true,
       showVolume: true,
@@ -1690,6 +1707,13 @@
           ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
           : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
       });
+      ['3m', '1y', '3y', '5y', '7y', '10y', 'all'].forEach(rk => {
+        const el = document.getElementById(`c1-range-${rk}`);
+        if (!el) return;
+        el.className = state.analysisRange === rk
+          ? 'px-2 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
+          : 'px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
       ['candlestick', 'line', 'area'].forEach(st => {
         const el = document.getElementById(`c1-style-${st}`);
         if (!el) return;
@@ -1709,6 +1733,28 @@
           ? 'px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition'
           : 'px-2.5 py-1 rounded-lg font-semibold border bg-white text-[#475569] border-[#E2E8F0] hover:text-[#0F172A] transition';
       });
+    }
+
+    function setAnalysisRange(rangeKey) {
+      state.analysisRange = rangeKey;
+      const endVal = document.getElementById('end-date').value || state.endDate || new Date().toISOString().slice(0, 10);
+      const endDt = new Date(endVal + 'T00:00:00');
+      let startStr = '2015-01-01';
+      if (rangeKey === '3m') {
+        const d = new Date(endDt); d.setMonth(d.getMonth() - 3);
+        startStr = d.toISOString().slice(0, 10);
+      } else if (rangeKey !== 'all') {
+        const yearsMap = { '1y': 1, '3y': 3, '5y': 5, '7y': 7, '10y': 10 };
+        const yrs = yearsMap[rangeKey] || 5;
+        const d = new Date(endDt); d.setFullYear(d.getFullYear() - yrs);
+        startStr = d.toISOString().slice(0, 10);
+      }
+      state.startDate = startStr;
+      state.endDate = endVal;
+      document.getElementById('start-date').value = startStr;
+      document.getElementById('end-date').value = endVal;
+      syncChartToolbarUI();
+      runBacktestFlow();
     }
 
     function setResolution(res) {
@@ -3298,7 +3344,7 @@
     }
 
     function syncRecommendationHorizonButtons(horizon) {
-      ['short', 'medium', 'long'].forEach(h => {
+      ['short', 'medium', 'long', '5y', '7y', '10y'].forEach(h => {
         const btn = document.getElementById(`rec-btn-${h}`);
         if (!btn) return;
         btn.className = h === horizon
@@ -3528,6 +3574,13 @@
                   <span class="font-mono-num font-bold text-[#0F172A]">${item.tradeCount}</span>
                 </div>
               </div>
+
+              ${(item.provenModelScore !== undefined || item.macroMarketScore !== undefined) ? `
+              <div class="flex flex-wrap gap-1 text-[10px]">
+                ${item.provenModelScore !== undefined ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] font-mono-num font-semibold" title="Điểm mô hình kiểm chứng (OOS, Sharpe, Profit Factor, Alpha)">Mô hình ${Number(item.provenModelScore).toFixed(0)}đ</span>` : ''}
+                ${item.macroMarketScore !== undefined ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-[#16A34A] font-mono-num font-semibold" title="Điểm thị trường, khối ngoại, ngành thế giới & tin tức">Vĩ mô/TT ${Number(item.macroMarketScore).toFixed(0)}đ</span>` : ''}
+                ${item.sectorName ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[#475569] font-medium truncate max-w-[120px]">${escHtml(item.sectorName)}</span>` : ''}
+              </div>` : ''}
 
               <p class="text-[11px] text-[#475569] leading-snug line-clamp-3" title="${escHtml(item.reason)}">
                 ${escHtml(item.reason)}
