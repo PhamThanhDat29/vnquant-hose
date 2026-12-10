@@ -170,8 +170,7 @@ def _call_gemini(
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
             "temperature": 0.25,
-            "maxOutputTokens": 1800,
-            "thinkingConfig": {"thinkingBudget": 0},
+            "maxOutputTokens": 2048,
         },
     }
 
@@ -444,7 +443,7 @@ def answer_with_ai(
         "1. Chỉ sử dụng số liệu thực tế nằm trong phần DỮ LIỆU HỆ THỐNG bên dưới; tuyệt đối không bịa giá cổ phiếu hay chỉ số.\n"
         "2. Trả lời bằng tiếng Việt rõ ràng, khách quan, đi thẳng vào câu hỏi của người dùng, giải thích mối liên hệ giữa chính sách tài khóa/tiền tệ Mỹ-Việt Nam, cổ phiếu cùng ngành thế giới, hàng hóa/vàng/crypto, dòng tiền khối ngoại và tín hiệu kỹ thuật.\n"
         "3. Luôn kết thúc bằng mức quản trị rủi ro / vùng cắt lỗ nếu có khuyến nghị cổ phiếu và lưu ý tham khảo.\n"
-        "4. Chỉ dùng định dạng text đơn giản hoặc các thẻ HTML Telegram hợp lệ gồm <b>, <i>, <code> (không dùng bảng markdown)."
+        "4. Chỉ xuất nội dung trả lời cuối cùng bằng tiếng Việt, dùng text đơn giản hoặc các thẻ HTML Telegram hợp lệ gồm <b>, <i>, <code> (tuyệt đối không xuất ghi chú nháp, tiếng Anh hay bảng markdown)."
     )
     user_prompt = f"CÂU HỎI NGƯỜI DÙNG:\n{question}\n\nDỮ LIỆU HỆ THỐNG THỜI GIAN THỰC:\n{context_text}"
 
