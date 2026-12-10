@@ -180,7 +180,10 @@ def test_extract_symbols_ignores_vietnamese_words_and_currency_vnd():
     assert extract_symbols_from_text("So sánh HPG và MWG giúp tôi") == ["HPG", "MWG"]
 
 
-def test_generate_bot_reply_covers_all_app_data_intents():
+def test_generate_bot_reply_covers_all_app_data_intents(tmp_path, monkeypatch):
+    for env_k in ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GEMINI_API_KEY_2", "GOOGLE_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(env_k, raising=False)
+    empty_env = tmp_path / "no.env"
     df_fpt = _mock_stock_df("FPT", 360)
     df_hpg = _mock_stock_df("HPG", 360)
 
@@ -240,9 +243,15 @@ def test_generate_bot_reply_covers_all_app_data_intents():
     pat_reply = generate_bot_reply("Dự đoán mẫu hình quá khứ FPT sắp tới", load_data_fn=_mock_loader)
     assert "MẪU HÌNH QUÁ KHỨ — FPT" in pat_reply and "Xác suất tăng" in pat_reply
 
-    # 6. Compare 2 stocks
-    cmp_reply = generate_bot_reply("So sánh FPT và HPG", load_data_fn=_mock_loader)
+    # 6. Compare 2 stocks (deterministic without AI key)
+    cmp_reply = generate_bot_reply("So sánh FPT và HPG", load_data_fn=_mock_loader, env_path=empty_env)
     assert "SO SÁNH FPT vs HPG" in cmp_reply
+
+    # 6b. Hybrid AI Q&A path when Gemini key is configured (mocked)
+    with patch("src.telegram_bot.get_ai_config", return_value={"configured": True, "provider": "gemini"}), \
+         patch("src.telegram_bot.answer_with_ai", return_value="<b>AI:</b> FPT và HPG cùng triển vọng.") as p_ai:
+        ai_cmp = generate_bot_reply("So sánh FPT và HPG", get_macro_fn=lambda: {}, load_data_fn=_mock_loader)
+        assert "AI:" in ai_cmp and p_ai.call_count == 1
 
     # 7. Real-Time Macro & Foreign Flow
     mock_macro = {
@@ -274,8 +283,8 @@ def test_generate_bot_reply_covers_all_app_data_intents():
             "items": [{"source": "CafeF", "title": "Khối ngoại mua ròng mạnh FPT", "sentiment": "Tích cực"}],
         },
     }
-    macro_reply1 = generate_bot_reply("/vimo", get_macro_fn=lambda: mock_macro)
-    macro_reply2 = generate_bot_reply("Khối ngoại hôm nay mua bán gì?", get_macro_fn=lambda: mock_macro)
+    macro_reply1 = generate_bot_reply("/vimo", get_macro_fn=lambda: mock_macro, env_path=empty_env)
+    macro_reply2 = generate_bot_reply("Khối ngoại hôm nay mua bán gì?", get_macro_fn=lambda: mock_macro, env_path=empty_env)
     assert "VĨ MÔ" in macro_reply1
     assert "90% NAV" in macro_reply1 and "FPT(+120.0tỷ)" in macro_reply2
 

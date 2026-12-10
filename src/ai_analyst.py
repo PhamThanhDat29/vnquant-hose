@@ -15,27 +15,55 @@ from src.telegram_notifier import _load_local_env
 AI_BRIEF_LOCK = threading.Lock()
 AI_BRIEF_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 AI_BRIEF_TTL_SECONDS = 600.0
+_GEMINI_RR_INDEX = 0
+
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+FALLBACK_GEMINI_MODELS = ("gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite")
+
+
+def _parse_key_list(*raw_values: str) -> list[str]:
+    """Split comma/whitespace/newline separated API keys and deduplicate preserving order."""
+    keys: list[str] = []
+    seen: set[str] = set()
+    for val in raw_values:
+        if not val:
+            continue
+        for part in re.split(r"[\s,;]+", val.strip()):
+            k = part.strip()
+            if k and k not in seen:
+                seen.add(k)
+                keys.append(k)
+    return keys
 
 
 def get_ai_config(env_path: Union[str, Path] = ".env") -> dict[str, Any]:
-    """Resolve optional Gemini or OpenAI-compatible credentials from env vars or .env."""
+    """Resolve optional Gemini (supports multi-key rotation) or OpenAI credentials without exposing secrets."""
     file_env = _load_local_env(env_path)
 
     def _get(key: str, default: str = "") -> str:
         return (os.environ.get(key, "").strip() or file_env.get(key, "").strip() or default).strip()
 
-    gemini_key = _get("GEMINI_API_KEY") or _get("GOOGLE_API_KEY")
+    gemini_keys = _parse_key_list(
+        _get("GEMINI_API_KEYS"),
+        _get("GEMINI_API_KEY"),
+        _get("GEMINI_API_KEY_2"),
+        _get("GOOGLE_API_KEY"),
+    )
     openai_key = _get("OPENAI_API_KEY")
 
-    if gemini_key:
-        model = _get("GEMINI_MODEL") or _get("AI_MODEL") or "gemini-2.5-flash"
+    if gemini_keys:
+        model = _get("GEMINI_MODEL") or _get("AI_MODEL") or DEFAULT_GEMINI_MODEL
+        models = [model] + [m for m in FALLBACK_GEMINI_MODELS if m != model]
         return {
             "configured": True,
             "provider": "gemini",
-            "apiKey": gemini_key,
+            "apiKey": gemini_keys[0],
+            "apiKeys": gemini_keys,
+            "keyCount": len(gemini_keys),
             "model": model,
+            "models": models,
             "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
-            "modeLabel": f"Hybrid AI ({model})",
+            "modeLabel": f"Gemini AI ({model})",
         }
     if openai_key:
         model = _get("OPENAI_MODEL") or _get("AI_MODEL") or "gpt-4o-mini"
@@ -44,7 +72,10 @@ def get_ai_config(env_path: Union[str, Path] = ".env") -> dict[str, Any]:
             "configured": True,
             "provider": "openai",
             "apiKey": openai_key,
+            "apiKeys": [openai_key],
+            "keyCount": 1,
             "model": model,
+            "models": [model],
             "baseUrl": base_url.rstrip("/"),
             "modeLabel": f"Hybrid AI ({model})",
         }
@@ -52,19 +83,23 @@ def get_ai_config(env_path: Union[str, Path] = ".env") -> dict[str, Any]:
         "configured": False,
         "provider": "quant_synthesizer",
         "apiKey": "",
+        "apiKeys": [],
+        "keyCount": 0,
         "model": "Rule + Cross-Market Quant v2",
+        "models": [],
         "baseUrl": "",
         "modeLabel": "Định lượng Đa nguồn (Sẵn sàng gắn Gemini AI)",
     }
 
 
 def ai_env_status(env_path: Union[str, Path] = ".env") -> dict[str, Any]:
-    """Return safe AI configuration metadata without exposing API keys."""
+    """Return safe AI configuration metadata without exposing any key material."""
     cfg = get_ai_config(env_path=env_path)
     return {
         "configured": bool(cfg["configured"]),
         "provider": str(cfg["provider"]),
         "model": str(cfg["model"]),
+        "keyCount": int(cfg.get("keyCount", 0)),
         "modeLabel": str(cfg["modeLabel"]),
     }
 
@@ -109,34 +144,68 @@ def sanitize_telegram_html(raw_text: str) -> str:
 def _call_gemini(
     system_prompt: str,
     user_prompt: str,
-    api_key: str,
-    model: str = "gemini-2.5-flash",
+    api_keys: Union[str, list[str]],
+    model: Union[str, list[str]] = DEFAULT_GEMINI_MODEL,
     timeout: int = 20,
 ) -> Optional[str]:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    """Call Gemini REST API via x-goog-api-key header with round-robin key rotation & failover."""
+    global _GEMINI_RR_INDEX
+    keys = [api_keys] if isinstance(api_keys, str) else list(api_keys or [])
+    keys = [k.strip() for k in keys if k and k.strip()]
+    if not keys:
+        return None
+
+    models = [model] if isinstance(model, str) else list(model or [DEFAULT_GEMINI_MODEL])
+    models = [m.strip() for m in models if m and m.strip()]
+    if not models:
+        models = list(FALLBACK_GEMINI_MODELS)
+
+    with AI_BRIEF_LOCK:
+        start_idx = _GEMINI_RR_INDEX % len(keys)
+        _GEMINI_RR_INDEX = (_GEMINI_RR_INDEX + 1) % len(keys)
+    ordered_keys = keys[start_idx:] + keys[:start_idx]
+
     payload = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 900},
+        "generationConfig": {"temperature": 0.25, "maxOutputTokens": 1500},
     }
-    try:
-        resp = requests.post(
-            url,
-            params={"key": api_key},
-            json=payload,
-            timeout=timeout,
-        )
-        if not resp.ok:
-            return None
-        data = resp.json() or {}
-        cands = data.get("candidates") or []
-        if not cands:
-            return None
-        parts = ((cands[0].get("content") or {}).get("parts") or [])
-        text = "\n".join(str(p.get("text", "")) for p in parts if p.get("text")).strip()
-        return text or None
-    except Exception:
-        return None
+
+    for mod_name in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{mod_name}:generateContent"
+        try_next_model = False
+        for key in ordered_keys:
+            try:
+                resp = requests.post(
+                    url,
+                    headers={
+                        "x-goog-api-key": key,
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                    timeout=timeout,
+                )
+                if resp.status_code == 404:
+                    try_next_model = True
+                    break
+                if resp.status_code in (401, 403, 429) or resp.status_code >= 500 or not resp.ok:
+                    continue
+                data = resp.json() or {}
+                cands = data.get("candidates") or []
+                if not cands:
+                    continue
+                parts = ((cands[0].get("content") or {}).get("parts") or [])
+                visible = [str(p.get("text", "")) for p in parts if p.get("text") and not p.get("thought")]
+                if not visible:
+                    visible = [str(p.get("text", "")) for p in parts if p.get("text")]
+                text = "\n".join(visible).strip()
+                if text:
+                    return text
+            except Exception:
+                continue
+        if not try_next_model and not any(m != mod_name for m in models):
+            break
+    return None
 
 
 def _call_openai_compat(
@@ -326,7 +395,13 @@ def generate_ai_macro_brief(
     ctx = _snapshot_to_compact_context(macro_snapshot)
     raw: Optional[str] = None
     if cfg["provider"] == "gemini":
-        raw = _call_gemini(system_prompt, ctx, cfg["apiKey"], cfg["model"], timeout=16)
+        raw = _call_gemini(
+            system_prompt,
+            ctx,
+            cfg.get("apiKeys") or cfg["apiKey"],
+            cfg.get("models") or cfg["model"],
+            timeout=16,
+        )
     elif cfg["provider"] == "openai":
         raw = _call_openai_compat(system_prompt, ctx, cfg["apiKey"], cfg["baseUrl"], cfg["model"], timeout=16)
 
@@ -371,7 +446,13 @@ def answer_with_ai(
 
     raw: Optional[str] = None
     if cfg["provider"] == "gemini":
-        raw = _call_gemini(system_prompt, user_prompt, cfg["apiKey"], cfg["model"], timeout=timeout)
+        raw = _call_gemini(
+            system_prompt,
+            user_prompt,
+            cfg.get("apiKeys") or cfg["apiKey"],
+            cfg.get("models") or cfg["model"],
+            timeout=timeout,
+        )
     elif cfg["provider"] == "openai":
         raw = _call_openai_compat(system_prompt, user_prompt, cfg["apiKey"], cfg["baseUrl"], cfg["model"], timeout=timeout)
 
