@@ -99,6 +99,10 @@
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
       cursor: pointer;
     }
+    /* Smooth touch pan/pinch & crisp Plotly crosshair */
+    .js-plotly-plot, .js-plotly-plot .draglayer {
+      touch-action: none !important;
+    }
     /* Sidebar collapse transition on desktop */
     @media (min-width: 1024px) {
       #sidebar {
@@ -550,9 +554,15 @@
                 <button type="button" id="c1-layer-volume" onclick="toggleChartLayer('volume')" class="px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition">Khối lượng</button>
                 <button type="button" id="c1-layer-ind" onclick="toggleChartLayer('indicators')" class="px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition">Chỉ báo</button>
               </div>
+              <!-- Zoom nhanh (chuột / cảm ứng) -->
+              <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs" title="Phóng to / Thu nhỏ / Đặt lại khung nhìn (hoặc lăn chuột / vuốt trên biểu đồ)">
+                <button type="button" onclick="zoomChartById('chart-price', 0.6)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Phóng to (+)">+</button>
+                <button type="button" onclick="zoomChartById('chart-price', 1.5)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Thu nhỏ (-)">−</button>
+                <button type="button" onclick="resetChartZoom('chart-price')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A] transition" title="Xem toàn bộ">Reset</button>
+              </div>
             </div>
           </div>
-          <div id="chart-price" class="w-full h-[460px]"></div>
+          <div id="chart-price" class="w-full h-[480px] sm:h-[520px]"></div>
         </div>
 
         <!-- Biểu đồ 2: Equity Curve vs Buy & Hold + Drawdown -->
@@ -560,7 +570,12 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="text-sm font-bold text-[#0F172A]">Biểu đồ 2 — Tăng trưởng tài sản (Equity Curve) &amp; Sụt giảm tối đa (Drawdown)</h2>
-              <p class="text-xs text-[#475569]">So sánh hiệu suất Chiến lược (đường xanh liền) với Buy &amp; Hold (đường xám nét đứt)</p>
+              <p class="text-xs text-[#475569]">So sánh hiệu suất Chiến lược (đường xanh dương) với Buy &amp; Hold (đường xám mảnh) • Lăn chuột để zoom, kéo để trượt</p>
+            </div>
+            <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+              <button type="button" onclick="zoomChartById('chart-equity', 0.6)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Phóng to (+)">+</button>
+              <button type="button" onclick="zoomChartById('chart-equity', 1.5)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Thu nhỏ (-)">−</button>
+              <button type="button" onclick="resetChartZoom('chart-equity')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A] transition" title="Xem toàn bộ">Reset</button>
             </div>
           </div>
           <div id="chart-equity" class="w-full h-[410px]"></div>
@@ -1798,6 +1813,89 @@
       if (state.lastBacktest) renderPriceChart(state.lastBacktest);
     }
 
+    const PLOTLY_INTERACTIVE_CONFIG = {
+      responsive: true,
+      scrollZoom: true,
+      displaylogo: false,
+      displayModeBar: true,
+      modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d']
+    };
+
+    function _fitYAxisForRange(el, xMin, xMax) {
+      const meta = el && el._vnqRangeMeta;
+      if (!meta || !meta.dates.length) return;
+      const t0 = new Date(xMin).getTime();
+      const t1 = new Date(xMax).getTime();
+      if (!Number.isFinite(t0) || !Number.isFinite(t1)) return;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < meta.dates.length; i++) {
+        const ts = meta.timestamps[i];
+        if (ts >= t0 && ts <= t1) {
+          if (meta.lows[i] < lo) lo = meta.lows[i];
+          if (meta.highs[i] > hi) hi = meta.highs[i];
+        }
+      }
+      if (Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo) {
+        const pad = Math.max((hi - lo) * 0.06, hi * 0.008);
+        Plotly.relayout(el, { 'yaxis.range': [lo - pad, hi + pad] });
+      }
+    }
+
+    function attachAutoFitY(el, dates, lows, highs) {
+      if (!el || !dates || !dates.length) return;
+      el._vnqRangeMeta = {
+        dates,
+        timestamps: dates.map(d => new Date(d).getTime()),
+        lows,
+        highs,
+        fitting: false
+      };
+      if (el.removeAllListeners) el.removeAllListeners('plotly_relayout');
+      el.on('plotly_relayout', (ev) => {
+        const meta = el._vnqRangeMeta;
+        if (!meta || meta.fitting) return;
+        const r0 = ev['xaxis.range[0]'] ?? (Array.isArray(ev['xaxis.range']) ? ev['xaxis.range'][0] : null);
+        const r1 = ev['xaxis.range[1]'] ?? (Array.isArray(ev['xaxis.range']) ? ev['xaxis.range'][1] : null);
+        if (ev['xaxis.autorange'] === true) {
+          meta.fitting = true;
+          Plotly.relayout(el, { 'yaxis.autorange': true }).finally(() => { meta.fitting = false; });
+          return;
+        }
+        if (r0 && r1) {
+          meta.fitting = true;
+          Promise.resolve(_fitYAxisForRange(el, r0, r1)).finally(() => { meta.fitting = false; });
+        }
+      });
+    }
+
+    function zoomChartById(chartId, factor) {
+      const el = document.getElementById(chartId);
+      const meta = el && el._vnqRangeMeta;
+      if (!el || !el.layout || !el.layout.xaxis || !meta || !meta.timestamps.length) return;
+      const curRange = el.layout.xaxis.range;
+      const fullStart = meta.timestamps[0];
+      const fullEnd = meta.timestamps[meta.timestamps.length - 1];
+      const cur0 = curRange && curRange[0] ? new Date(curRange[0]).getTime() : fullStart;
+      const cur1 = curRange && curRange[1] ? new Date(curRange[1]).getTime() : fullEnd;
+      const span = Math.max(cur1 - cur0, 86400000 * 7);
+      const newSpan = Math.min(fullEnd - fullStart, Math.max(86400000 * 14, span * factor));
+      let next1 = cur1;
+      let next0 = next1 - newSpan;
+      if (next0 < fullStart) {
+        next0 = fullStart;
+        next1 = Math.min(fullEnd, fullStart + newSpan);
+      }
+      const d0 = new Date(next0).toISOString().slice(0, 10);
+      const d1 = new Date(next1).toISOString().slice(0, 10);
+      Plotly.relayout(el, { 'xaxis.range': [d0, d1] });
+    }
+
+    function resetChartZoom(chartId) {
+      const el = document.getElementById(chartId);
+      if (!el) return;
+      Plotly.relayout(el, { 'xaxis.autorange': true, 'yaxis.autorange': true });
+    }
+
     function renderPriceChart(res) {
       const el = document.getElementById('chart-price');
       if (!res.bars || !res.bars.length) {
@@ -1852,8 +1950,8 @@
             high: res.bars.map(b => b.high),
             low: res.bars.map(b => b.low),
             close: closes,
-            increasing: { line: { color: '#16A34A', width: 1 }, fillcolor: '#16A34A' },
-            decreasing: { line: { color: '#DC2626', width: 1 }, fillcolor: '#DC2626' },
+            increasing: { line: { color: '#16A34A', width: 0.9 }, fillcolor: '#16A34A' },
+            decreasing: { line: { color: '#DC2626', width: 0.9 }, fillcolor: '#DC2626' },
             xaxis: 'x',
             yaxis: priceYAxis
           });
@@ -1893,14 +1991,14 @@
               type: 'scatter', mode: 'lines',
               name: `Kênh trên (${res.indicators.entryPeriod})`,
               x: dates, y: res.indicators.upper,
-              line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+              line: { color: 'rgba(37, 99, 235, 0.85)', width: 1.3 },
               xaxis: 'x', yaxis: priceYAxis
             });
             traces.push({
               type: 'scatter', mode: 'lines',
               name: `Kênh dưới (${res.indicators.exitPeriod})`,
               x: dates, y: res.indicators.lower,
-              line: { color: '#D97706', width: 1.5, dash: 'dot' },
+              line: { color: 'rgba(217, 119, 6, 0.85)', width: 1.3 },
               xaxis: 'x', yaxis: priceYAxis
             });
           } else if (indType === 'trend_pullback') {
@@ -1908,14 +2006,14 @@
               type: 'scatter', mode: 'lines',
               name: `SMA Xu hướng (${res.indicators.trendPeriod})`,
               x: dates, y: res.indicators.trendMa,
-              line: { color: '#D97706', width: 1.9 },
+              line: { color: '#D97706', width: 1.8 },
               xaxis: 'x', yaxis: priceYAxis
             });
             traces.push({
               type: 'scatter', mode: 'lines',
               name: `SMA Chốt lời (${res.indicators.exitMaPeriod})`,
               x: dates, y: res.indicators.exitMa,
-              line: { color: '#2563EB', width: 1.5, dash: 'dot' },
+              line: { color: '#2563EB', width: 1.4 },
               xaxis: 'x', yaxis: priceYAxis
             });
           } else if (indType === 'bb_rsi') {
@@ -1923,21 +2021,21 @@
               type: 'scatter', mode: 'lines',
               name: `BB Trên (${res.indicators.bbPeriod}, ${res.indicators.bbStd}σ)`,
               x: dates, y: res.indicators.bbUpper,
-              line: { color: '#2563EB', width: 1.4, dash: 'dot' },
+              line: { color: 'rgba(37, 99, 235, 0.78)', width: 1.2 },
               xaxis: 'x', yaxis: priceYAxis
             });
             traces.push({
               type: 'scatter', mode: 'lines',
               name: `BB Giữa`,
               x: dates, y: res.indicators.bbMid,
-              line: { color: '#64748B', width: 1.2, dash: 'dash' },
+              line: { color: 'rgba(100, 116, 139, 0.78)', width: 1.2 },
               xaxis: 'x', yaxis: priceYAxis
             });
             traces.push({
               type: 'scatter', mode: 'lines',
               name: `BB Dưới`,
               x: dates, y: res.indicators.bbLower,
-              line: { color: '#16A34A', width: 1.4, dash: 'dot' },
+              line: { color: 'rgba(22, 163, 74, 0.78)', width: 1.2 },
               xaxis: 'x', yaxis: priceYAxis
             });
           } else if (indType === 'macd_trend') {
@@ -1982,16 +2080,16 @@
               type: 'scatter', mode: 'lines',
               name: 'Senkou A',
               x: dates, y: res.indicators.spanA,
-              line: { color: '#16A34A', width: 1.1, dash: 'dot' },
+              line: { color: 'rgba(22, 163, 74, 0.72)', width: 1.1 },
               xaxis: 'x', yaxis: priceYAxis
             });
             traces.push({
               type: 'scatter', mode: 'lines',
               name: 'Senkou B (Mây)',
               x: dates, y: res.indicators.spanB,
-              line: { color: '#D97706', width: 1.1, dash: 'dot' },
+              line: { color: 'rgba(217, 119, 6, 0.72)', width: 1.1 },
               fill: 'tonexty',
-              fillcolor: 'rgba(148, 163, 184, 0.16)',
+              fillcolor: 'rgba(148, 163, 184, 0.14)',
               xaxis: 'x', yaxis: priceYAxis
             });
           } else if (indType === 'supertrend') {
@@ -2188,12 +2286,18 @@
         plot_bgcolor: '#FFFFFF',
         font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
         margin: { l: 66, r: 20, t: 10, b: 32 },
-        hovermode: 'x unified',
+        dragmode: 'pan',
+        hovermode: 'x',
         legend: { orientation: 'h', y: 1.05, x: 0, bgcolor: 'rgba(255,255,255,0)' },
         xaxis: {
           rangeslider: { visible: false },
           gridcolor: '#F1F5F9',
           linecolor: '#E2E8F0',
+          showspikes: true,
+          spikemode: 'across',
+          spikethickness: 1,
+          spikedash: 'solid',
+          spikecolor: 'rgba(37, 99, 235, 0.40)',
           rangebreaks: state.resolution === 'D' ? [{ bounds: ['sat', 'mon'] }] : []
         }
       };
@@ -2292,7 +2396,10 @@
         }
       }
 
-      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+      Plotly.newPlot(el, traces, layout, PLOTLY_INTERACTIVE_CONFIG);
+      if (showP) {
+        attachAutoFitY(el, dates, res.bars.map(b => b.low), res.bars.map(b => b.high));
+      }
     }
 
     function renderEquityChart(res) {
@@ -2317,7 +2424,7 @@
           type: 'scatter', mode: 'lines',
           name: 'Buy & Hold (VNĐ)',
           x: dates, y: res.bhCurve,
-          line: { color: '#64748B', width: 1.7, dash: 'dash' },
+          line: { color: '#64748B', width: 1.4 },
           xaxis: 'x', yaxis: 'y'
         },
         {
@@ -2333,7 +2440,7 @@
           type: 'scatter', mode: 'lines',
           name: 'Drawdown Buy & Hold (%)',
           x: dates, y: res.bhDrawdown,
-          line: { color: '#94A3B8', width: 1.2, dash: 'dot' },
+          line: { color: 'rgba(100, 116, 139, 0.65)', width: 1.1 },
           xaxis: 'x', yaxis: 'y2'
         }
       ];
@@ -2343,11 +2450,17 @@
         plot_bgcolor: '#FFFFFF',
         font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
         margin: { l: 74, r: 20, t: 10, b: 32 },
-        hovermode: 'x unified',
+        dragmode: 'pan',
+        hovermode: 'x',
         legend: { orientation: 'h', y: 1.07, x: 0, bgcolor: 'rgba(255,255,255,0)' },
         xaxis: {
           gridcolor: '#F1F5F9',
           linecolor: '#E2E8F0',
+          showspikes: true,
+          spikemode: 'across',
+          spikethickness: 1,
+          spikedash: 'solid',
+          spikecolor: 'rgba(37, 99, 235, 0.40)',
           rangebreaks: state.resolution === 'D' ? [{ bounds: ['sat', 'mon'] }] : []
         },
         yaxis: {
@@ -2364,7 +2477,10 @@
         }
       };
 
-      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+      Plotly.newPlot(el, traces, layout, PLOTLY_INTERACTIVE_CONFIG);
+      const eqMins = res.equityCurve.map((v, i) => Math.min(v, res.bhCurve[i] ?? v));
+      const eqMaxs = res.equityCurve.map((v, i) => Math.max(v, res.bhCurve[i] ?? v));
+      attachAutoFitY(el, dates, eqMins, eqMaxs);
     }
 
     function renderTradeLog() {
@@ -2858,14 +2974,20 @@
         plot_bgcolor: '#FFFFFF',
         font: { family: 'Inter, sans-serif', size: 11, color: '#475569' },
         margin: { l: 56, r: 20, t: 16, b: 42 },
-        hovermode: 'x unified',
+        dragmode: 'pan',
+        hovermode: 'x',
         legend: { orientation: 'h', y: 1.07, x: 0, bgcolor: 'rgba(255,255,255,0)' },
         xaxis: {
           title: { text: 'Số phiên tương đối so với hôm nay (0 = phiên gần nhất)', font: { size: 11 } },
           gridcolor: '#F1F5F9',
           zeroline: true,
           zerolinecolor: '#0F172A',
-          zerolinewidth: 1.5
+          zerolinewidth: 1.2,
+          showspikes: true,
+          spikemode: 'across',
+          spikethickness: 1,
+          spikedash: 'solid',
+          spikecolor: 'rgba(37, 99, 235, 0.40)'
         },
         yaxis: {
           title: { text: 'Biến động (%)', font: { size: 11 } },
@@ -2879,12 +3001,12 @@
             type: 'line',
             xref: 'x', x0: 0, x1: 0,
             yref: 'paper', y0: 0, y1: 1,
-            line: { color: '#0F172A', width: 1.5, dash: 'dot' }
+            line: { color: 'rgba(15, 23, 42, 0.45)', width: 1.2 }
           }
         ]
       };
 
-      Plotly.newPlot(el, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['lasso2d', 'select2d'] });
+      Plotly.newPlot(el, traces, layout, PLOTLY_INTERACTIVE_CONFIG);
     }
 
     function renderPatternTable(res) {
