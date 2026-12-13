@@ -269,14 +269,14 @@
               class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
           </div>
           <div>
-            <label for="slippage" class="block text-[11px] font-medium text-[#475569] mb-1">Trượt giá (%)</label>
+            <label for="slippage" class="block text-[11px] font-medium text-[#475569] mb-1" title="Chênh lệch giá khớp lệnh thực tế so với giá mở cửa kỳ vọng">Trượt giá (%) <span class="text-[10px] text-[#64748B]">(lệch giá)</span></label>
             <input id="slippage" type="number" step="0.05" min="0" max="5" value="0.00"
               class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:border-[#2563EB]" />
           </div>
         </div>
 
         <div class="px-2.5 py-2 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[11px] text-[#92400E] leading-relaxed">
-          <span class="font-semibold">Quy tắc HOSE:</span> Long-only • Lô 100 • T+2.5 • Khớp Open T+1 • Biên độ ±7%
+          <span class="font-semibold">Quy tắc HOSE:</span> Chỉ mua (không bán khống) • Lô chẵn 100 CP • Hàng về T+2.5 (bán từ phiên t+3) • Khớp giá Mở cửa phiên sau • Biên độ trần/sàn ±7%
         </div>
       </section>
 
@@ -699,9 +699,9 @@
                   <th class="py-3 px-3">Ngày phiên gần nhất</th>
                   <th class="py-3 px-3 text-right">Giá đóng cửa (VNĐ)</th>
                   <th class="py-3 px-3 text-center">Tín hiệu phiên tới</th>
-                  <th class="py-3 px-4">Độ tin cậy quá khứ</th>
-                  <th class="py-3 px-3 text-right">Cắt lỗ tham khảo (-7%)</th>
-                  <th class="py-3 px-4 text-right">KL mua gợi ý (lô 100)</th>
+                  <th class="py-3 px-4">Độ tin cậy quá khứ <span class="block font-normal normal-case text-[10px] text-[#64748B]">(Tỷ lệ thắng • Tổng lãi)</span></th>
+                  <th class="py-3 px-3 text-right">Cắt lỗ tham khảo (-7%) <span class="block font-normal normal-case text-[10px] text-[#64748B]">(Ngưỡng bảo vệ vốn)</span></th>
+                  <th class="py-3 px-4 text-right">KL mua gợi ý <span class="block font-normal normal-case text-[10px] text-[#64748B]">(Làm tròn lô 100 CP)</span></th>
                 </tr>
               </thead>
               <tbody id="scanner-table-body" class="divide-y divide-[#E2E8F0]">
@@ -950,14 +950,14 @@
                   <th class="py-2.5 px-3">#</th>
                   <th class="py-2.5 px-3">Chiến lược</th>
                   <th class="py-2.5 px-3">Bộ tham số</th>
-                  <th class="py-2.5 px-3 text-right">Tổng LN (%)</th>
-                  <th class="py-2.5 px-3 text-right">CAGR (%)</th>
-                  <th class="py-2.5 px-3 text-right">Max DD (%)</th>
-                  <th class="py-2.5 px-3 text-right">Win Rate</th>
-                  <th class="py-2.5 px-3 text-right">PF</th>
-                  <th class="py-2.5 px-3 text-right">Sharpe</th>
+                  <th class="py-2.5 px-3 text-right" title="Tổng lợi nhuận ròng sau phí & thuế">Tổng LN (%)</th>
+                  <th class="py-2.5 px-3 text-right" title="Tốc độ tăng trưởng kép trung bình mỗi năm">CAGR (%) <span class="block font-normal normal-case text-[9px] text-[#64748B]">Lãi kép/năm</span></th>
+                  <th class="py-2.5 px-3 text-right" title="Mức sụt giảm tài sản sâu nhất từ đỉnh xuống đáy">Max DD (%) <span class="block font-normal normal-case text-[9px] text-[#64748B]">Tụt sâu nhất</span></th>
+                  <th class="py-2.5 px-3 text-right" title="Tỷ lệ % số lệnh có lãi trên tổng số lệnh đã đóng">Win Rate <span class="block font-normal normal-case text-[9px] text-[#64748B]">Tỷ lệ thắng</span></th>
+                  <th class="py-2.5 px-3 text-right" title="Profit Factor = Tổng tiền lãi / Tổng tiền lỗ (≥ 1.5 là tốt)">PF <span class="block font-normal normal-case text-[9px] text-[#64748B]">Lãi/Lỗ</span></th>
+                  <th class="py-2.5 px-3 text-right" title="Hiệu quả sinh lời trên mỗi đơn vị rủi ro (≥ 1.0 là tốt)">Sharpe <span class="block font-normal normal-case text-[9px] text-[#64748B]">Lãi/Rủi ro</span></th>
                   <th class="py-2.5 px-3 text-right">Số lệnh</th>
-                  <th class="py-2.5 px-3 text-right">30% cuối (OOS)</th>
+                  <th class="py-2.5 px-3 text-right" title="Out-of-Sample: Kiểm chứng lại trên 30% dữ liệu gần nhất để tránh quá khớp">30% cuối (OOS) <span class="block font-normal normal-case text-[9px] text-[#64748B]">Kiểm chứng</span></th>
                   <th class="py-2.5 px-3 text-center">Hành động</th>
                 </tr>
               </thead>
@@ -1646,25 +1646,32 @@
       const cards = [
         {
           title: 'Tổng lợi nhuận (%)',
+          hint: 'Lãi/lỗ ròng toàn kỳ',
           val: fmtPct(kpis.totalRet),
           bh: fmtPct(kpis.bhRet),
+          bhLabel: 'Buy & Hold (Mua giữ)',
           positive: kpis.totalRet >= 0
         },
         {
           title: 'CAGR (%)',
+          hint: 'Lãi kép TB mỗi năm',
           val: fmtPct(kpis.cagr),
           bh: fmtPct(kpis.bhCagr),
+          bhLabel: 'Buy & Hold (Mua giữ)',
           positive: kpis.cagr >= 0
         },
         {
           title: 'Max Drawdown (%)',
+          hint: 'Mức tụt sâu nhất từ đỉnh',
           val: fmtPct(kpis.maxDd, false),
           bh: fmtPct(kpis.bhMaxDd, false),
+          bhLabel: 'Buy & Hold (Mua giữ)',
           positive: kpis.maxDd >= kpis.bhMaxDd,
           isDanger: true
         },
         {
           title: 'Win Rate (%)',
+          hint: 'Tỷ lệ % lệnh có lãi',
           val: `${kpis.winRate.toFixed(1)}%`,
           bh: `${kpis.closedCount} lệnh đóng`,
           bhLabel: 'Số lệnh',
@@ -1672,18 +1679,23 @@
         },
         {
           title: 'Profit Factor',
+          hint: 'Tổng lãi / Tổng lỗ (≥1.5 tốt)',
           val: Number(kpis.profitFactor).toFixed(2),
           bh: typeof kpis.bhProfitFactor === 'number' ? kpis.bhProfitFactor.toFixed(2) : kpis.bhProfitFactor,
+          bhLabel: 'Buy & Hold (Mua giữ)',
           positive: kpis.profitFactor >= 1.2
         },
         {
           title: 'Sharpe Ratio',
+          hint: 'Lãi / Rủi ro (≥1.0 tốt)',
           val: Number(kpis.sharpe).toFixed(2),
           bh: Number(kpis.bhSharpe).toFixed(2),
+          bhLabel: 'Buy & Hold (Mua giữ)',
           positive: kpis.sharpe >= 1.0
         },
         {
           title: 'Tổng phí & thuế',
+          hint: 'Phí GD + thuế bán 0.1%',
           val: `${fmtVND(kpis.totalFeesPaid)} ₫`,
           bh: `${(state.buyFeePct + state.sellFeePct + state.sellTaxPct).toFixed(2)}% vòng`,
           bhLabel: 'Biểu phí',
@@ -1698,12 +1710,15 @@
               ? 'text-[#DC2626]'
               : (c.positive ? 'text-[#16A34A]' : 'text-[#DC2626]'));
         return `
-          <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-3.5 flex flex-col justify-between">
-            <span class="text-[11px] font-semibold text-[#475569] truncate">${c.title}</span>
+          <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-3.5 flex flex-col justify-between" title="${escHtml(c.hint)}">
+            <div>
+              <span class="block text-[11px] font-semibold text-[#0F172A] truncate">${c.title}</span>
+              <span class="block text-[10px] text-[#64748B] truncate">${c.hint}</span>
+            </div>
             <div class="mt-1.5 text-lg font-bold font-mono-num ${valColor} tracking-tight">${c.val}</div>
-            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-              <span class="text-[#475569]">${c.bhLabel || 'Buy & Hold'}</span>
-              <span class="font-mono-num font-semibold text-[#0F172A]">${c.bh}</span>
+            <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] gap-1">
+              <span class="text-[#475569] truncate">${c.bhLabel || 'Buy & Hold'}</span>
+              <span class="font-mono-num font-semibold text-[#0F172A] shrink-0">${c.bh}</span>
             </div>
           </div>
         `;
@@ -3174,32 +3189,32 @@
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-slate-100">
           <div>
-            <span class="text-[11px] text-[#475569]">Tổng lợi nhuận</span>
+            <span class="text-[11px] text-[#475569]">Tổng lợi nhuận <span class="text-[10px] text-[#64748B]">(sau phí)</span></span>
             <div class="text-base font-bold font-mono-num ${retCls}">${fmtPct(b.totalRet)}</div>
-            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold ${bhCls}">${fmtPct(bm.bhRet)}</span></div>
+            <div class="text-[11px] text-[#475569]">Mua &amp; giữ: <span class="font-mono-num font-semibold ${bhCls}">${fmtPct(bm.bhRet)}</span></div>
           </div>
           <div>
-            <span class="text-[11px] text-[#475569]">CAGR / Năm</span>
+            <span class="text-[11px] text-[#475569]">CAGR <span class="text-[10px] text-[#64748B]">(lãi kép/năm)</span></span>
             <div class="text-base font-bold font-mono-num ${b.cagr >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(b.cagr)}</div>
-            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold">${fmtPct(bm.bhCagr)}</span></div>
+            <div class="text-[11px] text-[#475569]">Mua &amp; giữ: <span class="font-mono-num font-semibold">${fmtPct(bm.bhCagr)}</span></div>
           </div>
           <div>
-            <span class="text-[11px] text-[#475569]">Max Drawdown</span>
+            <span class="text-[11px] text-[#475569]">Max Drawdown <span class="text-[10px] text-[#64748B]">(tụt sâu nhất)</span></span>
             <div class="text-base font-bold font-mono-num text-[#DC2626]">${fmtPct(b.maxDd, false)}</div>
-            <div class="text-[11px] text-[#475569]">B&amp;H: <span class="font-mono-num font-semibold">${fmtPct(bm.bhMaxDd, false)}</span></div>
+            <div class="text-[11px] text-[#475569]">Mua &amp; giữ: <span class="font-mono-num font-semibold">${fmtPct(bm.bhMaxDd, false)}</span></div>
           </div>
           <div>
-            <span class="text-[11px] text-[#475569]">Win Rate / PF</span>
+            <span class="text-[11px] text-[#475569]">Win Rate <span class="text-[10px] text-[#64748B]">(tỷ lệ thắng)</span> / PF</span>
             <div class="text-base font-bold font-mono-num text-[#0F172A]">${b.winRate.toFixed(1)}%</div>
-            <div class="text-[11px] text-[#475569]">PF: <span class="font-mono-num font-semibold">${b.profitFactor.toFixed(2)}</span></div>
+            <div class="text-[11px] text-[#475569]" title="Profit Factor = Tổng lãi / Tổng lỗ">Lãi/Lỗ (PF): <span class="font-mono-num font-semibold">${b.profitFactor.toFixed(2)}</span></div>
           </div>
           <div>
-            <span class="text-[11px] text-[#475569]">Sharpe / Số lệnh</span>
+            <span class="text-[11px] text-[#475569]">Sharpe <span class="text-[10px] text-[#64748B]">(lãi/rủi ro)</span></span>
             <div class="text-base font-bold font-mono-num text-[#0F172A]">${b.sharpe.toFixed(2)}</div>
             <div class="text-[11px] text-[#475569]">Tổng: <span class="font-mono-num font-semibold">${b.tradeCount} lệnh</span></div>
           </div>
           <div>
-            <span class="text-[11px] text-[#475569]">Kiểm chứng 30% cuối (OOS)</span>
+            <span class="text-[11px] text-[#475569]">30% cuối (OOS) <span class="text-[10px] text-[#64748B]">(kiểm chứng)</span></span>
             <div class="text-base font-bold font-mono-num ${oosCls}">${fmtPct(b.oosRetPct)}</div>
             <div class="text-[11px] text-[#475569]">Từ ${res.oosStartDate}</div>
           </div>
@@ -3643,12 +3658,12 @@
                   <span class="text-sm font-bold font-mono-num text-[#0F172A]">${fmtVND(item.latestClose)}</span>
                   <span class="text-[11px] font-mono-num font-semibold ml-1 ${dayCls}">${fmtPct(item.dayChgPct)}</span>
                 </div>
-                <span class="text-[10px] font-mono-num text-[#475569]">SL -7%: ${fmtVND(item.stopLoss)}</span>
+                <span class="text-[10px] font-mono-num text-[#475569]" title="Mức cắt lỗ tham khảo (-7% từ giá mua)">Cắt lỗ (-7%): ${fmtVND(item.stopLoss)}</span>
               </div>
 
               <div class="rounded-lg border ${item.navPct > 0 ? 'border-emerald-200 bg-[#DCFCE7]/35' : 'border-red-200 bg-[#FEE2E2]/35'} p-2.5 space-y-1.5">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-[10px] font-bold uppercase tracking-wide text-[#475569]">Kế hoạch mua</span>
+                  <span class="text-[10px] font-bold uppercase tracking-wide text-[#475569]" title="NAV = Tổng vốn đầu tư của bạn">Kế hoạch mua (% vốn NAV)</span>
                   <span class="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full ${item.navPct > 0 ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#FEE2E2] text-[#DC2626]'}">
                     ${item.navPct > 0 ? `${item.navPct}% NAV` : '0% NAV (Chờ)'}
                   </span>
@@ -3679,16 +3694,16 @@
               </div>
 
               <div class="grid grid-cols-2 gap-1.5 text-[10px]">
-                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
-                  <span class="text-[#475569]">Win:</span>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between" title="Tỷ lệ % lệnh có lãi">
+                  <span class="text-[#475569]">Thắng (Win):</span>
                   <span class="font-mono-num font-bold text-[#0F172A]">${Number(item.winRate).toFixed(0)}%</span>
                 </div>
-                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
-                  <span class="text-[#475569]">MaxDD:</span>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between" title="Mức sụt giảm sâu nhất từ đỉnh">
+                  <span class="text-[#475569]">Tụt (MaxDD):</span>
                   <span class="font-mono-num font-bold text-[#DC2626]">${fmtPct(item.maxDd, false)}</span>
                 </div>
-                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
-                  <span class="text-[#475569]">OOS:</span>
+                <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between" title="Kiểm chứng trên 30% dữ liệu gần nhất (Out-of-Sample)">
+                  <span class="text-[#475569]">Kiểm chứng (OOS):</span>
                   <span class="font-mono-num font-bold ${oosCls}">${fmtPct(item.oosRetPct)}</span>
                 </div>
                 <div class="bg-white rounded border border-[#E2E8F0] px-2 py-1 flex justify-between">
