@@ -13,7 +13,12 @@ import pandas as pd
 import requests
 
 from src.data_loader import is_index_symbol, load_data, read_watchlist
-from src.macro_market import HEADERS_JSON, get_macro_market_snapshot
+from src.macro_market import (
+    HEADERS_JSON,
+    compute_symbol_macro_adjustment,
+    get_macro_market_snapshot,
+    get_symbol_sector_info,
+)
 from src.recommender import DEFAULT_VN100_UNIVERSE, _round_hose_tick
 
 VN30_SYMBOLS: list[str] = [
@@ -72,6 +77,187 @@ def _fmt_target_price(val: float, group: str) -> float:
     return round(px, 3)
 
 
+def _eval_long_only_pos(closes: np.ndarray, pos: np.ndarray) -> tuple[float, float]:
+    """Causal vectorized evaluation: position[t] applied to return[t+1]."""
+    if len(closes) < 20 or len(pos) != len(closes):
+        return 0.0, 0.0
+    rets = np.diff(closes) / np.maximum(closes[:-1], 1e-9)
+    strat_rets = pos[:-1] * rets
+    # Approximate round-trip transaction cost drag when position flips
+    flips = np.abs(np.diff(np.concatenate(([0.0], pos[:-1]))))
+    strat_rets = strat_rets - flips * 0.0018
+    total_ret_pct = (float(np.prod(1.0 + strat_rets)) - 1.0) * 100.0
+    std = float(np.std(strat_rets))
+    sharpe = (float(np.mean(strat_rets)) / std) * math.sqrt(252.0) if std > 1e-9 else 0.0
+    return total_ret_pct, sharpe
+
+
+def _pick_optimal_indicator(
+    closes: np.ndarray,
+    highs: Optional[list[float]] = None,
+    lows: Optional[list[float]] = None,
+) -> dict[str, Any]:
+    """Evaluate 6 fast vectorized indicator rules on daily history and return the best performer."""
+    c = closes[-250:] if len(closes) > 250 else closes
+    n = len(c)
+    s = pd.Series(c, dtype=float)
+
+    candidates: list[tuple[str, str, np.ndarray]] = []
+
+    # 1. EMA 5/20
+    ema5 = s.ewm(span=5, adjust=False).mean().to_numpy()
+    ema20 = s.ewm(span=20, adjust=False).mean().to_numpy()
+    candidates.append(("EMA Crossover", "EMA 5/20", (ema5 > ema20).astype(float)))
+
+    # 2. SMA 10/30
+    sma10 = s.rolling(10, min_periods=1).mean().to_numpy()
+    sma30 = s.rolling(30, min_periods=1).mean().to_numpy()
+    candidates.append(("SMA Crossover", "SMA 10/30", (sma10 > sma30).astype(float)))
+
+    # 3. MACD(12,26,9) + EMA50
+    ema12 = s.ewm(span=12, adjust=False).mean()
+    ema26 = s.ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    macd_sig = macd.ewm(span=9, adjust=False).mean()
+    ema50 = s.ewm(span=min(50, max(20, n // 2)), adjust=False).mean()
+    pos_macd = ((macd > macd_sig) & (s >= ema50 * 0.98)).astype(float).to_numpy()
+    candidates.append(("MACD + EMA50", "MACD(12,26,9) + EMA50", pos_macd))
+
+    # 4. RSI(14) 30/70 state machine
+    delta = s.diff().fillna(0.0)
+    up = delta.clip(lower=0.0).ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    down = (-delta.clip(upper=0.0)).ewm(alpha=1.0 / 14.0, adjust=False).mean()
+    rs = up / down.replace(0.0, 1e-9)
+    rsi_arr = (100.0 - (100.0 / (1.0 + rs))).to_numpy()
+    pos_rsi = np.zeros(n, dtype=float)
+    holding = False
+    for i in range(14, n):
+        if not holding and rsi_arr[i] <= 35.0:
+            holding = True
+        elif holding and rsi_arr[i] >= 72.0:
+            holding = False
+        pos_rsi[i] = 1.0 if holding else 0.0
+    candidates.append(("RSI Đảo chiều", "RSI(14) 35/72", pos_rsi))
+
+    # 5. Donchian 20/10
+    hi_s = pd.Series(highs[-n:] if highs and len(highs) >= n else c, dtype=float)
+    lo_s = pd.Series(lows[-n:] if lows and len(lows) >= n else c, dtype=float)
+    dc_hi = hi_s.rolling(20, min_periods=5).max().shift(1).bfill().to_numpy()
+    dc_lo = lo_s.rolling(10, min_periods=3).min().shift(1).bfill().to_numpy()
+    pos_dc = np.zeros(n, dtype=float)
+    holding = False
+    for i in range(5, n):
+        if not holding and c[i] > dc_hi[i]:
+            holding = True
+        elif holding and c[i] < dc_lo[i]:
+            holding = False
+        pos_dc[i] = 1.0 if holding else 0.0
+    candidates.append(("Donchian Breakout", "Donchian 20/10", pos_dc))
+
+    # 6. SuperTrend ATR(10) x 2.5 approximation
+    prev_c = s.shift(1).fillna(s.iloc[0])
+    tr = pd.concat([(hi_s - lo_s).abs(), (hi_s - prev_c).abs(), (lo_s - prev_c).abs()], axis=1).max(axis=1)
+    atr10 = tr.rolling(10, min_periods=3).mean().bfill().to_numpy()
+    hl2 = ((hi_s + lo_s) / 2.0).to_numpy()
+    upper = hl2 + 2.5 * atr10
+    lower = hl2 - 2.5 * atr10
+    pos_st = np.zeros(n, dtype=float)
+    bull = True
+    for i in range(1, n):
+        if c[i] > upper[i - 1]:
+            bull = True
+        elif c[i] < lower[i - 1]:
+            bull = False
+        pos_st[i] = 1.0 if bull else 0.0
+    candidates.append(("SuperTrend (ATR)", "SuperTrend(10, 2.5×ATR)", pos_st))
+
+    best: Optional[tuple[float, str, str, float, np.ndarray]] = None
+    for name, ind, pos in candidates:
+        ret_pct, sharpe = _eval_long_only_pos(c, pos)
+        score = ret_pct + 6.0 * sharpe
+        if best is None or score > best[0]:
+            best = (score, name, ind, ret_pct, pos)
+
+    assert best is not None
+    _, b_name, b_ind, b_ret, b_pos = best
+    cur = b_pos[-1]
+    prev = b_pos[-2] if len(b_pos) >= 2 else cur
+    if cur > 0.5 and prev < 0.5:
+        sig = "MUA"
+    elif cur < 0.5 and prev > 0.5:
+        sig = "BÁN"
+    elif cur > 0.5:
+        sig = "GIỮ"
+    else:
+        sig = "CHỜ"
+
+    return {
+        "optimalStrategy": b_name,
+        "optimalIndicator": b_ind,
+        "optimalSignal": sig,
+        "optimalRetPct": round(b_ret, 1),
+    }
+
+
+def _build_tech_and_macro_notes(
+    *,
+    symbol: str,
+    group: str,
+    rt: float,
+    ema20: float,
+    sma50: float,
+    rsi14: float,
+    ret20: float,
+    foreign_net_bn: float,
+    macro_regime_score: float,
+    macro_snapshot: Optional[dict[str, Any]],
+) -> tuple[str, str]:
+    """Generate concise Vietnamese technical and macro explanations for each asset."""
+    vs_ema20 = "trên EMA20" if rt >= ema20 else "dưới EMA20"
+    vs_sma50 = "trên SMA50" if rt >= sma50 else "dưới SMA50"
+    if rsi14 >= 70.0:
+        rsi_txt = f"RSI {rsi14:.0f} (quá mua)"
+    elif rsi14 >= 50.0:
+        rsi_txt = f"RSI {rsi14:.0f} (tích cực)"
+    elif rsi14 >= 35.0:
+        rsi_txt = f"RSI {rsi14:.0f} (trung tính)"
+    else:
+        rsi_txt = f"RSI {rsi14:.0f} (quá bán)"
+    mom_txt = f"20 phiên {ret20 * 100.0:+.1f}%"
+    nn_txt = ""
+    if group == "stock" and abs(foreign_net_bn) >= 0.5:
+        nn_txt = f"; NN {'mua' if foreign_net_bn > 0 else 'bán'} ròng {abs(foreign_net_bn):.1f} tỷ"
+    tech_note = f"Giá {vs_ema20} & {vs_sma50}, {rsi_txt}, đà {mom_txt}{nn_txt}."
+
+    reg = (macro_snapshot or {}).get("regime") or {}
+    reg_label = str(reg.get("label") or ("Tích cực" if macro_regime_score >= 58 else ("Thận trọng" if macro_regime_score <= 42 else "Trung lập")))
+    mkt = (macro_snapshot or {}).get("market") or {}
+
+    if group == "stock":
+        sec_info = get_symbol_sector_info(symbol)
+        sector_name = sec_info.get("sectorName", "Cổ phiếu HOSE")
+        if macro_snapshot:
+            _, macro_adj_note, _ = compute_symbol_macro_adjustment(symbol, macro_snapshot)
+        else:
+            macro_adj_note = ""
+        base_m = f"Ngành {sector_name}; vĩ mô VN {reg_label} ({macro_regime_score:.0f}/100)."
+        macro_note = f"{base_m} {macro_adj_note}".strip()
+    elif group == "index":
+        breadth = mkt.get("breadthPct")
+        m_nn = mkt.get("foreignNetBn")
+        b_txt = f"Độ rộng tăng {breadth:.0f}%" if isinstance(breadth, (int, float)) else "Theo dõi thanh khoản HOSE"
+        nn_m = f", khối ngoại {m_nn:+.0f} tỷ" if isinstance(m_nn, (int, float)) else ""
+        macro_note = f"Chính sách tiền tệ & vĩ mô {reg_label} ({macro_regime_score:.0f}/100); {b_txt}{nn_m}; chịu tác động USD/VND & Fed."
+    elif group == "gold":
+        macro_note = "Nhạy cảm với chỉ số USD (DXY), kỳ vọng lãi suất Fed, lạm phát & nhu cầu trú ẩn địa chính trị."
+    elif group == "commodity":
+        macro_note = "Phụ thuộc cung–cầu OPEC+, tăng trưởng công nghiệp Mỹ–Trung, chi phí vận tải & sức mạnh USD."
+    else:
+        macro_note = "Biến động theo thanh khoản USD toàn cầu, khẩu vị rủi ro Fed, dòng vốn ETF & chu kỳ Bitcoin."
+
+    return tech_note, macro_note
+
+
 def compute_multi_horizon_forecast(
     *,
     symbol: str,
@@ -87,6 +273,7 @@ def compute_multi_horizon_forecast(
     hourly_closes: Optional[list[float]] = None,
     foreign_net_bn: float = 0.0,
     macro_regime_score: float = 50.0,
+    macro_snapshot: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     """Compute grounded quantitative price & % forecasts for 1h, 1d, 1w, 1m, 3m vs realtime price."""
     closes = np.array([float(x) for x in daily_closes if x is not None and float(x) > 0], dtype=float)
@@ -227,6 +414,20 @@ def compute_multi_horizon_forecast(
     else:
         trend_label = "Đi ngang"
 
+    opt_info = _pick_optimal_indicator(closes, daily_highs, daily_lows)
+    tech_note, macro_note = _build_tech_and_macro_notes(
+        symbol=symbol,
+        group=group,
+        rt=rt,
+        ema20=ema20,
+        sma50=sma50,
+        rsi14=rsi14,
+        ret20=ret20,
+        foreign_net_bn=foreign_net_bn,
+        macro_regime_score=macro_regime_score,
+        macro_snapshot=macro_snapshot,
+    )
+
     return {
         "symbol": symbol,
         "display": display,
@@ -239,6 +440,12 @@ def compute_multi_horizon_forecast(
         "foreignNetBn": round(float(foreign_net_bn), 2),
         "trendLabel": trend_label,
         "growthScore": growth_score,
+        "optimalStrategy": opt_info["optimalStrategy"],
+        "optimalIndicator": opt_info["optimalIndicator"],
+        "optimalSignal": opt_info["optimalSignal"],
+        "optimalRetPct": opt_info["optimalRetPct"],
+        "techAnalysis": tech_note,
+        "macroAnalysis": macro_note,
         "isTop5": False,
         "top5Rank": None,
         "f1h": f_1h,
@@ -344,6 +551,7 @@ def get_trend_forecast_board(
             daily_lows=d1.get("lows"),
             hourly_closes=h1.get("closes"),
             macro_regime_score=regime_score,
+            macro_snapshot=macro_snap,
         )
 
     def _eval_vnindex() -> Optional[dict[str, Any]]:
@@ -376,6 +584,7 @@ def get_trend_forecast_board(
                 daily_lows=df_d["low"].astype(float).tail(260).tolist(),
                 hourly_closes=h_closes,
                 macro_regime_score=regime_score,
+                macro_snapshot=macro_snap,
             )
         except Exception:
             return None
@@ -409,6 +618,7 @@ def get_trend_forecast_board(
                 daily_lows=df["low"].astype(float).tail(260).tolist(),
                 foreign_net_bn=f_net,
                 macro_regime_score=regime_score,
+                macro_snapshot=macro_snap,
             )
         except Exception:
             return None

@@ -212,15 +212,34 @@
           </div>
         </div>
 
+        <!-- Khoảng thời gian lịch sử (Droplist) -->
+        <div>
+          <label for="sidebar-history-range" class="block text-xs font-semibold uppercase tracking-wider text-[#475569] mb-1.5">Khoảng thời gian lịch sử</label>
+          <select id="sidebar-history-range" onchange="onSidebarHistoryRangeChange()"
+            class="w-full px-3 py-2 text-xs sm:text-sm font-medium bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]">
+            <option value="1m">1 tháng gần nhất</option>
+            <option value="3m">3 tháng gần nhất</option>
+            <option value="6m">6 tháng gần nhất</option>
+            <option value="1y">1 năm gần nhất</option>
+            <option value="2y">2 năm gần nhất</option>
+            <option value="3y">3 năm gần nhất</option>
+            <option value="5y" selected>5 năm gần nhất (Mặc định)</option>
+            <option value="7y">7 năm gần nhất</option>
+            <option value="10y">10 năm gần nhất</option>
+            <option value="all">Tất cả dữ liệu lịch sử</option>
+            <option value="custom">Tùy chỉnh Từ ngày / Đến ngày</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="start-date" class="block text-[11px] font-medium text-[#475569] mb-1">Từ ngày</label>
-            <input id="start-date" type="date" value=""
+            <input id="start-date" type="date" value="" onchange="onManualDateChange()"
               class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
           </div>
           <div>
             <label for="end-date" class="block text-[11px] font-medium text-[#475569] mb-1">Đến ngày</label>
-            <input id="end-date" type="date" value=""
+            <input id="end-date" type="date" value="" onchange="onManualDateChange()"
               class="w-full px-2.5 py-1.5 text-xs font-mono-num bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
           </div>
         </div>
@@ -249,16 +268,6 @@
           <label for="capital-input" class="block text-[11px] font-medium text-[#475569] mb-1">Vốn ban đầu (VNĐ)</label>
           <input id="capital-input" type="text" value="100,000,000"
             class="w-full px-3 py-2 text-sm font-mono-num font-semibold bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
-        </div>
-
-        <!-- Khung thời gian (Nến Ngày / Tuần / Tháng) -->
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-[#475569] mb-1.5">Khung thời gian (Nến)</label>
-          <div class="grid grid-cols-3 p-1 bg-slate-100 rounded-lg border border-[#E2E8F0]">
-            <button type="button" id="sb-res-D" onclick="setResolution('D')" class="py-1 text-xs font-semibold rounded-md bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
-            <button type="button" id="sb-res-W" onclick="setResolution('W')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tuần</button>
-            <button type="button" id="sb-res-M" onclick="setResolution('M')" class="py-1 text-xs font-semibold rounded-md text-[#475569] hover:text-[#0F172A] transition">Tháng</button>
-          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2.5">
@@ -291,7 +300,17 @@
 
       <!-- Chiến lược & Tham số -->
       <section class="space-y-3 pt-1 border-t border-[#E2E8F0]">
-        <label for="strategy-select" class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Chiến lược giao dịch (14 PTKT)</label>
+        <div class="flex items-center justify-between gap-2">
+          <label for="strategy-select" class="block text-xs font-semibold uppercase tracking-wider text-[#475569]">Chiến lược giao dịch (14 PTKT)</label>
+        </div>
+        <label class="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-blue-50/70 border border-blue-200 cursor-pointer select-none">
+          <input id="auto-optimize-toggle" type="checkbox" checked onchange="onAutoOptimizeToggle()"
+            class="rounded border-slate-300 text-[#2563EB] focus:ring-0" />
+          <div class="leading-tight">
+            <div class="text-xs font-semibold text-[#1D4ED8]">Tự động chọn Chiến lược Tối ưu</div>
+            <div class="text-[10px] text-[#475569]">Tab 1 luôn dùng chỉ báo &amp; tham số hiệu quả nhất</div>
+          </div>
+        </label>
         <select id="strategy-select" onchange="onStrategyChange()"
           class="w-full px-3 py-2 text-sm font-medium bg-white border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]">
           <optgroup label="Xu hướng (Trend)">
@@ -416,6 +435,18 @@
 
       <!-- TAB 1: BACKTEST CHIẾN LƯỢC -->
       <section id="tab-backtest" class="space-y-5">
+
+        <!-- Active Strategy Mode Banner -->
+        <div id="tab1-opt-banner" class="bg-blue-50/70 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-[#1E3A8A] font-medium">
+            <span class="px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold">TỐI ƯU</span>
+            <span id="tab1-opt-banner-text">Đang quét chiến lược tối ưu cho mã hiện tại...</span>
+          </div>
+          <button type="button" id="tab1-enable-auto-btn" onclick="enableAutoOptimizeAndRun()"
+            class="hidden px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-[11px] font-semibold transition">
+            Quay lại Chiến lược Tối ưu
+          </button>
+        </div>
 
         <!-- KPI Cards Row (Chiến lược vs Buy & Hold) -->
         <div id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
@@ -1048,7 +1079,7 @@
         <!-- Forecast Table -->
         <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm overflow-hidden">
           <div class="px-3 py-2 bg-slate-50 border-b border-[#E2E8F0] text-[11px] text-[#475569] flex items-center justify-between sm:hidden">
-            <span>Vuốt ngang bảng để xem 1h → 3M</span>
+            <span>Vuốt ngang bảng để xem 1h → 3M &amp; Diễn giải</span>
             <span class="font-semibold text-[#2563EB]">Cột Mã được ghim</span>
           </div>
           <div class="overflow-x-auto no-scrollbar">
@@ -1063,10 +1094,12 @@
                   <th class="py-2.5 sm:py-3 px-2 sm:px-3 text-right cursor-pointer hover:text-[#2563EB] whitespace-nowrap" onclick="sortTrendForecast('f1m')">1 tháng (1M) <span id="fc-sort-f1m"></span></th>
                   <th class="py-2.5 sm:py-3 px-2 sm:px-3 text-right cursor-pointer hover:text-[#2563EB] whitespace-nowrap" onclick="sortTrendForecast('f3m')">3 tháng (3M) <span id="fc-sort-f3m"></span></th>
                   <th class="py-2.5 sm:py-3 px-2 sm:px-3 text-center cursor-pointer hover:text-[#2563EB] whitespace-nowrap" onclick="sortTrendForecast('growthScore')">Xu hướng <span id="fc-sort-growthScore"></span></th>
+                  <th class="py-2.5 sm:py-3 px-2 sm:px-3 text-left cursor-pointer hover:text-[#2563EB] whitespace-nowrap" onclick="sortTrendForecast('optimalRetPct')">Chiến lược / Chỉ báo tối ưu <span id="fc-sort-optimalRetPct"></span></th>
+                  <th class="py-2.5 sm:py-3 px-2 sm:px-3 text-left min-w-[260px]">Diễn giải Kỹ thuật &amp; Vĩ mô</th>
                 </tr>
               </thead>
               <tbody id="fc-table-body" class="divide-y divide-[#E2E8F0]">
-                <tr><td colspan="8" class="py-8 text-center text-[#475569]">Đang tải dữ liệu dự đoán...</td></tr>
+                <tr><td colspan="10" class="py-8 text-center text-[#475569]">Đang tải dữ liệu dự đoán...</td></tr>
               </tbody>
             </table>
           </div>
@@ -1311,7 +1344,8 @@
       dataSource: 'api', // 'api' | 'csv'
       symbol: 'FPT',
       resolution: 'D', // 'D' | 'W' | 'M'
-      analysisRange: '5y', // '3m' | '1y' | '3y' | '5y' | '7y' | '10y' | 'all'
+      analysisRange: '5y', // '1m' | '3m' | '6m' | '1y' | '2y' | '3y' | '5y' | '7y' | '10y' | 'all' | 'custom'
+      autoOptimize: true,
       priceStyle: 'candlestick', // 'candlestick' | 'line' | 'area'
       showPrice: true,
       showVolume: true,
@@ -1556,7 +1590,23 @@
       `).join('');
     }
 
+    function onAutoOptimizeToggle() {
+      const chk = document.getElementById('auto-optimize-toggle');
+      state.autoOptimize = !!chk?.checked;
+      runBacktestFlow();
+    }
+
+    function enableAutoOptimizeAndRun() {
+      state.autoOptimize = true;
+      const chk = document.getElementById('auto-optimize-toggle');
+      if (chk) chk.checked = true;
+      runBacktestFlow();
+    }
+
     function onStrategyChange() {
+      state.autoOptimize = false;
+      const chk = document.getElementById('auto-optimize-toggle');
+      if (chk) chk.checked = false;
       state.strategy = document.getElementById('strategy-select').value;
       renderStrategyParams();
       runBacktestFlow();
@@ -1566,6 +1616,9 @@
     }
 
     function updateParam(key, rawVal) {
+      state.autoOptimize = false;
+      const chk = document.getElementById('auto-optimize-toggle');
+      if (chk) chk.checked = false;
       const defParam = STRATEGY_DEFS[state.strategy].params.find(p => p.key === key);
       const isFloat = defParam && defParam.step < 1;
       const val = isFloat ? Math.round(parseFloat(rawVal) * 10) / 10 : parseInt(rawVal, 10);
@@ -1690,7 +1743,8 @@
             sell_fee_pct: state.sellFeePct,
             sell_tax_pct: state.sellTaxPct,
             slippage_pct: state.slippagePct,
-            csv_id: state.dataSource === 'csv' ? state.csvId : null
+            csv_id: state.dataSource === 'csv' ? state.csvId : null,
+            auto_optimize: !!state.autoOptimize
           })
         });
 
@@ -1698,6 +1752,17 @@
         state.endDate = res.endDate;
         document.getElementById('start-date').value = res.startDate;
         document.getElementById('end-date').value = res.endDate;
+
+        if (res.usedStrategy) {
+          state.strategy = res.usedStrategy;
+          if (res.usedParams && state.params[res.usedStrategy]) {
+            state.params[res.usedStrategy] = { ...state.params[res.usedStrategy], ...res.usedParams };
+          }
+          const sel = document.getElementById('strategy-select');
+          if (sel) sel.value = res.usedStrategy;
+          renderStrategyParams();
+        }
+        renderTab1OptBanner(res);
 
         state.lastBacktest = res;
         updateHeaderSnapshot(res);
@@ -1721,6 +1786,24 @@
       } finally {
         btn.disabled = false;
         lbl.textContent = 'Chạy Backtest';
+      }
+    }
+
+    function renderTab1OptBanner(res) {
+      const box = document.getElementById('tab1-opt-banner');
+      const txt = document.getElementById('tab1-opt-banner-text');
+      const btn = document.getElementById('tab1-enable-auto-btn');
+      if (!box || !txt) return;
+      const sName = res?.usedStrategyName || STRATEGY_DEFS[state.strategy]?.name || state.strategy;
+      const pLbl = res?.usedParamsLabel ? ` (${res.usedParamsLabel})` : '';
+      if (res?.autoOptimized) {
+        box.className = 'bg-blue-50/75 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs';
+        txt.innerHTML = `★ <b>Đang tính theo Chiến lược Tối ưu:</b> ${escHtml(sName)}${escHtml(pLbl)} • Quét ${res.evaluatedConfigs || 0} cấu hình (${escHtml(res.startDate)} → ${escHtml(res.endDate)})`;
+        if (btn) btn.classList.add('hidden');
+      } else {
+        box.className = 'bg-slate-50 border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs';
+        txt.innerHTML = `<b>Chế độ tùy chỉnh:</b> ${escHtml(sName)}${escHtml(pLbl)} (${escHtml(res?.startDate || '')} → ${escHtml(res?.endDate || '')})`;
+        if (btn) btn.classList.remove('hidden');
       }
     }
 
@@ -1874,21 +1957,45 @@
           ? 'px-2.5 py-1 rounded-lg font-semibold border bg-blue-50 text-[#2563EB] border-blue-200 transition'
           : 'px-2.5 py-1 rounded-lg font-semibold border bg-white text-[#475569] border-[#E2E8F0] hover:text-[#0F172A] transition';
       });
+      const histSel = document.getElementById('sidebar-history-range');
+      if (histSel) {
+        const hasOpt = Array.from(histSel.options).some(o => o.value === state.analysisRange);
+        histSel.value = hasOpt ? state.analysisRange : 'custom';
+      }
+      const autoChk = document.getElementById('auto-optimize-toggle');
+      if (autoChk) autoChk.checked = !!state.autoOptimize;
+    }
+
+    function onSidebarHistoryRangeChange() {
+      const val = document.getElementById('sidebar-history-range')?.value || '5y';
+      if (val === 'custom') {
+        state.analysisRange = 'custom';
+        syncChartToolbarUI();
+        return;
+      }
+      setAnalysisRange(val);
+    }
+
+    function onManualDateChange() {
+      state.analysisRange = 'custom';
+      syncChartToolbarUI();
     }
 
     function setAnalysisRange(rangeKey) {
       state.analysisRange = rangeKey;
       const endVal = document.getElementById('end-date').value || state.endDate || new Date().toISOString().slice(0, 10);
       const endDt = new Date(endVal + 'T00:00:00');
+      const _iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       let startStr = '2015-01-01';
-      if (rangeKey === '3m') {
-        const d = new Date(endDt); d.setMonth(d.getMonth() - 3);
-        startStr = d.toISOString().slice(0, 10);
+      if (rangeKey === '1m' || rangeKey === '3m' || rangeKey === '6m') {
+        const months = rangeKey === '1m' ? 1 : (rangeKey === '3m' ? 3 : 6);
+        const d = new Date(endDt); d.setMonth(d.getMonth() - months);
+        startStr = _iso(d);
       } else if (rangeKey !== 'all') {
-        const yearsMap = { '1y': 1, '3y': 3, '5y': 5, '7y': 7, '10y': 10 };
+        const yearsMap = { '1y': 1, '2y': 2, '3y': 3, '5y': 5, '7y': 7, '10y': 10 };
         const yrs = yearsMap[rangeKey] || 5;
         const d = new Date(endDt); d.setFullYear(d.getFullYear() - yrs);
-        startStr = d.toISOString().slice(0, 10);
+        startStr = _iso(d);
       }
       state.startDate = startStr;
       state.endDate = endVal;
@@ -1901,12 +2008,17 @@
     function setResolution(res) {
       if (state.resolution === res) return;
       state.resolution = res;
-      state.startDate = '';
-      state.endDate = '';
-      document.getElementById('start-date').value = '';
-      document.getElementById('end-date').value = '';
-      syncChartToolbarUI();
-      runBacktestFlow();
+      if (state.analysisRange && state.analysisRange !== 'custom') {
+        syncChartToolbarUI();
+        setAnalysisRange(state.analysisRange);
+      } else {
+        state.startDate = '';
+        state.endDate = '';
+        document.getElementById('start-date').value = '';
+        document.getElementById('end-date').value = '';
+        syncChartToolbarUI();
+        runBacktestFlow();
+      }
       if (state.activeTab === 'scanner') runWatchlistScan(false);
       if (state.activeTab === 'pattern') runPatternAnalog(false);
       if (state.activeTab === 'analysis') runAnalysisFlow(false);
@@ -3591,6 +3703,9 @@
     function applyAnalysisConfig(idx) {
       const row = state.lastAnalysisResult?.leaderboard?.[idx];
       if (!row) return;
+      state.autoOptimize = false;
+      const chk = document.getElementById('auto-optimize-toggle');
+      if (chk) chk.checked = false;
       state.strategy = row.strategy;
       state.params[row.strategy] = { ...state.params[row.strategy], ...row.params };
       document.getElementById('strategy-select').value = row.strategy;
@@ -3814,9 +3929,19 @@
                   </span>
                 </div>
                 <div class="flex items-baseline justify-between gap-1 text-[11px]">
-                  <span class="text-[#475569]">Vùng giá mua:</span>
+                  <span class="text-[#475569]">Giá mua vào:</span>
                   <span class="font-mono-num font-bold text-[#0F172A]">${fmtVND(item.buyPriceLow)} – ${fmtVND(item.buyPriceHigh)}</span>
                 </div>
+                ${item.targetPrice ? `
+                <div class="flex items-baseline justify-between gap-1 text-[11px]">
+                  <span class="text-[#475569]">Giá mục tiêu:</span>
+                  <span class="font-mono-num font-bold text-[#16A34A]">${fmtVND(item.targetPrice)} <span class="text-[10px]">(+${Number(item.targetUpsidePct || 0).toFixed(1)}% • R:R ${Number(item.riskReward || 0).toFixed(1)})</span></span>
+                </div>` : ''}
+                ${item.expectedHoldText ? `
+                <div class="flex items-baseline justify-between gap-1 text-[10px]">
+                  <span class="text-[#475569]">Nắm giữ dự kiến:</span>
+                  <span class="font-semibold text-[#1D4ED8] text-right">${escHtml(item.expectedHoldText)}</span>
+                </div>` : ''}
                 <div class="flex items-baseline justify-between gap-1 text-[10px]">
                   <span class="text-[#475569]">Phân bổ vốn:</span>
                   <span class="font-mono-num font-semibold text-[#0F172A]">${item.navPct > 0 ? `${fmtVND(item.suggestedAllocVnd)}đ (${fmtVND(item.suggestedShares)} CP)` : '0đ (0 CP)'}</span>
@@ -3864,9 +3989,17 @@
                 ${item.sectorName ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[#475569] font-medium truncate max-w-[120px]">${escHtml(item.sectorName)}</span>` : ''}
               </div>` : ''}
 
-              <p class="text-[11px] text-[#475569] leading-snug line-clamp-3" title="${escHtml(item.reason)}">
-                ${escHtml(item.reason)}
-              </p>
+              <div class="space-y-1.5 text-[10.5px] leading-relaxed bg-white rounded-lg border border-[#E2E8F0] p-2">
+                <div>
+                  <span class="font-bold text-[#2563EB]">Mô hình:</span>
+                  <span class="text-[#334155]">${escHtml(item.modelReason || item.reason)}</span>
+                </div>
+                ${item.macroReason ? `
+                <div class="pt-1 border-t border-slate-100">
+                  <span class="font-bold text-[#16A34A]">Vĩ mô &amp; TT:</span>
+                  <span class="text-[#334155]">${escHtml(item.macroReason)}</span>
+                </div>` : ''}
+              </div>
             </div>
 
             <button type="button" onclick="applyRecommendation(${idx})"
@@ -3884,6 +4017,9 @@
       if (!item) return;
 
       if (state.dataSource === 'csv') setDataSource('api');
+      state.autoOptimize = false;
+      const chk = document.getElementById('auto-optimize-toggle');
+      if (chk) chk.checked = false;
       state.symbol = item.symbol;
       document.getElementById('symbol-input').value = item.symbol;
 
@@ -4338,6 +4474,7 @@
       if (key === 'symbol') return String(row.display || row.symbol || '');
       if (key === 'realtimePrice') return Number(row.realtimePrice || 0);
       if (key === 'growthScore') return Number(row.growthScore || 0);
+      if (key === 'optimalRetPct') return Number(row.optimalRetPct || 0);
       if (row[key] && typeof row[key].pct === 'number') return Number(row[key].pct);
       return 0;
     }
@@ -4375,7 +4512,7 @@
       if (icon) icon.classList.add('animate-spin');
       if (badge) badge.textContent = 'Đang tính dự đoán...';
       if (tbody && !state.lastForecastResult) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-[#475569]">Đang tải giá Realtime &amp; tính toán xu hướng đa khung (1h → 3M)...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-[#475569]">Đang tải giá Realtime &amp; tính toán xu hướng đa khung (1h → 3M)...</td></tr>';
       }
 
       try {
@@ -4394,7 +4531,7 @@
       } catch (err) {
         if (badge) badge.textContent = 'Lỗi tải dữ liệu';
         if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-[#DC2626]">Không thể tải dự đoán xu hướng: ${escHtml(err.message)}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-[#DC2626]">Không thể tải dự đoán xu hướng: ${escHtml(err.message)}</td></tr>`;
         }
       } finally {
         if (btn) btn.disabled = false;
@@ -4413,7 +4550,7 @@
       }
 
       // Update sort arrows
-      ['symbol', 'realtimePrice', 'f1h', 'f1d', 'f1w', 'f1m', 'f3m', 'growthScore'].forEach(k => {
+      ['symbol', 'realtimePrice', 'f1h', 'f1d', 'f1w', 'f1m', 'f3m', 'growthScore', 'optimalRetPct'].forEach(k => {
         const sp = document.getElementById(`fc-sort-${k}`);
         if (!sp) return;
         sp.textContent = state.fcSortKey === k ? (state.fcSortDir === 'asc' ? '▲' : '▼') : '';
@@ -4442,23 +4579,7 @@
         return state.fcSortDir === 'asc' ? (va - vb) : (vb - va);
       };
 
-      let finalRows = [];
-      if (pinTop5 && state.fcGroupFilter === 'ALL') {
-        others.sort(cmp);
-        finalRows = [...top5, ...others];
-      } else {
-        finalRows = [...top5, ...others].filter(matchesFilter);
-        if (!pinTop5 || state.fcGroupFilter !== 'ALL') {
-          finalRows.sort(cmp);
-        }
-      }
-
-      if (!finalRows.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-[#475569]">Không có tài sản phù hợp bộ lọc.</td></tr>';
-        return;
-      }
-
-      tbody.innerHTML = finalRows.map((r, idx) => {
+      const renderRowHtml = (r) => {
         const isPinned = !!r.isTop5;
         const rowCls = isPinned
           ? 'bg-emerald-50/45 hover:bg-emerald-50/80 border-l-4 border-l-[#16A34A]'
@@ -4472,11 +4593,15 @@
           : '';
         const clickable = r.group === 'stock' || r.group === 'index';
         const clickAttr = clickable ? `onclick="openForecastSymbolInTab1('${escHtml(r.symbol)}')" title="Bấm để xem biểu đồ Backtest ${escHtml(r.symbol)}"` : '';
-        const sepHtml = (pinTop5 && state.fcGroupFilter === 'ALL' && idx === top5.length && top5.length > 0)
-          ? `<tr class="bg-slate-100/80"><td colspan="8" class="py-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#475569]">Thị trường chung, Vàng, Hàng hóa, Crypto &amp; Các cổ phiếu khác (Bấm tiêu đề cột để sắp xếp)</td></tr>`
-          : '';
 
-        return sepHtml + `
+        const optSig = r.optimalSignal || 'GIỮ';
+        const optSigCls = optSig === 'MUA'
+          ? 'bg-[#DCFCE7] text-[#16A34A]'
+          : (optSig === 'BÁN' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-slate-100 text-[#475569]');
+        const optRet = Number(r.optimalRetPct || 0);
+        const optRetCls = optRet >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
+
+        return `
           <tr class="${rowCls} ${clickable ? 'cursor-pointer' : ''} transition" ${clickAttr}>
             <td class="sticky left-0 z-[5] ${isPinned ? 'bg-emerald-50/95' : 'bg-white'} py-2 sm:py-2.5 px-2 sm:px-3 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]">
               <div class="flex items-center gap-1 flex-wrap">
@@ -4499,9 +4624,62 @@
               <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${trBadge}">${escHtml(r.trendLabel)}</span>
               <div class="text-[10px] font-mono-num text-[#64748B] mt-0.5">Điểm ${Number(r.growthScore).toFixed(1)}</div>
             </td>
+            <td class="py-2 sm:py-2.5 px-2 sm:px-3 text-left whitespace-nowrap">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-[#2563EB]">${escHtml(r.optimalIndicator || r.optimalStrategy || '—')}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${optSigCls}">${escHtml(optSig)}</span>
+              </div>
+              <div class="text-[10px] text-[#475569] mt-0.5">${escHtml(r.optimalStrategy || '')} • <span class="font-mono-num font-semibold ${optRetCls}">1N ${optRet >= 0 ? '+' : ''}${optRet.toFixed(1)}%</span></div>
+            </td>
+            <td class="py-2 sm:py-2.5 px-2 sm:px-3 text-left text-[10.5px] leading-snug min-w-[260px] max-w-[360px]">
+              <div class="text-[#0F172A]"><b class="text-[#2563EB]">KT:</b> ${escHtml(r.techAnalysis || '—')}</div>
+              <div class="text-[#475569] mt-0.5"><b class="text-[#16A34A]">VM:</b> ${escHtml(r.macroAnalysis || '—')}</div>
+            </td>
           </tr>
         `;
-      }).join('');
+      };
+
+      if (state.fcGroupFilter === 'ALL') {
+        const sections = [];
+        if (pinTop5 && top5.length) {
+          sections.push({
+            title: 'TOP 5 CỔ PHIẾU TĂNG TRƯỞNG ẤN TƯỢNG NHẤT VN-INDEX (GHIM CỐ ĐỊNH)',
+            badgeCls: 'bg-emerald-50 text-[#15803D] border-y border-emerald-200',
+            rows: top5
+          });
+        }
+        const remaining = pinTop5 ? others.slice() : [...top5.map(r => ({ ...r, isTop5: false })), ...others];
+        const groupDefs = [
+          { key: 'index', title: 'THỊ TRƯỜNG CHUNG (VN-INDEX)', badgeCls: 'bg-blue-50/70 text-[#1D4ED8] border-y border-blue-100' },
+          { key: 'gold', title: 'VÀNG & KIM LOẠI QUÝ', badgeCls: 'bg-amber-50/80 text-[#B45309] border-y border-amber-200/70' },
+          { key: 'commodity', title: 'HÀNG HÓA (DẦU THÔ & ĐỒNG)', badgeCls: 'bg-slate-100/90 text-[#334155] border-y border-slate-200' },
+          { key: 'crypto', title: 'TIỀN ĐIỆN TỬ (CRYPTO)', badgeCls: 'bg-purple-50/80 text-purple-800 border-y border-purple-200/70' },
+          { key: 'stock', title: 'CỔ PHIẾU VIỆT NAM (CÁC MÃ KHÁC TRONG RỔ)', badgeCls: 'bg-slate-100 text-[#475569] border-y border-slate-200' }
+        ];
+        groupDefs.forEach(gd => {
+          const gRows = remaining.filter(r => r.group === gd.key).sort(cmp);
+          if (gRows.length) {
+            sections.push({ title: `${gd.title} (${gRows.length})`, badgeCls: gd.badgeCls, rows: gRows });
+          }
+        });
+
+        if (!sections.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-[#475569]">Không có tài sản phù hợp bộ lọc.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = sections.map(sec => {
+          const hdr = `<tr class="${sec.badgeCls}"><td colspan="10" class="py-1.5 px-3 text-[10px] font-bold uppercase tracking-wider">${escHtml(sec.title)}</td></tr>`;
+          return hdr + sec.rows.map(renderRowHtml).join('');
+        }).join('');
+        return;
+      }
+
+      const finalRows = [...top5, ...others].filter(matchesFilter).sort(cmp);
+      if (!finalRows.length) {
+        tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-[#475569]">Không có tài sản phù hợp bộ lọc.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = finalRows.map(renderRowHtml).join('');
     }
 
     function openForecastSymbolInTab1(sym) {
@@ -4519,6 +4697,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       renderQuickTickers();
       renderStrategyParams();
+      syncChartToolbarUI();
       await loadWatchlistFromServer();
       loadMacroMarket(false);
       loadRecommendations('short', false);

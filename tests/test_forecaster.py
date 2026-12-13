@@ -71,6 +71,14 @@ def test_compute_multi_horizon_forecast_horizons_and_ordering():
     assert up_row is not None and down_row is not None
     assert up_row["growthScore"] > down_row["growthScore"]
 
+    for row in (up_row, down_row):
+        assert row["optimalStrategy"]
+        assert row["optimalIndicator"]
+        assert row["optimalSignal"] in {"MUA", "BÁN", "GIỮ", "CHỜ"}
+        assert isinstance(row["optimalRetPct"], float)
+        assert row["techAnalysis"]
+        assert row["macroAnalysis"]
+
     rt = up_row["realtimePrice"]
     for key in ("f1h", "f1d", "f1w", "f1m", "f3m"):
         item = up_row[key]
@@ -144,3 +152,10 @@ def test_get_trend_forecast_board_pins_top5_and_separates_other_rows(tmp_path):
     assert "BZ=F" in other_symbols
     assert "BTC-USD" in other_symbols
     assert not (other_symbols & {row["symbol"] for row in top5})
+
+    for row in [*top5, *other]:
+        assert row["optimalStrategy"]
+        assert row["optimalIndicator"]
+        assert row["optimalSignal"] in {"MUA", "BÁN", "GIỮ", "CHỜ"}
+        assert row["techAnalysis"]
+        assert row["macroAnalysis"]

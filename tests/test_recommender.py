@@ -88,6 +88,12 @@ def test_recommend_top_stocks_ranks_top5_and_reproduces_best(horizon):
     total_nav = 0
     for r in recs:
         assert r["reason"]
+        assert r["modelReason"]
+        assert r["macroReason"]
+        assert r["targetPrice"] > r["buyPriceRef"]
+        assert r["targetUpsidePct"] > 0
+        assert r["riskReward"] > 0
+        assert r["expectedHoldText"]
         assert r["signal"] in {"MUA", "BÁN", "GIỮ"}
         assert 0 <= r["navPct"] <= 25
         total_nav += r["navPct"]

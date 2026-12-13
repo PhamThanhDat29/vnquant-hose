@@ -387,7 +387,7 @@ def evaluate_stock_for_horizon(
     with_multi_trades = [pair for pair in evaluated if pair[0]["tradeCount"] >= 2]
     with_trades = with_multi_trades or [pair for pair in evaluated if pair[0]["tradeCount"] >= 1]
     pool = with_trades if with_trades else evaluated
-    best_row, _ = max(
+    best_row, best_res = max(
         pool,
         key=lambda pair: (
             pair[0]["sharpe"] * 12.0
@@ -397,6 +397,15 @@ def evaluate_stock_for_horizon(
             pair[0]["totalRet"],
         ),
     )
+
+    best_trades = best_res.get("trades") or []
+    win_pnls = [
+        float(t.get("pnlPct", 0.0))
+        for t in best_trades
+        if t.get("status") == "Đã đóng" and float(t.get("pnlPct", 0.0)) > 0
+    ]
+    hold_days_list = [int(t.get("holdingDays", 0)) for t in best_trades if int(t.get("holdingDays", 0)) > 0]
+    avg_holding_bars = round(sum(hold_days_list) / len(hold_days_list), 1) if hold_days_list else 0.0
 
     best_strat = get_strategy(best_row["strategy"], best_row["params"])
     oos_res = engine.run(
@@ -443,6 +452,41 @@ def evaluate_stock_for_horizon(
     buy_ref = min(max(buy_ref, buy_low), buy_high)
     stop_loss = _round_hose_tick(buy_ref * 0.93)
 
+    # Target price, risk-reward & expected holding period calibrated by ATR14, winning trades & horizon
+    horizon_caps = {
+        "short": (6.0, 16.0, 2.5),
+        "medium": (12.0, 28.0, 5.5),
+        "long": (20.0, 45.0, 9.0),
+        "5y": (30.0, 60.0, 13.0),
+        "7y": (40.0, 75.0, 16.0),
+        "10y": (50.0, 90.0, 20.0),
+    }
+    lo_u, hi_u, atr_mult = horizon_caps.get(h_key, (8.0, 20.0, 4.0))
+    hist_win_avg = (sum(win_pnls) / len(win_pnls)) if win_pnls else (atr_pct14 * atr_mult)
+    raw_upside = 0.55 * hist_win_avg + 0.45 * (atr_pct14 * atr_mult)
+    upside_pct = max(lo_u, min(hi_u, raw_upside))
+    target_price = _round_hose_tick(buy_ref * (1.0 + upside_pct / 100.0))
+    if target_price <= buy_ref:
+        target_price = _round_hose_tick(buy_ref * (1.0 + lo_u / 100.0))
+    target_upside_pct = round(((target_price - buy_ref) / max(buy_ref, 1e-6)) * 100.0, 1)
+    risk_reward = round((target_price - buy_ref) / max(buy_ref - stop_loss, 1.0), 2)
+
+    if h_key == "short":
+        bars_est = max(5, min(30, int(round(avg_holding_bars or 14))))
+        expected_hold_text = f"~{bars_est} phiên (2–6 tuần)"
+    elif h_key == "medium":
+        bars_est = max(15, min(90, int(round(avg_holding_bars or 40))))
+        expected_hold_text = f"~{bars_est} phiên (2–5 tháng)"
+    elif h_key == "long":
+        wks_est = max(8, min(52, int(round(avg_holding_bars or 20))))
+        expected_hold_text = f"~{wks_est} tuần (6–15 tháng)"
+    elif h_key == "5y":
+        expected_hold_text = "1–2 năm (nắm giữ theo sóng lớn)"
+    elif h_key == "7y":
+        expected_hold_text = "2–3 năm (tích sản trung-dài hạn)"
+    else:
+        expected_hold_text = "3–5 năm (tích sản dài hạn)"
+
     return {
         "symbol": symbol.strip().upper(),
         "latestDate": latest_date,
@@ -453,6 +497,11 @@ def evaluate_stock_for_horizon(
         "buyPriceHigh": buy_high,
         "buyPriceRef": buy_ref,
         "buyPriceNote": buy_note,
+        "targetPrice": target_price,
+        "targetUpsidePct": target_upside_pct,
+        "riskReward": risk_reward,
+        "expectedHoldText": expected_hold_text,
+        "avgHoldingBars": avg_holding_bars,
         "stopLoss": stop_loss,
         "startDate": resolved_start,
         "endDate": resolved_end,
@@ -512,7 +561,10 @@ def score_and_rank_candidates(
     dd_norm = _minmax_normalize([-abs(float(c["maxDd"])) for c in candidates])
     wr_norm = _minmax_normalize([float(c["winRate"]) for c in candidates])
 
-    reg_code = ((macro_snapshot or {}).get("regime") or {}).get("code", "neutral")
+    reg_obj = (macro_snapshot or {}).get("regime") or {}
+    reg_code = reg_obj.get("code", "neutral")
+    reg_label = reg_obj.get("label") or ("Tích cực" if reg_code == "bullish" else ("Thận trọng" if reg_code == "defensive" else "Trung lập"))
+    reg_score_val = reg_obj.get("score")
     reg_tilt = 5.0 if reg_code == "bullish" else (-5.0 if reg_code == "defensive" else 0.0)
 
     scored: list[dict[str, Any]] = []
@@ -570,6 +622,26 @@ def score_and_rank_candidates(
             )
         )
         macro_suffix = f" | Vĩ mô/TT: {macro_note}" if macro_note else ""
+        model_reason = (
+            f"{item['bestStrategyName']} ({item['paramsLabel']}): "
+            f"OOS 30% cuối {item['oosRetPct']:+.1f}%, Thắng {item['winRate']:.0f}%, Sharpe {item['sharpe']:.2f}, "
+            f"PF {item['profitFactor']:.2f}, MaxDD {item['maxDd']:.1f}% ({alpha_txt}). {sig_note}"
+        )
+        nn_desc = (
+            f"Khối ngoại mua ròng {foreign_net_bn:+.1f} tỷ"
+            if foreign_net_bn >= 0.5
+            else (
+                f"Khối ngoại bán ròng {foreign_net_bn:+.1f} tỷ"
+                if foreign_net_bn <= -0.5
+                else "Khối ngoại giao dịch cân bằng"
+            )
+        )
+        reg_sc_txt = f" ({float(reg_score_val):.0f}/100)" if isinstance(reg_score_val, (int, float)) else ""
+        sector_lbl = item.get("sectorName") or "Cổ phiếu HOSE"
+        macro_reason = (
+            f"Ngành {sector_lbl}; vĩ mô VN {reg_label}{reg_sc_txt}; {nn_desc}."
+            + (f" {macro_note}" if macro_note else "")
+        ).strip()
         reason = (
             f"Kiểm chứng {item['bestStrategyName']} ({item['paramsLabel']}): "
             f"OOS 30% cuối {item['oosRetPct']:+.1f}%, Sharpe {item['sharpe']:.2f}, PF {item['profitFactor']:.2f}, "
@@ -584,6 +656,8 @@ def score_and_rank_candidates(
                 "foreignNetBn": foreign_net_bn,
                 "macroAdj": macro_adj,
                 "macroNote": macro_note,
+                "modelReason": model_reason,
+                "macroReason": macro_reason,
                 "symbolNews": [],
                 "reason": reason,
             }
@@ -610,9 +684,11 @@ def score_and_rank_candidates(
                     cand["score"] = round(min(100.0, cand["score"] + 1.8), 1)
                     cand["macroMarketScore"] = round(min(100.0, cand["macroMarketScore"] + 4.0), 1)
                     cand["reason"] += f" | Tin mới: {s_news[0]['title'][:70]}"
+                    cand["macroReason"] += f" Tin mới (+): {s_news[0]['title'][:75]}"
                 elif avg_s < -0.2:
                     cand["score"] = round(max(0.0, cand["score"] - 1.8), 1)
                     cand["macroMarketScore"] = round(max(0.0, cand["macroMarketScore"] - 4.0), 1)
+                    cand["macroReason"] += f" Lưu ý tin mới (-): {s_news[0]['title'][:75]}"
 
         scored.sort(
             key=lambda x: (x["score"], x["provenModelScore"], x["oosRetPct"], x["sharpe"]),

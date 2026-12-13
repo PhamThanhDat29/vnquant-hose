@@ -402,3 +402,34 @@ def test_eight_new_ta_strategies_causal_and_engine_compatible(key, expected_type
     assert len(res["equityCurve"]) == n
     assert res["nextSignal"] in {"MUA", "BÁN", "GIỮ"}
 
+
+def test_api_backtest_auto_optimize_selects_best_strategy():
+    """Verify api_backtest with auto_optimize=True picks optimal strategy and returns metadata."""
+    import math
+    from unittest.mock import patch
+    from server import BacktestRequest, api_backtest
+
+    n = 260
+    dates = pd.date_range("2024-06-01", periods=n, freq="B", tz=VN_TZ)
+    closes = [40_000.0 + i * 60.0 + math.sin(i / 6.0) * 1_500.0 for i in range(n)]
+    df = pd.DataFrame(
+        {
+            "date": dates,
+            "open": [c - 100.0 for c in closes],
+            "high": [c + 350.0 for c in closes],
+            "low": [c - 350.0 for c in closes],
+            "close": closes,
+            "volume": [1_500_000.0] * n,
+        }
+    )
+
+    with patch("server.load_data", return_value=df):
+        data = api_backtest(BacktestRequest(symbol="FPT", auto_optimize=True))
+
+    assert data["autoOptimized"] is True
+    assert data["usedStrategy"]
+    assert data["usedStrategyName"]
+    assert data["evaluatedConfigs"] > 0
+    assert data["kpis"] is not None
+
+

@@ -30,7 +30,7 @@ from src.macro_market import (
     get_macro_market_snapshot,
     get_symbol_sector_info,
 )
-from src.optimizer import run_strategy_analysis
+from src.optimizer import STRATEGY_LABELS, run_strategy_analysis
 from src.pattern_analog import find_pattern_analogs
 from src.recommender import recommend_top_stocks
 from src.scanner import scan_watchlist
@@ -89,6 +89,7 @@ class BacktestRequest(BaseModel):
     slippage_pct: float = 0.00
     csv_id: Optional[str] = None
     force_refresh: bool = False
+    auto_optimize: bool = False
 
 
 class ScanRequest(BaseModel):
@@ -256,11 +257,43 @@ def api_backtest(req: BacktestRequest):
         resolution=res_code,
     )
 
+    used_strategy = req.strategy
+    used_params = dict(req.params or {})
+    used_strategy_name = STRATEGY_LABELS.get(used_strategy, used_strategy)
+    used_params_label: Optional[str] = None
+    auto_optimized = False
+    evaluated_configs = 0
+
+    if req.auto_optimize:
+        try:
+            analysis = run_strategy_analysis(
+                df=df,
+                symbol=sym,
+                resolution=res_code,
+                start_date=start_d,
+                end_date=end_d,
+                metric="totalRet",
+                strategy_filter="all",
+                min_trades=1,
+                top_n=1,
+                config=cfg,
+            )
+            best = analysis.get("best")
+            if best and best.get("strategy"):
+                used_strategy = best["strategy"]
+                used_params = dict(best.get("params") or {})
+                used_strategy_name = best.get("strategyName") or STRATEGY_LABELS.get(used_strategy, used_strategy)
+                used_params_label = best.get("paramsLabel")
+                evaluated_configs = int(analysis.get("evaluatedCount") or analysis.get("evaluatedConfigs") or 0)
+                auto_optimized = True
+        except Exception:
+            pass
+
     try:
         result = run_backtest(
             df=df,
-            strategy_key=req.strategy,
-            params=req.params,
+            strategy_key=used_strategy,
+            params=used_params,
             start_date=start_d,
             end_date=end_d,
             config=cfg,
@@ -275,6 +308,12 @@ def api_backtest(req: BacktestRequest):
         "latestDate": get_latest_date_str(df),
         "startDate": start_d,
         "endDate": end_d,
+        "usedStrategy": used_strategy,
+        "usedStrategyName": used_strategy_name,
+        "usedParams": used_params,
+        "usedParamsLabel": used_params_label,
+        "autoOptimized": auto_optimized,
+        "evaluatedConfigs": evaluated_configs,
         **result,
     }
 
