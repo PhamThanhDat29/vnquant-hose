@@ -24,6 +24,7 @@ from src.data_loader import (
     resample_ohlcv,
 )
 from src.engine import BacktestConfig, run_backtest
+from src.forecaster import get_trend_forecast_board
 from src.macro_market import (
     fetch_symbol_live_news,
     get_macro_market_snapshot,
@@ -558,6 +559,25 @@ def api_symbol_intel(symbol: str):
 @app.get("/api/ai/status")
 def api_ai_status():
     return ai_env_status(env_path=BASE_DIR / ".env")
+
+
+@app.get("/api/trend-forecast")
+def api_trend_forecast(
+    scope: str = "vn30",
+    custom_symbols: str = "",
+    force_refresh: bool = False,
+):
+    custom_list = [s.strip().upper() for s in (custom_symbols or "").replace(";", ",").split(",") if s.strip()]
+    try:
+        return get_trend_forecast_board(
+            scope=scope,
+            custom_symbols=custom_list,
+            cache_dir=CACHE_DIR,
+            watchlist_path=WATCHLIST_PATH,
+            force_refresh=force_refresh,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tải bảng dự đoán xu hướng: {exc}") from exc
 
 
 @app.post("/api/ai/ask")
