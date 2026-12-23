@@ -25,6 +25,7 @@ from src.data_loader import (
 )
 from src.engine import BacktestConfig, run_backtest
 from src.forecaster import get_trend_forecast_board
+from src.market_monitor import get_realtime_market_monitor
 from src.macro_market import (
     fetch_symbol_live_news,
     get_macro_market_snapshot,
@@ -617,6 +618,23 @@ def api_trend_forecast(
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Lỗi tải bảng dự đoán xu hướng: {exc}") from exc
+
+
+@app.get("/api/market-monitor")
+def api_market_monitor(
+    index: str = "VNINDEX",
+    resolution: str = "D",
+    force_refresh: bool = False,
+):
+    try:
+        return get_realtime_market_monitor(
+            index_key=index,
+            resolution=resolution,
+            cache_dir=CACHE_DIR,
+            force_refresh=force_refresh,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Lỗi tải dữ liệu thị trường realtime: {exc}") from exc
 
 
 @app.post("/api/ai/ask")

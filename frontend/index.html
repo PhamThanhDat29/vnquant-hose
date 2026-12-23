@@ -418,6 +418,12 @@
           <span class="sm:hidden">T5 Xu hướng</span>
           <span class="hidden sm:inline">Tab 5 — Dự đoán Xu hướng</span>
         </button>
+        <button type="button" id="tab-btn-monitor" onclick="switchTab('monitor')"
+          class="snap-start shrink-0 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5">
+          <span class="inline-block w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0"></span>
+          <span class="sm:hidden">T6 Realtime</span>
+          <span class="hidden sm:inline">Tab 6 — Thị trường Realtime</span>
+        </button>
       </nav>
 
       <button type="button" id="open-telegram-modal-btn" onclick="openTelegramModal()"
@@ -1110,6 +1116,114 @@
         </p>
       </section>
 
+      <!-- TAB 6: THEO DÕI THỊ TRƯỜNG REALTIME (BIỂU ĐỒ + DÒNG TIỀN TRỰC TIẾP) -->
+      <section id="tab-monitor" class="hidden space-y-4">
+        <!-- Top Control Toolbar -->
+        <div class="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Index Selector -->
+            <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs" id="mon-index-pills">
+              <button type="button" id="mon-idx-VNINDEX" onclick="setMonitorIndex('VNINDEX')" class="px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">VNINDEX</button>
+              <button type="button" id="mon-idx-VN30" onclick="setMonitorIndex('VN30')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">VN30</button>
+              <button type="button" id="mon-idx-HNXINDEX" onclick="setMonitorIndex('HNXINDEX')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">HNX</button>
+              <button type="button" id="mon-idx-UPCOM" onclick="setMonitorIndex('UPCOM')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">UPCOM</button>
+            </div>
+
+            <!-- Chart Timeframe -->
+            <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+              <button type="button" id="mon-res-60" onclick="setMonitorResolution('60')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">1H</button>
+              <button type="button" id="mon-res-D" onclick="setMonitorResolution('D')" class="px-2 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition">Ngày</button>
+              <button type="button" id="mon-res-W" onclick="setMonitorResolution('W')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition">Tuần</button>
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0] text-xs">
+              <button type="button" onclick="zoomChartById('chart-monitor', 0.6)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Phóng to">+</button>
+              <button type="button" onclick="zoomChartById('chart-monitor', 1.5)" class="px-2 py-1 rounded-md font-bold text-[#0F172A] hover:bg-white transition" title="Thu nhỏ">−</button>
+              <button type="button" onclick="resetChartZoom('chart-monitor')" class="px-2 py-1 rounded-md font-semibold text-[#475569] hover:bg-white hover:text-[#0F172A] transition">Reset</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="mon-session-badge" class="px-2 py-1 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200 font-semibold text-[11px]">Realtime</span>
+            <span id="mon-updated-at" class="text-[11px] font-mono-num text-[#475569]">Chưa tải</span>
+            <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100 border border-[#E2E8F0] cursor-pointer select-none font-medium text-[#475569]">
+              <input id="mon-auto-refresh" type="checkbox" checked onchange="syncMonitorAutoRefresh()" class="rounded border-slate-300 text-[#2563EB] focus:ring-0" />
+              <span>Tự động 30s</span>
+            </label>
+            <button type="button" id="mon-theme-btn" onclick="toggleMonitorTheme()"
+              class="px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-slate-900 text-white hover:bg-slate-800 font-semibold transition"
+              title="Đổi giao diện bảng Thông tin giữa Tối (TradingView) và Sáng (VNQuant)">
+              Bảng Tối
+            </button>
+            <button type="button" id="mon-refresh-btn" onclick="loadMarketMonitor(true)"
+              class="px-3 py-1 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-semibold shadow-sm flex items-center gap-1.5 transition">
+              <svg id="mon-refresh-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Screen: Left Chart + Right Realtime Info Panel -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+          <!-- Left: Interactive Candlestick + Support Zone + Volume Chart -->
+          <div class="xl:col-span-7 2xl:col-span-8 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3 sm:p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-[#0F172A]" id="mon-chart-title">Tổng quan thị trường • VNINDEX</span>
+                <span class="text-[11px] text-[#475569] hidden sm:inline">Nến trực tiếp + EMA20 + Vùng hỗ trợ gần nhất + Khối lượng</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] font-mono-num">
+                <span class="inline-flex items-center gap-1 text-[#0D9488] font-semibold"><span class="w-2.5 h-0.5 bg-[#0D9488]"></span>EMA20: <b id="mon-ema20-val">—</b></span>
+              </div>
+            </div>
+            <div id="chart-monitor" class="w-full h-[380px] sm:h-[540px] xl:h-[650px]"></div>
+          </div>
+
+          <!-- Right: TradingView/FireAnt-style Realtime Market Flow Panel -->
+          <div id="mon-info-panel" class="xl:col-span-5 2xl:col-span-4 rounded-2xl border shadow-sm overflow-hidden flex flex-col bg-[#161B26] border-[#2A3241] text-[#E2E8F0]">
+            <!-- Panel Top Bar -->
+            <div id="mon-panel-topbar" class="px-4 py-3 border-b border-[#2A3241] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-bold text-sm tracking-tight">Thông tin</span>
+                <span id="mon-following-pill" class="text-[11px] px-2 py-0.5 rounded-md bg-[#232B3A] text-[#94A3B8] truncate">Theo VNINDEX • Biểu đồ</span>
+              </div>
+              <span id="mon-exchange-pill" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">HOSE</span>
+            </div>
+
+            <!-- Index Hero Header -->
+            <div id="mon-hero-header" class="px-4 pt-3.5 pb-2 flex items-start justify-between gap-3">
+              <div>
+                <h3 id="mon-idx-title" class="text-base font-bold leading-snug">Chỉ số VNINDEX</h3>
+                <div class="flex items-center gap-1.5 mt-1 text-xs">
+                  <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">●</span>
+                  <span id="mon-idx-code" class="font-mono-num font-semibold text-sky-400">VNINDEX</span>
+                  <span id="mon-idx-ohlc-mini" class="text-[11px] font-mono-num opacity-70 ml-1"></span>
+                </div>
+              </div>
+              <div class="text-right font-mono-num">
+                <div id="mon-idx-score" class="text-2xl font-bold tracking-tight">—</div>
+                <div id="mon-idx-delta" class="text-xs font-semibold mt-0.5">—</div>
+              </div>
+            </div>
+
+            <!-- Sub-tabs: Tổng quan | Dòng tiền | Bài viết -->
+            <div id="mon-subtabs-bar" class="px-4 border-b border-[#2A3241] grid grid-cols-3 text-xs font-semibold">
+              <button type="button" id="mon-sub-overview" onclick="setMonitorSubTab('overview')" class="py-2.5 border-b-2 border-transparent opacity-70 hover:opacity-100 transition">Tổng quan</button>
+              <button type="button" id="mon-sub-flow" onclick="setMonitorSubTab('flow')" class="py-2.5 border-b-2 border-[#3B82F6] text-white transition">Dòng tiền</button>
+              <button type="button" id="mon-sub-articles" onclick="setMonitorSubTab('articles')" class="py-2.5 border-b-2 border-transparent opacity-70 hover:opacity-100 transition">Bài viết</button>
+            </div>
+
+            <!-- Sub-tab Dynamic Content -->
+            <div id="mon-panel-body" class="p-4 flex-1 overflow-y-auto space-y-4 text-xs">
+              <div class="py-12 text-center opacity-70">Đang tải dữ liệu thị trường realtime...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -1468,15 +1582,16 @@
         scanner:  { el: document.getElementById('tab-scanner'),  btn: document.getElementById('tab-btn-scanner') },
         pattern:  { el: document.getElementById('tab-pattern'),  btn: document.getElementById('tab-btn-pattern') },
         analysis: { el: document.getElementById('tab-analysis'), btn: document.getElementById('tab-btn-analysis') },
-        forecast: { el: document.getElementById('tab-forecast'), btn: document.getElementById('tab-btn-forecast') }
+        forecast: { el: document.getElementById('tab-forecast'), btn: document.getElementById('tab-btn-forecast') },
+        monitor:  { el: document.getElementById('tab-monitor'),  btn: document.getElementById('tab-btn-monitor') }
       };
 
       Object.entries(views).forEach(([key, v]) => {
         const active = key === tab;
         v.el.classList.toggle('hidden', !active);
         v.btn.className = active
-          ? 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition flex items-center gap-1.5'
-          : 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5';
+          ? 'snap-start shrink-0 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition flex items-center gap-1.5'
+          : 'snap-start shrink-0 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition flex items-center gap-1.5';
       });
 
       if (tab === 'backtest') {
@@ -1505,6 +1620,15 @@
         if (!state.lastForecastResult) {
           loadTrendForecast(false);
         }
+      } else if (tab === 'monitor') {
+        if (!state.lastMonitorData) {
+          loadMarketMonitor(false);
+        } else {
+          setTimeout(resizeCharts, 60);
+        }
+      }
+      if (typeof syncMonitorAutoRefresh === 'function') {
+        syncMonitorAutoRefresh();
       }
     }
 
@@ -3031,7 +3155,7 @@
     }
 
     function resizeCharts() {
-      ['chart-price', 'chart-equity', 'chart-pattern', 'chart-analysis-bar', 'chart-analysis-scatter'].forEach(id => {
+      ['chart-price', 'chart-equity', 'chart-pattern', 'chart-analysis-bar', 'chart-analysis-scatter', 'chart-monitor'].forEach(id => {
         const node = document.getElementById(id);
         if (node && node.data) {
           Plotly.Plots.resize(node);
@@ -4688,6 +4812,644 @@
       document.getElementById('symbol-input').value = sym;
       switchTab('backtest');
       runBacktestFlow();
+    }
+
+    // =========================================================================
+    // 9. TAB 6 — THỊ TRƯỜNG REALTIME (BIỂU ĐỒ + DÒNG TIỀN TRỰC TIẾP)
+    // =========================================================================
+    state.monitorIndex = 'VNINDEX';
+    state.monitorResolution = 'D';
+    state.monitorSubTab = 'flow';
+    state.monitorDark = true;
+    state.monitorShowAllSectors = false;
+    state.lastMonitorData = null;
+    state.monitorTimer = null;
+
+    function _syncMonitorControlsUI() {
+      ['VNINDEX', 'VN30', 'HNXINDEX', 'UPCOM'].forEach(ix => {
+        const b = document.getElementById(`mon-idx-${ix}`);
+        if (!b) return;
+        b.className = state.monitorIndex === ix
+          ? 'px-2.5 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
+          : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
+      ['60', 'D', 'W'].forEach(r => {
+        const b = document.getElementById(`mon-res-${r}`);
+        if (!b) return;
+        b.className = state.monitorResolution === r
+          ? 'px-2 py-1 rounded-md font-semibold bg-white text-[#2563EB] shadow-sm transition'
+          : 'px-2 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A] transition';
+      });
+
+      const dark = !!state.monitorDark;
+      const panel = document.getElementById('mon-info-panel');
+      const topbar = document.getElementById('mon-panel-topbar');
+      const subBar = document.getElementById('mon-subtabs-bar');
+      const pill = document.getElementById('mon-following-pill');
+      const tBtn = document.getElementById('mon-theme-btn');
+      if (panel) {
+        panel.className = dark
+          ? 'xl:col-span-5 2xl:col-span-4 rounded-2xl border shadow-sm overflow-hidden flex flex-col bg-[#161B26] border-[#2A3241] text-[#E2E8F0]'
+          : 'xl:col-span-5 2xl:col-span-4 rounded-2xl border shadow-sm overflow-hidden flex flex-col bg-white border-[#E2E8F0] text-[#0F172A]';
+      }
+      if (topbar) {
+        topbar.className = dark
+          ? 'px-4 py-3 border-b border-[#2A3241] flex items-center justify-between gap-2'
+          : 'px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2';
+      }
+      if (subBar) {
+        subBar.className = dark
+          ? 'px-4 border-b border-[#2A3241] grid grid-cols-3 text-xs font-semibold'
+          : 'px-4 border-b border-[#E2E8F0] grid grid-cols-3 text-xs font-semibold';
+      }
+      if (pill) {
+        pill.className = dark
+          ? 'text-[11px] px-2 py-0.5 rounded-md bg-[#232B3A] text-[#94A3B8] truncate'
+          : 'text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-[#475569] truncate';
+      }
+      if (tBtn) {
+        tBtn.textContent = dark ? 'Bảng Tối' : 'Bảng Sáng';
+        tBtn.className = dark
+          ? 'px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-white hover:bg-slate-800 font-semibold transition'
+          : 'px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-slate-50 font-semibold transition';
+      }
+
+      ['overview', 'flow', 'articles'].forEach(st => {
+        const b = document.getElementById(`mon-sub-${st}`);
+        if (!b) return;
+        const active = state.monitorSubTab === st;
+        if (active) {
+          b.className = dark
+            ? 'py-2.5 border-b-2 border-[#3B82F6] text-white transition'
+            : 'py-2.5 border-b-2 border-[#2563EB] text-[#2563EB] transition';
+        } else {
+          b.className = dark
+            ? 'py-2.5 border-b-2 border-transparent text-[#94A3B8] hover:text-white transition'
+            : 'py-2.5 border-b-2 border-transparent text-[#475569] hover:text-[#0F172A] transition';
+        }
+      });
+    }
+
+    function setMonitorIndex(ix) {
+      if (state.monitorIndex === ix) return;
+      state.monitorIndex = ix;
+      state.monitorShowAllSectors = false;
+      _syncMonitorControlsUI();
+      loadMarketMonitor(false);
+    }
+
+    function setMonitorResolution(res) {
+      if (state.monitorResolution === res) return;
+      state.monitorResolution = res;
+      _syncMonitorControlsUI();
+      loadMarketMonitor(false);
+    }
+
+    function setMonitorSubTab(sub) {
+      state.monitorSubTab = sub;
+      _syncMonitorControlsUI();
+      if (state.lastMonitorData) renderMonitorPanelBody(state.lastMonitorData);
+    }
+
+    function toggleMonitorTheme() {
+      state.monitorDark = !state.monitorDark;
+      _syncMonitorControlsUI();
+      if (state.lastMonitorData) renderMonitorPanelBody(state.lastMonitorData);
+    }
+
+    function toggleMonitorAllSectors() {
+      state.monitorShowAllSectors = !state.monitorShowAllSectors;
+      if (state.lastMonitorData) renderMonitorPanelBody(state.lastMonitorData);
+    }
+
+    function syncMonitorAutoRefresh() {
+      if (state.monitorTimer) {
+        clearInterval(state.monitorTimer);
+        state.monitorTimer = null;
+      }
+      const enabled = document.getElementById('mon-auto-refresh')?.checked ?? false;
+      if (enabled && state.activeTab === 'monitor') {
+        state.monitorTimer = setInterval(() => {
+          if (state.activeTab === 'monitor' && !document.hidden) {
+            loadMarketMonitor(false, true);
+          }
+        }, 30000);
+      }
+    }
+
+    async function loadMarketMonitor(forceRefresh = false, silent = false) {
+      _syncMonitorControlsUI();
+      const btn = document.getElementById('mon-refresh-btn');
+      const icon = document.getElementById('mon-refresh-icon');
+      const body = document.getElementById('mon-panel-body');
+      if (!silent) {
+        if (btn) btn.disabled = true;
+        if (icon) icon.classList.add('animate-spin');
+        if (body && !state.lastMonitorData) {
+          body.innerHTML = '<div class="py-12 text-center opacity-70">Đang kết nối dữ liệu SSI &amp; VNDirect realtime...</div>';
+        }
+      }
+
+      try {
+        const qs = new URLSearchParams({
+          index: state.monitorIndex,
+          resolution: state.monitorResolution,
+          force_refresh: forceRefresh ? 'true' : 'false'
+        });
+        const data = await apiJson(`/api/market-monitor?${qs.toString()}`);
+        state.lastMonitorData = data;
+        renderMarketMonitor(data);
+        if (forceRefresh && !silent) {
+          showToast(`Đã cập nhật thị trường ${data.indexKey} (${data.updatedAt}).`, 'success');
+        }
+      } catch (err) {
+        if (!silent && body) {
+          body.innerHTML = `<div class="py-8 text-center text-rose-400">Không thể tải dữ liệu thị trường: ${escHtml(err.message)}</div>`;
+        }
+      } finally {
+        if (!silent) {
+          if (btn) btn.disabled = false;
+          if (icon) icon.classList.remove('animate-spin');
+        }
+      }
+    }
+
+    function renderMarketMonitor(data) {
+      if (!data) return;
+      _syncMonitorControlsUI();
+
+      const idx = data.index || {};
+      const chg = Number(idx.change || 0);
+      const chgPct = Number(idx.changePct || 0);
+      const scoreClr = chg > 0 ? 'text-[#22C55E]' : (chg < 0 ? 'text-[#F23645]' : 'text-[#F59E0B]');
+
+      const sBadge = document.getElementById('mon-session-badge');
+      if (sBadge) sBadge.textContent = data.sessionStatus || 'Realtime';
+      const upd = document.getElementById('mon-updated-at');
+      if (upd) upd.textContent = `${data.updatedAt} (${data.elapsedMs}ms)`;
+      const cTitle = document.getElementById('mon-chart-title');
+      if (cTitle) cTitle.textContent = `Tổng quan thị trường • ${data.indexKey} (${data.exchange})`;
+      const fPill = document.getElementById('mon-following-pill');
+      if (fPill) fPill.textContent = `Theo ${data.indexKey} • Biểu đồ`;
+      const exPill = document.getElementById('mon-exchange-pill');
+      if (exPill) exPill.textContent = data.exchange || 'HOSE';
+      const iTitle = document.getElementById('mon-idx-title');
+      if (iTitle) iTitle.textContent = data.title || `Chỉ số ${data.indexKey}`;
+      const iCode = document.getElementById('mon-idx-code');
+      if (iCode) iCode.textContent = data.indexKey;
+      const ohlcMini = document.getElementById('mon-idx-ohlc-mini');
+      if (ohlcMini && idx.high > 0) {
+        ohlcMini.textContent = `H ${idx.high.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} • L ${idx.low.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+      const scEl = document.getElementById('mon-idx-score');
+      if (scEl) {
+        scEl.className = `text-2xl font-bold tracking-tight ${scoreClr}`;
+        scEl.textContent = Number(idx.value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+      const dEl = document.getElementById('mon-idx-delta');
+      if (dEl) {
+        dEl.className = `text-xs font-semibold mt-0.5 ${scoreClr}`;
+        const sign = chg > 0 ? '+' : '';
+        dEl.textContent = `${sign}${chg.toFixed(2)} / ${sign}${chgPct.toFixed(2)}%`;
+      }
+      const emaEl = document.getElementById('mon-ema20-val');
+      if (emaEl) {
+        emaEl.textContent = data.chart?.lastEma20
+          ? Number(data.chart.lastEma20).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : '—';
+      }
+
+      renderMonitorChart(data);
+      renderMonitorPanelBody(data);
+    }
+
+    function renderMonitorChart(data) {
+      const el = document.getElementById('chart-monitor');
+      const ch = data.chart || {};
+      const bars = ch.bars || [];
+      if (!el || !bars.length) return;
+
+      const dates = bars.map(b => b.date);
+      const opens = bars.map(b => b.open);
+      const highs = bars.map(b => b.high);
+      const lows = bars.map(b => b.low);
+      const closes = bars.map(b => b.close);
+      const vols = bars.map(b => b.volume);
+      const curPx = Number(data.index?.value || closes[closes.length - 1] || 0);
+      const isUp = Number(data.index?.change || 0) >= 0;
+      const pxColor = isUp ? '#089981' : '#F23645';
+
+      const traces = [
+        {
+          type: 'candlestick',
+          name: data.indexKey,
+          x: dates,
+          open: opens,
+          high: highs,
+          low: lows,
+          close: closes,
+          increasing: { line: { color: '#089981', width: 1.2 }, fillcolor: '#089981' },
+          decreasing: { line: { color: '#1E293B', width: 1.2 }, fillcolor: '#1E293B' },
+          xaxis: 'x',
+          yaxis: 'y'
+        },
+        {
+          type: 'scatter',
+          mode: 'lines',
+          name: 'EMA 20',
+          x: dates,
+          y: ch.ema20 || [],
+          line: { color: '#0D9488', width: 1.6 },
+          xaxis: 'x',
+          yaxis: 'y'
+        },
+        {
+          type: 'bar',
+          name: 'Khối lượng',
+          x: dates,
+          y: vols,
+          marker: {
+            color: bars.map(b => b.close >= b.open ? 'rgba(8,153,129,0.42)' : 'rgba(100,116,139,0.42)')
+          },
+          xaxis: 'x',
+          yaxis: 'y2',
+          showlegend: false
+        },
+        {
+          type: 'scatter',
+          mode: 'lines',
+          name: 'Vol MA20',
+          x: dates,
+          y: ch.volMa20 || [],
+          line: { color: '#2563EB', width: 1.5 },
+          xaxis: 'x',
+          yaxis: 'y2',
+          showlegend: false
+        }
+      ];
+
+      const shapes = [];
+      const annotations = [];
+      if (ch.supportZone && ch.supportZone.low > 0) {
+        shapes.push({
+          type: 'rect',
+          xref: 'paper', x0: 0, x1: 1,
+          yref: 'y', y0: ch.supportZone.low, y1: ch.supportZone.high,
+          fillcolor: 'rgba(13, 148, 136, 0.11)',
+          line: { color: 'rgba(13, 148, 136, 0.55)', width: 1 }
+        });
+      }
+      if (curPx > 0) {
+        shapes.push({
+          type: 'line',
+          xref: 'paper', x0: 0, x1: 1,
+          yref: 'y', y0: curPx, y1: curPx,
+          line: { color: '#334155', width: 1, dash: 'dot' }
+        });
+        annotations.push({
+          xref: 'paper', x: 1.005, xanchor: 'left',
+          yref: 'y', y: curPx, yanchor: 'middle',
+          text: `<b>${curPx.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>`,
+          showarrow: false,
+          font: { family: 'JetBrains Mono, monospace', size: 10, color: '#FFFFFF' },
+          bgcolor: pxColor,
+          borderpad: 3
+        });
+      }
+      if (ch.lastEma20 > 0) {
+        annotations.push({
+          xref: 'paper', x: 1.005, xanchor: 'left',
+          yref: 'y', y: ch.lastEma20, yanchor: 'middle',
+          text: `${Number(ch.lastEma20).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          showarrow: false,
+          font: { family: 'JetBrains Mono, monospace', size: 9, color: '#FFFFFF' },
+          bgcolor: '#0D9488',
+          borderpad: 2
+        });
+      }
+
+      const isMobile = window.innerWidth < 640;
+      const defaultStartIdx = Math.max(0, dates.length - (isMobile ? 55 : 95));
+      const layout = {
+        paper_bgcolor: '#FFFFFF',
+        plot_bgcolor: '#FFFFFF',
+        font: { family: 'Inter, sans-serif', size: isMobile ? 10 : 11, color: '#475569' },
+        margin: { l: isMobile ? 10 : 14, r: isMobile ? 62 : 76, t: 8, b: 28 },
+        dragmode: 'pan',
+        hovermode: 'x',
+        showlegend: false,
+        shapes,
+        annotations,
+        xaxis: {
+          rangeslider: { visible: false },
+          range: [dates[defaultStartIdx], dates[dates.length - 1]],
+          gridcolor: '#F1F5F9',
+          linecolor: '#E2E8F0',
+          showspikes: true,
+          spikemode: 'across',
+          spikethickness: 1,
+          spikedash: 'solid',
+          spikecolor: 'rgba(37, 99, 235, 0.35)',
+          rangebreaks: state.monitorResolution === 'D' ? [{ bounds: ['sat', 'mon'] }] : []
+        },
+        yaxis: {
+          side: 'right',
+          domain: [0.27, 1.0],
+          gridcolor: '#F1F5F9',
+          tickformat: ',.2f'
+        },
+        yaxis2: {
+          side: 'right',
+          domain: [0.0, 0.22],
+          gridcolor: '#F1F5F9',
+          nticks: 3
+        }
+      };
+
+      Plotly.newPlot(el, traces, layout, PLOTLY_INTERACTIVE_CONFIG);
+      attachAutoFitY(el, dates, lows, highs);
+      _fitYAxisForRange(el, dates[defaultStartIdx], dates[dates.length - 1]);
+    }
+
+    function renderMonitorPanelBody(data) {
+      const body = document.getElementById('mon-panel-body');
+      if (!body || !data) return;
+      const dark = !!state.monitorDark;
+      const borderCls = dark ? 'border-[#2A3241]' : 'border-[#E2E8F0]';
+      const mutedCls = dark ? 'text-[#94A3B8]' : 'text-[#64748B]';
+      const trackCls = dark ? 'bg-[#252D3D]' : 'bg-slate-200';
+      const cardBg = dark ? 'bg-[#1D2432] border-[#2A3241]' : 'bg-[#F8FAFC] border-[#E2E8F0]';
+      const strongTxt = dark ? 'text-white' : 'text-[#0F172A]';
+
+      if (state.monitorSubTab === 'flow') {
+        const s = data.sentiment || {};
+        const b = data.breadth || {};
+        const mf = data.moneyFlow || {};
+        const liq = data.liquidity || {};
+        const sectors = data.sectorFlow || [];
+        const visibleSectors = state.monitorShowAllSectors ? sectors : sectors.slice(0, 8);
+        const maxSecShare = Math.max(10, ...sectors.map(x => Number(x.sharePct || 0)));
+
+        const sentPill = s.code === 'bullish'
+          ? (dark ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-[#DCFCE7] text-[#16A34A] border border-emerald-200')
+          : (s.code === 'bearish'
+              ? (dark ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-[#FEE2E2] text-[#DC2626] border border-red-200')
+              : (dark ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-amber-50 text-[#D97706] border border-amber-200'));
+
+        const trinClr = mf.trinTone === 'bullish' ? 'text-[#22C55E]' : (mf.trinTone === 'bearish' ? 'text-[#F23645]' : 'text-[#F59E0B]');
+        const projClr = Number(liq.projectedVsAvgPct || 0) >= 0 ? 'text-[#22C55E]' : 'text-[#F23645]';
+        const liqBarPct = Math.max(4, Math.min(100, Number(liq.currentVsAvgPct || 0)));
+        const liqBarClr = Number(liq.projectedVsAvgPct || 0) >= 0 ? 'bg-[#22C55E]' : 'bg-[#EF4444]';
+
+        body.innerHTML = `
+          <!-- Sentiment Badge -->
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 rounded-md font-bold text-[11px] ${sentPill}">${escHtml(s.label || 'Trung lập')}</span>
+            <span class="${mutedCls} font-medium">${escHtml(s.description || '')}</span>
+          </div>
+
+          <!-- ĐỘ RỘNG -->
+          <div class="pt-3 border-t ${borderCls} space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${mutedCls}">Độ rộng</span>
+              <span class="text-[11px] ${mutedCls} font-mono-num">${fmtVND(b.activeCount || 0)} mã có giao dịch</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <div class="flex items-baseline gap-1 font-mono-num">
+                  <span class="text-lg font-bold text-[#22C55E]">${b.advancers || 0}</span>
+                  <span class="text-[11px] text-[#22C55E]/80">${Number(b.advPct || 0).toFixed(0)}%</span>
+                </div>
+                <div class="text-[11px] ${mutedCls}">Tăng • <span class="text-[#C084FC] font-semibold">${b.ceiling || 0} trần</span></div>
+              </div>
+              <div class="text-center">
+                <div class="flex items-baseline justify-center gap-1 font-mono-num">
+                  <span class="text-lg font-bold text-[#F59E0B]">${b.unchanged || 0}</span>
+                  <span class="text-[11px] text-[#F59E0B]/80">${Number(b.unchPct || 0).toFixed(0)}%</span>
+                </div>
+                <div class="text-[11px] ${mutedCls}">Đứng giá</div>
+              </div>
+              <div class="text-right">
+                <div class="flex items-baseline justify-end gap-1 font-mono-num">
+                  <span class="text-lg font-bold text-[#EF4444]">${b.decliners || 0}</span>
+                  <span class="text-[11px] text-[#EF4444]/80">${Number(b.decPct || 0).toFixed(0)}%</span>
+                </div>
+                <div class="text-[11px] ${mutedCls}">Giảm • <span class="text-[#22D3EE] font-semibold">${b.floor || 0} sàn</span></div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden flex ${trackCls}">
+              <div class="bg-[#22C55E] h-full transition-all" style="width:${b.advPct || 0}%"></div>
+              <div class="bg-[#F59E0B] h-full transition-all" style="width:${b.unchPct || 0}%"></div>
+              <div class="bg-[#EF4444] h-full transition-all" style="width:${b.decPct || 0}%"></div>
+            </div>
+          </div>
+
+          <!-- PHÂN BỔ DÒNG TIỀN -->
+          <div class="pt-3 border-t ${borderCls} space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${mutedCls}">Phân bổ dòng tiền</span>
+              <span class="text-[11px] ${mutedCls} font-mono-num">${fmtVND(mf.matchedTotalBn || 0)} tỷ khớp lệnh</span>
+            </div>
+            <div class="space-y-2">
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-2 font-semibold text-[#22C55E]">Tăng</span>
+                <div class="col-span-6 h-2 rounded-full ${trackCls} overflow-hidden">
+                  <div class="h-full bg-[#22C55E] rounded-full" style="width:${mf.advValPct || 0}%"></div>
+                </div>
+                <span class="col-span-4 text-right font-mono-num"><b class="${strongTxt}">${Number(mf.advValueBn || 0).toLocaleString('en-US', { maximumFractionDigits: 1 })} tỷ</b> <span class="${mutedCls}">${Number(mf.advValPct || 0).toFixed(0)}%</span></span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-2 font-semibold text-[#F59E0B]">Đứng</span>
+                <div class="col-span-6 h-2 rounded-full ${trackCls} overflow-hidden">
+                  <div class="h-full bg-[#F59E0B] rounded-full" style="width:${mf.unchValPct || 0}%"></div>
+                </div>
+                <span class="col-span-4 text-right font-mono-num"><b class="${strongTxt}">${Number(mf.unchValueBn || 0).toLocaleString('en-US', { maximumFractionDigits: 1 })} tỷ</b> <span class="${mutedCls}">${Number(mf.unchValPct || 0).toFixed(0)}%</span></span>
+              </div>
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-2 font-semibold text-[#EF4444]">Giảm</span>
+                <div class="col-span-6 h-2 rounded-full ${trackCls} overflow-hidden">
+                  <div class="h-full bg-[#EF4444] rounded-full" style="width:${mf.decValPct || 0}%"></div>
+                </div>
+                <span class="col-span-4 text-right font-mono-num"><b class="${strongTxt}">${Number(mf.decValueBn || 0).toLocaleString('en-US', { maximumFractionDigits: 1 })} tỷ</b> <span class="${mutedCls}">${Number(mf.decValPct || 0).toFixed(0)}%</span></span>
+              </div>
+            </div>
+            <div class="pt-1.5 space-y-1 text-[11.5px]">
+              <div class="flex items-center justify-between">
+                <span class="${mutedCls}">GT bình quân / mã</span>
+                <span class="font-mono-num"><b class="${strongTxt}">${Number(mf.avgPerAdvBn || 0).toFixed(1)} tỷ · ${Number(mf.avgPerDecBn || 0).toFixed(1)} tỷ</b> <span class="${mutedCls}">tăng · giảm</span></span>
+              </div>
+              <div class="flex items-center justify-between" title="Arms Index (TRIN) = (Số mã tăng/giảm) / (KL tăng/giảm). Dưới 0.75: mua áp đảo; 0.75–1.15: cân bằng; trên 1.15: áp lực bán cao">
+                <span class="${mutedCls}">Chỉ số Arms (TRIN)</span>
+                <span class="font-mono-num"><b class="${trinClr}">${Number(mf.trin || 1).toFixed(2)}</b> <span class="${mutedCls}">${escHtml(mf.trinLabel || 'cân bằng')}</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- THANH KHOẢN -->
+          <div class="pt-3 border-t ${borderCls} space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${mutedCls}">Thanh khoản</span>
+              <span class="text-[11px] ${mutedCls} font-mono-num">TB 20 phiên ${liq.avg20Bn > 0 ? `${fmtVND(liq.avg20Bn)} tỷ` : '—'}</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full ${trackCls} overflow-hidden">
+              <div class="h-full ${liqBarClr} rounded-full transition-all" style="width:${liqBarPct}%"></div>
+            </div>
+            <div class="space-y-1 text-[11.5px]">
+              <div class="flex items-center justify-between">
+                <span class="${mutedCls}">GT khớp lệnh</span>
+                <span class="font-mono-num font-bold ${strongTxt}">${fmtVND(liq.matchedBn || 0)} tỷ</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="${mutedCls}">Dự kiến cả phiên</span>
+                <span class="font-mono-num"><b class="${projClr}">~${fmtVND(liq.projectedBn || 0)} tỷ</b> ${liq.avg20Bn > 0 ? `<span class="${mutedCls}">${liq.projectedVsAvgPct >= 0 ? '+' : ''}${Number(liq.projectedVsAvgPct || 0).toFixed(0)}% so TB</span>` : ''}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="${mutedCls}">Thỏa thuận</span>
+                <span class="font-mono-num font-bold ${strongTxt}">${fmtVND(liq.putThroughBn || 0)} tỷ</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- DÒNG TIỀN THEO NGÀNH -->
+          <div class="pt-3 border-t ${borderCls} space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider ${mutedCls}">Dòng tiền theo ngành</span>
+              <span class="text-[11px] ${mutedCls}">% GT sàn · % ngành</span>
+            </div>
+            <div class="space-y-2">
+              ${visibleSectors.map(sec => {
+                const wPct = Math.max(5, Math.min(100, (Number(sec.sharePct || 0) / maxSecShare) * 100));
+                const cCls = Number(sec.changePct || 0) > 0 ? 'text-[#22C55E]' : (Number(sec.changePct || 0) < 0 ? 'text-[#EF4444]' : mutedCls);
+                const sign = Number(sec.changePct || 0) > 0 ? '+' : '';
+                return `
+                  <div class="grid grid-cols-12 items-center gap-2 text-[11.5px]" title="${escHtml(sec.sector)}: ${sec.valueBn} tỷ • ${sec.advancers} tăng / ${sec.decliners} giảm • Khối ngoại ${sec.foreignNetBn >= 0 ? '+' : ''}${sec.foreignNetBn} tỷ">
+                    <span class="col-span-5 truncate font-medium ${strongTxt}">${escHtml(sec.sector)}</span>
+                    <div class="col-span-3 h-2 rounded-full ${trackCls} overflow-hidden">
+                      <div class="h-full bg-[#3B82F6] rounded-full" style="width:${wPct}%"></div>
+                    </div>
+                    <span class="col-span-2 text-right font-mono-num font-semibold ${strongTxt}">${Number(sec.sharePct || 0).toFixed(sec.sharePct >= 10 ? 0 : 1)}%</span>
+                    <span class="col-span-2 text-right font-mono-num font-semibold ${cCls}">${sign}${Number(sec.changePct || 0).toFixed(2)}%</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            ${sectors.length > 8 ? `
+              <button type="button" onclick="toggleMonitorAllSectors()" class="w-full pt-1 text-[11px] font-semibold text-sky-400 hover:underline text-center">
+                ${state.monitorShowAllSectors ? 'Thu gọn danh sách ngành' : `Xem tất cả ${sectors.length} nhóm ngành`}
+              </button>
+            ` : ''}
+          </div>
+        `;
+      } else if (state.monitorSubTab === 'overview') {
+        const idx = data.index || {};
+        const af = data.activeOrderFlow || {};
+        const fr = data.foreign || {};
+        const topVal = data.topValueStocks || [];
+        const netCls = Number(fr.netBn || 0) >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]';
+
+        body.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <div class="rounded-xl border p-2.5 ${cardBg}">
+              <div class="text-[10px] ${mutedCls}">Tham chiếu / Mở cửa</div>
+              <div class="font-mono-num font-bold mt-0.5 ${strongTxt}">${Number(idx.prevClose || 0).toFixed(2)} / ${Number(idx.open || 0).toFixed(2)}</div>
+            </div>
+            <div class="rounded-xl border p-2.5 ${cardBg}">
+              <div class="text-[10px] ${mutedCls}">Biên độ phiên (L – H)</div>
+              <div class="font-mono-num font-bold mt-0.5 ${strongTxt}">${Number(idx.low || 0).toFixed(2)} – ${Number(idx.high || 0).toFixed(2)}</div>
+            </div>
+            <div class="rounded-xl border p-2.5 ${cardBg}">
+              <div class="text-[10px] ${mutedCls}">KL Khớp lệnh</div>
+              <div class="font-mono-num font-bold mt-0.5 ${strongTxt}">${((idx.matchedQty || 0) / 1e6).toFixed(1)} triệu CP</div>
+            </div>
+            <div class="rounded-xl border p-2.5 ${cardBg}">
+              <div class="text-[10px] ${mutedCls}">Khối ngoại ròng</div>
+              <div class="font-mono-num font-bold mt-0.5 ${netCls}">${Number(fr.netBn || 0) >= 0 ? '+' : ''}${Number(fr.netBn || 0).toFixed(1)} tỷ</div>
+            </div>
+          </div>
+
+          <!-- Chủ động Mua / Bán -->
+          <div class="pt-3 border-t ${borderCls} space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold uppercase tracking-wider ${mutedCls}">Lệnh Chủ động (Mua / Bán)</span>
+              <span class="font-mono-num"><b class="text-[#22C55E]">${Number(af.buyPct || 50).toFixed(1)}%</b> / <b class="text-[#EF4444]">${Number(af.sellPct || 50).toFixed(1)}%</b></span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden flex ${trackCls}">
+              <div class="bg-[#22C55E] h-full" style="width:${af.buyPct || 50}%"></div>
+              <div class="bg-[#EF4444] h-full" style="width:${af.sellPct || 50}%"></div>
+            </div>
+          </div>
+
+          <!-- Top Khối ngoại -->
+          <div class="pt-3 border-t ${borderCls} grid grid-cols-2 gap-3">
+            <div>
+              <div class="text-[10.5px] font-bold uppercase text-[#22C55E] mb-1.5">NN Mua ròng Top 5</div>
+              <div class="space-y-1">
+                ${(fr.topBuy || []).map(x => `
+                  <div onclick="openForecastSymbolInTab1('${escHtml(x.symbol)}')" class="flex items-center justify-between cursor-pointer hover:opacity-80 font-mono-num">
+                    <span class="font-bold ${strongTxt}">${escHtml(x.symbol)}</span>
+                    <span class="text-[#22C55E]">+${Number(x.netBn).toFixed(1)}tỷ</span>
+                  </div>
+                `).join('') || `<div class="${mutedCls}">Chưa có dữ liệu</div>`}
+              </div>
+            </div>
+            <div>
+              <div class="text-[10.5px] font-bold uppercase text-[#EF4444] mb-1.5">NN Bán ròng Top 5</div>
+              <div class="space-y-1">
+                ${(fr.topSell || []).map(x => `
+                  <div onclick="openForecastSymbolInTab1('${escHtml(x.symbol)}')" class="flex items-center justify-between cursor-pointer hover:opacity-80 font-mono-num">
+                    <span class="font-bold ${strongTxt}">${escHtml(x.symbol)}</span>
+                    <span class="text-[#EF4444]">${Number(x.netBn).toFixed(1)}tỷ</span>
+                  </div>
+                `).join('') || `<div class="${mutedCls}">Chưa có dữ liệu</div>`}
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Thanh khoản -->
+          <div class="pt-3 border-t ${borderCls} space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider ${mutedCls}">Top Thanh khoản toàn sàn (Bấm mã để Backtest)</div>
+            <div class="space-y-1.5">
+              ${topVal.map(x => {
+                const cCls = x.changePct > 0 ? 'text-[#22C55E]' : (x.changePct < 0 ? 'text-[#EF4444]' : 'text-[#F59E0B]');
+                return `
+                  <div onclick="openForecastSymbolInTab1('${escHtml(x.symbol)}')" class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer hover:border-[#3B82F6] transition ${cardBg}">
+                    <div>
+                      <span class="font-bold ${strongTxt}">${escHtml(x.symbol)}</span>
+                      <span class="text-[10px] ${mutedCls} ml-1">${escHtml(x.sector)}</span>
+                    </div>
+                    <div class="text-right font-mono-num">
+                      <span class="font-bold ${strongTxt}">${fmtVND(x.price)}</span>
+                      <span class="ml-1.5 font-semibold ${cCls}">${fmtPct(x.changePct)}</span>
+                      <span class="ml-1.5 text-[10px] ${mutedCls}">${Number(x.valueBn).toFixed(1)}tỷ</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } else {
+        const arts = data.articles || [];
+        body.innerHTML = arts.length
+          ? `<div class="space-y-2.5">
+              ${arts.map(a => {
+                const sCls = a.sentiment === 'Tích cực'
+                  ? 'bg-emerald-500/20 text-emerald-400'
+                  : (a.sentiment === 'Thận trọng' ? 'bg-rose-500/20 text-rose-400' : 'bg-slate-500/20 text-slate-300');
+                return `
+                  <a href="${escHtml(a.link || '#')}" target="_blank" rel="noopener noreferrer"
+                    class="block rounded-xl border p-3 hover:border-[#3B82F6] transition ${cardBg}">
+                    <div class="flex items-center justify-between gap-2 mb-1 text-[10px]">
+                      <span class="font-semibold text-sky-400">${escHtml(a.source || 'Tin thị trường')}</span>
+                      <span class="px-1.5 py-0.5 rounded font-semibold ${sCls}">${escHtml(a.sentiment || 'Trung tính')}</span>
+                    </div>
+                    <div class="font-medium leading-snug ${strongTxt}">${escHtml(a.title)}</div>
+                  </a>
+                `;
+              }).join('')}
+            </div>`
+          : `<div class="py-10 text-center ${mutedCls}">Chưa có bài viết mới từ nguồn RSS.</div>`;
+      }
     }
 
     // =========================================================================
