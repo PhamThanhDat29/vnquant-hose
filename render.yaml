@@ -12,3 +12,5 @@ services:
         value: 3.10.11
       - key: TZ
         value: Asia/Ho_Chi_Minh
+      - key: VNQUANT_CLOUD_LITE
+        value: "1"

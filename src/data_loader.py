@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -236,3 +237,81 @@ def get_latest_date_str(df: pd.DataFrame) -> str:
     if df.empty:
         return ""
     return pd.Timestamp(df["date"].iloc[-1]).strftime("%Y-%m-%d")
+
+
+DEFAULT_VN100_UNIVERSE: list[str] = [
+    "ACB", "ANV", "BCG", "BCM", "BID", "BMP", "BSI", "BVH", "BWE", "CII",
+    "CMG", "CTD", "CTG", "CTR", "CTS", "DBC", "DCM", "DGC", "DGW", "DIG",
+    "DPM", "DSE", "DXG", "DXS", "EIB", "EVF", "FPT", "FRT", "FTS", "GAS",
+    "GEE", "GEX", "GMD", "GVR", "HAG", "HCM", "HDB", "HDC", "HDG", "HHV",
+    "HPG", "HSG", "HT1", "KBC", "KDC", "KDH", "KOS", "LPB", "MBB", "MSB",
+    "MSN", "MWG", "NAB", "NKG", "NLG", "NT2", "NVL", "OCB", "ORS", "PAN",
+    "PC1", "PDR", "PHR", "PLX", "PNJ", "POW", "PPC", "PTB", "PVD", "PVT",
+    "REE", "SAB", "SBT", "SCS", "SHB", "SIP", "SJS", "SSB", "SSI", "STB",
+    "SZC", "TCB", "TCH", "TCM", "TLG", "TPB", "VCB", "VCG", "VCI", "VGC",
+    "VHC", "VHM", "VIB", "VIC", "VIX", "VJC", "VND", "VNM", "VPB", "VTP",
+]
+
+
+def fetch_vn100_symbols(
+    cache_dir: Union[str, Path] = "data_cache",
+    force_refresh: bool = False,
+) -> list[str]:
+    """Fetch official 100-stock VN100 basket (24h cache + deterministic fallback)."""
+    cache_path = Path(cache_dir)
+    cache_path.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_path / "vn100_symbols.json"
+
+    if not force_refresh and cache_file.exists():
+        if (time.time() - cache_file.stat().st_mtime) < 86_400:
+            try:
+                cached = json.loads(cache_file.read_text(encoding="utf-8"))
+                cleaned = sorted(
+                    {str(s).strip().upper() for s in cached if str(s).strip() and not is_index_symbol(str(s))}
+                )
+                if len(cleaned) >= 90:
+                    return cleaned
+            except Exception:
+                pass
+
+    headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    symbols: list[str] = []
+    for url, parser in (
+        ("https://bgapidatafeed.vps.com.vn/getlistckindex/VN100", lambda d: d if isinstance(d, list) else []),
+        (
+            "https://iboard-query.ssi.com.vn/stock/group/VN100",
+            lambda d: [x.get("stockSymbol", "") for x in (d.get("data") or [])] if isinstance(d, dict) else [],
+        ),
+    ):
+        try:
+            resp = requests.get(url, headers=headers, timeout=8)
+            if resp.ok:
+                raw_list = parser(resp.json())
+                cleaned = sorted(
+                    {str(s).strip().upper() for s in raw_list if str(s).strip() and not is_index_symbol(str(s))}
+                )
+                if len(cleaned) >= 90:
+                    symbols = cleaned
+                    break
+        except Exception:
+            continue
+
+    if not symbols:
+        symbols = list(DEFAULT_VN100_UNIVERSE)
+    else:
+        try:
+            cache_file.write_text(json.dumps(symbols), encoding="utf-8")
+        except Exception:
+            pass
+    return symbols
+
+
+def load_latest_ohlcv(
+    symbol: str,
+    cache_dir: Union[str, Path] = "data_cache",
+    force_refresh: bool = False,
+) -> pd.DataFrame:
+    """Load daily OHLCV DataFrame, auto-refreshing stale cache on weekdays if needed."""
+    sym = symbol.strip().upper()
+    df = load_data(symbol=sym, resolution="D", force_refresh=force_refresh, cache_dir=cache_dir)
+    return df.sort_values("date").reset_index(drop=True)

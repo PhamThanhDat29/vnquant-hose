@@ -3,6 +3,7 @@ uvicorn
 pandas
 numpy
 requests
-pytest
 pyarrow
-python-multipart
+scikit-learn
+scipy
+pytest
