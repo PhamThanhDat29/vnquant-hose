@@ -243,6 +243,9 @@
         </div>
       </div>
 
+      <!-- 7-Criteria Reversal Convergence Box (Top of Evaluation) -->
+      <div id="an-reversal-box" class="hidden bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-3"></div>
+
       <!-- Decision Hero Card -->
       <div id="an-hero-card" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-4">
         <div class="text-xs text-[#475569] py-4 text-center">Chọn 1 mã cổ phiếu để phân tích cấu trúc Giá/Khối lượng &amp; chạy dự báo Kronos AI...</div>
@@ -318,6 +321,9 @@
           </button>
         </div>
       </div>
+
+      <!-- 7-Criteria Reversal Convergence Box (Top of Market Evaluation) -->
+      <div id="mkt-reversal-box" class="hidden bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-3"></div>
 
       <!-- 2 Side-by-Side Deep Cards for VN-Index (FA vs TA) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1001,7 +1007,71 @@
       }
     }
 
+    function renderReversalChecklistBox(rev, title) {
+      if (!rev || !Array.isArray(rev.criteria) || !rev.criteria.length) return '';
+      const dir = rev.direction || 'neutral';
+      const headerBg = dir === 'bull'
+        ? 'bg-[#DCFCE7] text-[#166534] border-emerald-200'
+        : (dir === 'bear' ? 'bg-[#FEE2E2] text-[#991B1B] border-rose-200' : 'bg-[#F1F5F9] text-[#334155] border-[#E2E8F0]');
+      const mainArrow = dir === 'bull'
+        ? '<span class="text-[#16A34A] font-black text-base leading-none">▲</span>'
+        : (dir === 'bear' ? '<span class="text-[#DC2626] font-black text-base leading-none">▼</span>' : '<span class="text-[#64748B] font-bold text-sm leading-none">●</span>');
+
+      const cards = rev.criteria.map(c => {
+        const st = c.status || 'neutral';
+        const isBull = st === 'bull';
+        const isBear = st === 'bear';
+        const boxCls = isBull
+          ? 'bg-emerald-50/70 border-emerald-200'
+          : (isBear ? 'bg-rose-50/70 border-rose-200' : 'bg-[#F8FAFC] border-[#E2E8F0]');
+        const arrowCls = isBull ? 'text-[#16A34A] bg-[#DCFCE7]' : (isBear ? 'text-[#DC2626] bg-[#FEE2E2]' : 'text-[#64748B] bg-[#E2E8F0]');
+        const arrowChar = isBull ? '▲' : (isBear ? '▼' : '●');
+        const labelTxt = isBull ? 'Đảo chiều Tăng' : (isBear ? 'Đảo chiều Giảm' : 'Trung tính');
+        return `
+          <div class="rounded-xl border ${boxCls} p-2.5 flex flex-col justify-between gap-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-[11px] font-bold text-[#0F172A] leading-snug">${c.name || ''}</div>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-extrabold shrink-0 ${arrowCls}" title="${labelTxt}">
+                <span>${arrowChar}</span>
+              </span>
+            </div>
+            <div class="text-[11px] font-semibold ${isBull ? 'text-[#166534]' : (isBear ? 'text-[#991B1B]' : 'text-[#475569]')}">${c.actual || ''}</div>
+            <div class="text-[10px] text-[#475569] leading-relaxed">${c.detail || ''}</div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            ${mainArrow}
+            <div>
+              <h3 class="text-sm font-extrabold text-[#0F172A]">${title}</h3>
+              <p class="text-[11px] text-[#475569]">Hội tụ 7 tiêu chí đảo chiều (Mũi tên xanh <span class="text-[#16A34A] font-bold">▲</span> Tăng / Đỏ <span class="text-[#DC2626] font-bold">▼</span> Giảm)</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg border text-xs font-extrabold ${headerBg}">${rev.verdict || ''}</span>
+            <span class="px-2 py-1 rounded-lg bg-[#DCFCE7] text-[#16A34A] text-xs font-extrabold">▲ ${rev.bullCount ?? 0}/7</span>
+            <span class="px-2 py-1 rounded-lg bg-[#FEE2E2] text-[#DC2626] text-xs font-extrabold">▼ ${rev.bearCount ?? 0}/7</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
+          ${cards}
+        </div>
+      `;
+    }
+
     function renderSingleAnalysis(data) {
+      const revBox = document.getElementById('an-reversal-box');
+      if (revBox) {
+        if (data.reversalSignals && Array.isArray(data.reversalSignals.criteria)) {
+          revBox.innerHTML = renderReversalChecklistBox(data.reversalSignals, `Bộ lọc Hội tụ Đảo chiều — ${data.symbol || ''}`);
+          revBox.classList.remove('hidden');
+        } else {
+          revBox.classList.add('hidden');
+        }
+      }
       const st = data.structure || {};
       const plan = st.plan || {};
       const vcp = st.vcp || {};
@@ -1653,6 +1723,15 @@
     function renderMarketOverview(data) {
       if (!data) return;
       const vi = data.vnindex || {};
+      const mktRevBox = document.getElementById('mkt-reversal-box');
+      if (mktRevBox) {
+        if (vi.reversalSignals && Array.isArray(vi.reversalSignals.criteria)) {
+          mktRevBox.innerHTML = renderReversalChecklistBox(vi.reversalSignals, 'Bộ lọc Hội tụ Đảo chiều Thị trường (VN-Index)');
+          mktRevBox.classList.remove('hidden');
+        } else {
+          mktRevBox.classList.add('hidden');
+        }
+      }
       const fa = vi.fa || {};
       const ta = vi.ta || {};
       const br = vi.breadth || {};

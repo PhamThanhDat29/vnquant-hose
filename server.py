@@ -43,6 +43,7 @@ from src.kronos_engine import (
     get_kronos_status,
     score_candidates_batch,
 )
+from src.reversal_signals import evaluate_reversal_convergence
 from src.learning_ledger import (
     get_learned_model_weights,
     get_ledger_summary,
@@ -470,6 +471,16 @@ def api_analyze_symbol(
         *structure["risks"][:2],
     ]
 
+    mkt_ctx = ctx.get("marketSector") or {}
+    reversal_signals = evaluate_reversal_convergence(
+        df,
+        is_index=False,
+        valuation_info=ctx.get("fundamental") or {},
+        breadth_info=mkt_ctx.get("breadth") if isinstance(mkt_ctx.get("breadth"), dict) else None,
+        foreign_info=mkt_ctx.get("foreign") if isinstance(mkt_ctx.get("foreign"), dict) else None,
+        sector_rrg=mkt_ctx.get("sectorRrg") if isinstance(mkt_ctx.get("sectorRrg"), dict) else None,
+    )
+
     return {
         "symbol": sym,
         "updatedAt": pd.Timestamp.now(tz=VN_TZ).strftime("%H:%M:%S • %d/%m/%Y"),
@@ -484,8 +495,9 @@ def api_analyze_symbol(
         "summaryBullets": summary_bullets,
         "profile": ctx.get("profile") or {},
         "fundamental": ctx.get("fundamental") or {},
-        "marketSector": ctx.get("marketSector") or {},
+        "marketSector": mkt_ctx,
         "news": ctx.get("news") or [],
+        "reversalSignals": reversal_signals,
         "structure": structure,
         "kronos": kronos,
         "chronos2": chronos2,

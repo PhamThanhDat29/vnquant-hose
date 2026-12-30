@@ -16,6 +16,7 @@ from src.kronos_engine import forecast_single_stock
 from src.adaptive_forecaster import combine_three_ai_ensemble, forecast_adaptive_stock
 from src.chronos_engine import forecast_chronos2_stock
 from src.learning_ledger import get_learned_model_weights, record_prediction
+from src.reversal_signals import evaluate_reversal_convergence
 
 HEADERS_JSON = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -667,6 +668,14 @@ def get_market_and_sectors_analysis(
         qc = s["rrg"]["code"]
         quad_counts[qc] = quad_counts.get(qc, 0) + 1
 
+    vi_reversal = evaluate_reversal_convergence(
+        vnindex_df,
+        is_index=True,
+        valuation_info=vi_fa,
+        breadth_info=mkt_prices.get("breadth") or {},
+        foreign_info=mkt_prices.get("liquidity") or {},
+    )
+
     payload = {
         "updatedAt": pd.Timestamp.now(tz=VN_TZ).strftime("%H:%M:%S • %d/%m/%Y"),
         "elapsedMs": int(round((time.perf_counter() - t0) * 1000)),
@@ -676,6 +685,7 @@ def get_market_and_sectors_analysis(
             "ta": vi_ta,
             "breadth": mkt_prices.get("breadth") or {},
             "liquidity": mkt_prices.get("liquidity") or {},
+            "reversalSignals": vi_reversal,
             "kronos": vi_kronos,
             "chronos2": vi_chronos2,
             "adaptive": vi_adaptive,
