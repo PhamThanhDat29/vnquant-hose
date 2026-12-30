@@ -53,6 +53,7 @@ from src.learning_ledger import (
 )
 from src.market_sector_analysis import _OVERVIEW_CACHE, _OVERVIEW_LOCK, get_market_and_sectors_analysis
 from src.master_model import get_master_status, predict_master_vn100_rankings
+from src.offhours_research import fetch_global_and_vn_macro_tape, fetch_market_heatmap
 from src.paper_sync import (
     fetch_peer_snapshot,
     get_cloud_sync_status,
@@ -67,6 +68,7 @@ from src.paper_trading import (
     place_paper_order,
     reset_paper_account,
     run_auto_trade_cycle,
+    run_offhours_research_cycle,
     start_auto_trade_daemon,
     sync_from_cloud_if_newer,
     update_auto_trade_config,
@@ -353,24 +355,50 @@ def api_leaders(
             "kronosScore": 50.0,
             "verdict": "ĐI NGANG",
         }
+        try:
+            rev_info = evaluate_reversal_convergence(shortlist_dfs[sym], is_index=False)
+        except Exception:
+            rev_info = {"direction": "neutral", "bullCount": 0, "bearCount": 0, "verdict": "CHƯA HỘI TỤ ĐỦ"}
+        bull_c = int(rev_info.get("bullCount", 0))
+        bear_c = int(rev_info.get("bearCount", 0))
+
         m_info = item.get("master")
         if m_info:
-            final_score = round(
-                0.40 * float(item["techScore"]) + 0.35 * float(m_info["masterScore"]) + 0.25 * float(k_res["kronosScore"]),
-                1,
-            )
+            base_score = 0.40 * float(item["techScore"]) + 0.35 * float(m_info["masterScore"]) + 0.25 * float(k_res["kronosScore"])
         else:
-            final_score = round(0.55 * float(item["techScore"]) + 0.45 * float(k_res["kronosScore"]), 1)
+            base_score = 0.55 * float(item["techScore"]) + 0.45 * float(k_res["kronosScore"])
+
+        # Align Tab 1 score with 7-criteria reversal convergence (reward bullish timing, penalize bearish/stalling)
+        rev_adj = 0.0
+        if bull_c >= 5:
+            rev_adj += 6.0
+        elif bull_c >= 3:
+            rev_adj += 3.0
+        elif bull_c == 0 and bear_c >= 1:
+            rev_adj -= 4.0
+        if bear_c >= 5:
+            rev_adj -= 12.0
+        elif bear_c >= 3:
+            rev_adj -= 6.0
+
+        final_score = round(max(0.0, min(100.0, base_score + rev_adj)), 1)
         qualified = bool(
             item["minerviniPassed"] >= 6
             and item["rsRating"] >= 70
             and float(k_res["expectedPct"]) > 1.5
             and float(k_res["probUpPct"]) >= 55.0
+            and bear_c < 4
         )
         merged.append(
             {
                 **item,
                 "kronos": k_res,
+                "reversal": {
+                    "direction": rev_info.get("direction", "neutral"),
+                    "bullCount": bull_c,
+                    "bearCount": bear_c,
+                    "verdict": rev_info.get("verdict", ""),
+                },
                 "finalScore": final_score,
                 "qualified": qualified,
             }
@@ -689,7 +717,7 @@ class PaperResetReq(BaseModel):
 
 
 class PaperAutoConfigReq(BaseModel):
-    enabled: bool = False
+    enabled: bool = True
     maxPosPct: float = 20.0
     maxPositions: int = 5
     stopLossPct: float = 7.0
@@ -699,6 +727,9 @@ class PaperAutoConfigReq(BaseModel):
     enforceT25: bool = True
     watchlistCsv: str = "FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI"
     intervalMinutes: int = 5
+    activeStartHour: int = 7
+    activeEndHour: int = 19
+    offhoursResearch: bool = True
 
 
 @app.get("/api/paper/board")
@@ -761,6 +792,21 @@ def api_paper_auto_config(req: PaperAutoConfigReq):
 @app.post("/api/paper/auto/run")
 def api_paper_auto_run():
     return run_auto_trade_cycle(CACHE_DIR)
+
+
+@app.post("/api/paper/research/run")
+def api_paper_research_run():
+    return run_offhours_research_cycle(CACHE_DIR)
+
+
+@app.get("/api/macro-tape")
+def api_macro_tape(force_refresh: bool = False):
+    return fetch_global_and_vn_macro_tape(force_refresh=force_refresh)
+
+
+@app.get("/api/market-heatmap")
+def api_market_heatmap(force_refresh: bool = False):
+    return fetch_market_heatmap(force_refresh=force_refresh)
 
 
 class PaperSnapshotRestoreReq(BaseModel):

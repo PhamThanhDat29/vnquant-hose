@@ -106,6 +106,21 @@
     </div>
   </header>
 
+  <!-- Pro Global & VN Live Macro Ticker Tape + Session Status Pill -->
+  <div id="pro-ticker-tape" class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px]">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-1.5 flex items-center gap-2.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+      <button type="button" id="pro-session-pill" onclick="switchView('paper'); setPaperDockTab('research');"
+        class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#4338CA] border border-indigo-200 font-bold hover:bg-indigo-100 transition"
+        title="Xem Kế hoạch Chiến lược & Nghiên cứu AI ngoài giờ">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#4F46E5] animate-pulse"></span>
+        <span>Đang đồng bộ phiên HOSE...</span>
+      </button>
+      <div id="pro-macro-items" class="flex items-center gap-3 font-mono-num text-[#334155]">
+        <span class="text-[#64748B] font-sans">Đang tải bảng vĩ mô VN &amp; Thế giới (VN-Index, S&amp;P 500, Vàng, Dầu, USD/VND, BTC)...</span>
+      </div>
+    </div>
+  </div>
+
   <div id="conn-banner" class="hidden bg-amber-50 border-b border-amber-200 text-[#92400E] text-xs font-medium px-4 py-2 text-center"></div>
 
   <main class="max-w-[1440px] mx-auto px-3 sm:px-6 pt-4 pb-24 md:py-6 space-y-5">
@@ -282,6 +297,7 @@
       <div class="sticky top-[56px] z-20 -mx-1 px-1 py-1 bg-[#F8FAFC]/95 backdrop-blur flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
         <button type="button" onclick="scrollToSection('an-reversal-box')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">▲▼ Đảo chiều 7TC</button>
         <button type="button" onclick="scrollToSection('an-hero-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">★ Khuyến nghị</button>
+        <button type="button" onclick="scrollToSection('an-health-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🩺 Sức khỏe 5D</button>
         <button type="button" onclick="scrollToSection('an-chart-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📈 Biểu đồ Pro</button>
         <button type="button" onclick="scrollToSection('an-kronos-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🤖 AI &amp; Minervini</button>
         <button type="button" onclick="scrollToSection('an-fa-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🏢 Cơ bản &amp; Ngành</button>
@@ -296,6 +312,9 @@
       <div id="an-hero-card" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-4">
         <div class="text-xs text-[#475569] py-4 text-center">Chọn 1 mã cổ phiếu để phân tích cấu trúc Giá/Khối lượng &amp; chạy dự báo Kronos AI...</div>
       </div>
+
+      <!-- Simplize-Style 5-Dimension Stock Health Scorecard -->
+      <div id="an-health-card" class="hidden bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 space-y-3"></div>
 
       <!-- Interactive Price + Volume + Kronos AI Forecast Chart (TradingView Engine) -->
       <div id="an-chart-card" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3 sm:p-4 space-y-2">
@@ -388,6 +407,7 @@
         <button type="button" onclick="scrollToSection('mkt-reversal-box')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">▲▼ Đảo chiều TT</button>
         <button type="button" onclick="scrollToSection('mkt-vnindex-fa-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📊 FA &amp; TA VN-Index</button>
         <button type="button" onclick="scrollToSection('mkt-charts-grid')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📈 Biểu đồ &amp; RRG</button>
+        <button type="button" onclick="scrollToSection('mkt-heatmap-box')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🗺️ Bản đồ nhiệt</button>
         <button type="button" onclick="scrollToSection('sec-table-body')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🏭 Bảng 19 Ngành</button>
       </div>
 
@@ -438,6 +458,26 @@
             <p class="text-[11px] text-[#475569]">Trục ngang: Sức mạnh tương đối (RS-Ratio) • Trục dọc: Đà tăng (RS-Momentum) • Kích thước: Vốn hóa</p>
           </div>
           <div id="chart-rrg" class="w-full h-[360px] sm:h-[440px]"></div>
+        </div>
+      </div>
+
+      <!-- Finviz / FiinTrade-Style Interactive Market Heatmap -->
+      <div id="mkt-heatmap-box" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A]">🗺️ Bản đồ nhiệt Thị trường (Heatmap theo Nhóm Ngành)</h3>
+            <p class="text-[11px] text-[#475569]">Trực quan hóa dòng tiền toàn thị trường (chuẩn Finviz / FiinTrade) • Bấm trực tiếp vào bất kỳ mã nào để phân tích sâu</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div class="flex items-center p-0.5 bg-slate-100 rounded-lg border border-[#E2E8F0]">
+              <button type="button" id="hm-mode-price" onclick="setHeatmapMode('price')" class="px-2.5 py-1 rounded-md font-bold bg-white text-[#2563EB] shadow-xs">% Giá</button>
+              <button type="button" id="hm-mode-foreign" onclick="setHeatmapMode('foreign')" class="px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A]">Khối ngoại (tỷ)</button>
+            </div>
+            <button type="button" onclick="loadMarketHeatmap(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] font-semibold">↻ Cập nhật</button>
+          </div>
+        </div>
+        <div id="mkt-heatmap-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 text-xs">
+          <div class="col-span-full py-6 text-center text-[#64748B]">Đang tải Bản đồ nhiệt thị trường...</div>
         </div>
       </div>
 
@@ -776,6 +816,7 @@
           <button type="button" onclick="setPaperDockTab('orders')" data-dock="orders" class="pt-dock-btn px-3 py-2.5 font-bold text-[#EA580C] border-b-2 border-[#F7941D] bg-white whitespace-nowrap">Sổ lệnh</button>
           <button type="button" onclick="setPaperDockTab('portfolio')" data-dock="portfolio" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Danh mục nắm giữ</button>
           <button type="button" onclick="setPaperDockTab('autotrade')" data-dock="autotrade" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">🤖 Auto-Trade AI</button>
+          <button type="button" onclick="setPaperDockTab('research')" data-dock="research" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">🧠 Kế hoạch &amp; Nghiên cứu</button>
           <button type="button" onclick="setPaperDockTab('analytics')" data-dock="analytics" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">📈 Hiệu suất</button>
           <button type="button" onclick="setPaperDockTab('history')" data-dock="history" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Lịch sử khớp lệnh</button>
           <button type="button" onclick="setPaperDockTab('sync')" data-dock="sync" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">☁ Sao lưu &amp; Đồng bộ</button>
@@ -866,7 +907,10 @@
       paperTimer: null,
       secFilter: 'ALL',
       secSortKey: 'totalScore',
-      secSortDir: 'desc'
+      secSortDir: 'desc',
+      macroTapeData: null,
+      heatmapData: null,
+      heatmapMode: 'price'
     };
 
     const fmtVND = (n) => Math.round(Number(n || 0)).toLocaleString('en-US');
@@ -985,6 +1029,7 @@
       if (view === 'analyze') {
         setTimeout(() => resizeTvChart('chart-single'), 60);
       } else if (view === 'market') {
+        if (!state.heatmapData) loadMarketHeatmap(false);
         if (!state.marketData) {
           loadMarketOverview(false);
         } else {
@@ -1155,16 +1200,23 @@
 
       const nearList = document.getElementById('ldr-near-list');
       if (nearList && Array.isArray(data.nearBreakout)) {
-        nearList.innerHTML = data.nearBreakout.map(item => `
-          <div onclick="openSingleStock('${escHtml(item.symbol)}')" class="bg-white rounded-xl border border-amber-200 p-2.5 cursor-pointer hover:border-[#2563EB] transition text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-[#0F172A]">${escHtml(item.symbol)}</span>
+        nearList.innerHTML = data.nearBreakout.map(item => {
+          const rv = item.reversal || {};
+          const rvCls = rv.direction === 'bull' ? 'bg-[#DCFCE7] text-[#16A34A]' : (rv.direction === 'bear' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-slate-100 text-[#475569]');
+          return `
+          <div onclick="openSingleStock('${escHtml(item.symbol)}')" class="bg-white rounded-xl border border-amber-200 p-2.5 cursor-pointer hover:border-[#2563EB] transition text-xs space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="font-bold text-[#0F172A]">${escHtml(item.symbol)} <span class="text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-[#92400E]">Chờ xác nhận</span></span>
               <span class="font-mono-num font-bold text-[#2563EB]">${item.finalScore}đ</span>
             </div>
-            <div class="text-[11px] text-[#475569] mt-0.5">Minervini ${item.minerviniPassed}/8 • RS ${item.rsRating}</div>
-            <div class="text-[11px] font-mono-num mt-0.5 ${item.kronos.expectedPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">Kronos ${fmtPct(item.kronos.expectedPct)} (P=${item.kronos.probUpPct}%)</div>
+            <div class="flex items-center justify-between text-[11px] text-[#475569]">
+              <span>Minervini ${item.minerviniPassed}/8 • RS ${item.rsRating}</span>
+              <span class="px-1.5 py-0.5 rounded font-mono-num font-bold text-[10px] ${rvCls}" title="Hội tụ Đảo chiều 7 tiêu chí">▲${rv.bullCount ?? 0} ▼${rv.bearCount ?? 0}</span>
+            </div>
+            <div class="text-[11px] font-mono-num ${item.kronos.expectedPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">Kronos ${fmtPct(item.kronos.expectedPct)} (P=${item.kronos.probUpPct}%)</div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
 
       const tbody = document.getElementById('ldr-table-body');
@@ -1180,6 +1232,8 @@
         const kCls = Number(k.expectedPct) >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]';
         const vcp = r.vcp || {};
         const plan = r.plan || {};
+        const rv = r.reversal || {};
+        const rvPillCls = rv.direction === 'bull' ? 'bg-[#DCFCE7] text-[#16A34A]' : (rv.direction === 'bear' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-slate-100 text-[#475569]');
         return `
           <tr onclick="openSingleStock('${escHtml(r.symbol)}')" class="hover:bg-blue-50/35 cursor-pointer transition">
             <td class="sticky left-0 z-[5] bg-white py-3 px-3 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]">
@@ -1188,7 +1242,10 @@
                 <span class="font-bold text-sm text-[#0F172A]">${escHtml(r.symbol)}</span>
                 ${r.qualified ? '<span class="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] text-[10px] font-bold">XUẤT SẮC</span>' : ''}
               </div>
-              <div class="text-[10.5px] text-[#64748B] mt-0.5">${escHtml(r.stage)}</div>
+              <div class="flex items-center gap-1.5 text-[10.5px] text-[#64748B] mt-0.5">
+                <span>${escHtml(r.stage)}</span>
+                <span class="px-1.5 py-0.2 rounded font-mono-num font-bold text-[9.5px] ${rvPillCls}" title="Hội tụ Đảo chiều 7 tiêu chí">▲${rv.bullCount ?? 0} ▼${rv.bearCount ?? 0}</span>
+              </div>
             </td>
             <td class="py-3 px-3 text-right font-mono-num whitespace-nowrap">
               <div class="font-bold text-[#0F172A]">${fmtVND(r.lastClose)}</div>
@@ -1496,6 +1553,7 @@
         </div>` : ''}
       `;
 
+      renderStockHealthScorecard(data);
       renderSingleChart(data);
       loadSectorPeers(data.symbol);
 
@@ -3494,16 +3552,26 @@
       pEl.textContent = `${acc.totalPnl >= 0 ? '+' : ''}${fmtVND(acc.totalPnl)} đ (${fmtPct(acc.totalPnlPct)})`;
       pEl.className = `font-bold ${acc.totalPnl >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}`;
 
-      const topBadge = document.getElementById('pt-auto-top-badge');
+        const topBadge = document.getElementById('pt-auto-top-badge');
       const cfg = state.paperState?.autoConfig || {};
       const rt = state.paperState?.autoRuntime || {};
+      const sess = state.paperState?.marketSession || {};
       if (topBadge) {
+        const hrs = `${String(cfg.activeStartHour ?? 7).padStart(2, '0')}h–${String(cfg.activeEndHour ?? 19).padStart(2, '0')}h`;
         if (cfg.enabled) {
-          topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#16A34A] border border-emerald-200 hover:border-emerald-400 transition';
-          topBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span> Auto-Trade: ${rt.cycleInProgress ? 'ĐANG QUÉT...' : `ĐANG CHẠY (${cfg.intervalMinutes || 5}p/lần)`}`;
+          if (sess.shouldTrade) {
+            topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#16A34A] border border-emerald-200 hover:border-emerald-400 transition';
+            topBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span> Auto-Trade (${hrs}): ${rt.cycleInProgress ? 'ĐANG GIAO DỊCH...' : `TRONG PHIÊN (${cfg.intervalMinutes || 5}p)`}`;
+          } else if (sess.shouldResearch && cfg.offhoursResearch !== false) {
+            topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-[#4338CA] border border-indigo-200 hover:border-indigo-400 transition';
+            topBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#4F46E5] animate-pulse"></span> Auto-Trade (${hrs}): ${rt.cycleInProgress ? 'ĐANG NGHIÊN CỨU AI...' : 'NGOÀI GIỜ • LẬP KẾ HOẠCH AI'}`;
+          } else {
+            topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#334155] border border-slate-300 hover:border-[#F7941D] transition';
+            topBadge.innerHTML = `🌙 Auto-Trade (${hrs}): Nghỉ đêm — Tự bật ${String(cfg.activeStartHour ?? 7).padStart(2, '0')}h00`;
+          }
         } else {
           topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#475569] border border-[#E2E8F0] hover:border-[#F7941D] transition';
-          topBadge.textContent = '● Auto-Trade: Tắt';
+          topBadge.textContent = '● Auto-Trade: Tắt thủ công';
         }
       }
       const syncBadge = document.getElementById('pt-sync-badge');
@@ -3533,7 +3601,7 @@
 
     async function saveAutoTradeConfigUI() {
       const payload = {
-        enabled: document.getElementById('pt-auto-enabled')?.checked ?? false,
+        enabled: document.getElementById('pt-auto-enabled')?.checked ?? true,
         maxPosPct: Number(document.getElementById('pt-auto-maxpct')?.value || 20),
         maxPositions: Number(document.getElementById('pt-auto-maxpos')?.value || 5),
         stopLossPct: Number(document.getElementById('pt-auto-sl')?.value || 7),
@@ -3542,7 +3610,10 @@
         marketGuard: document.getElementById('pt-auto-mguard')?.checked ?? true,
         enforceT25: document.getElementById('pt-auto-t25')?.checked ?? true,
         watchlistCsv: document.getElementById('pt-auto-wl')?.value || '',
-        intervalMinutes: Number(document.getElementById('pt-auto-interval')?.value || 5)
+        intervalMinutes: Number(document.getElementById('pt-auto-interval')?.value || 5),
+        activeStartHour: Number(document.getElementById('pt-auto-starth')?.value ?? 7),
+        activeEndHour: Number(document.getElementById('pt-auto-endh')?.value ?? 19),
+        offhoursResearch: document.getElementById('pt-auto-offhours')?.checked ?? true
       };
       try {
         const resp = await fetch('/api/paper/auto/config', {
@@ -3555,10 +3626,43 @@
         renderPaperAccount();
         renderPaperDock();
         savePaperSnapshotToBrowser();
-        showToast(payload.enabled ? 'Đã BẬT Bot Auto-Trade chạy liên tục!' : 'Đã lưu cấu hình Auto-Trade.', 'success');
+        showToast(payload.enabled ? `Đã lưu & BẬT Auto-Trade theo lịch ${payload.activeStartHour}h–${payload.activeEndHour}h!` : 'Đã lưu cấu hình Auto-Trade.', 'success');
       } catch (err) {
         showToast(`Lỗi lưu cấu hình: ${err.message}`, 'error');
       }
+    }
+
+    async function runOffhoursResearchNowUI() {
+      try {
+        showToast('🧠 Bot đang tổng hợp tin tức, vĩ mô, PTKT & AI để lập kế hoạch phiên tới...', 'info');
+        const resp = await fetch('/api/paper/research/run', { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.paperState = data.state;
+        renderPaperAccount();
+        setPaperDockTab('research');
+        savePaperSnapshotToBrowser();
+        const buys = (data.report?.plannedBuys || []).length;
+        const sells = (data.report?.plannedSells || []).length;
+        showToast(`Đã hoàn tất Báo cáo Nghiên cứu & Kế hoạch AI (${buys} mã mua, ${sells} cảnh báo bán)!`, 'success');
+      } catch (err) {
+        showToast(`Lỗi chạy nghiên cứu AI: ${err.message}`, 'error');
+      }
+    }
+
+    function applyPlannedTradeUI(side, symbol, priceVnd, qty, stopLoss) {
+      setOrderSide(side);
+      const symEl = document.getElementById('pt-ord-symbol');
+      const pxEl = document.getElementById('pt-ord-price');
+      const qtyEl = document.getElementById('pt-ord-qty');
+      const slEl = document.getElementById('pt-ps-sl');
+      if (symEl) symEl.value = symbol;
+      if (pxEl && priceVnd > 0) pxEl.value = Math.round(priceVnd);
+      if (qtyEl && qty >= 100) qtyEl.value = Math.round(qty);
+      if (slEl && stopLoss > 0) slEl.value = Math.round(stopLoss);
+      updateOrderPreview();
+      previewPositionSizing();
+      showToast(`Đã điền sẵn lệnh ${side} ${fmtVND(qty)} ${symbol} @ ${fmtVND(priceVnd)}đ vào phiếu lệnh VNDirect!`, 'success');
     }
 
     async function runAutoTradeNowUI() {
@@ -3653,38 +3757,49 @@
       } else if (state.paperDockTab === 'autotrade') {
         const cfg = st.autoConfig || {};
         const rt = st.autoRuntime || {};
+        const sess = st.marketSession || {};
         const logs = st.autoLogs || [];
         const logBadgeCls = (act) => {
           if (act === 'BUY' || act === 'FILL_PENDING') return 'bg-[#DCFCE7] text-[#16A34A]';
           if (act === 'SELL' || act === 'ERROR') return 'bg-[#FEE2E2] text-[#DC2626]';
+          if (act === 'RESEARCH') return 'bg-indigo-100 text-[#4338CA]';
           if (act === 'HOLD_CASH' || act === 'SELL_SKIP') return 'bg-amber-100 text-[#B45309]';
           return 'bg-slate-100 text-[#475569]';
         };
+        const bannerStyle = !cfg.enabled
+          ? 'bg-[#F8FAFC] border-[#E2E8F0]'
+          : (sess.shouldTrade ? 'bg-emerald-50/75 border-emerald-200' : (sess.shouldResearch ? 'bg-indigo-50/75 border-indigo-200' : 'bg-slate-100 border-slate-300'));
+        const dotCls = !cfg.enabled ? 'bg-slate-400' : (sess.shouldTrade ? 'bg-[#16A34A] animate-pulse' : (sess.shouldResearch ? 'bg-[#4F46E5] animate-pulse' : 'bg-slate-500'));
         box.innerHTML = `
-          <div class="mb-3 rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${cfg.enabled ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[#F8FAFC] border-[#E2E8F0]'}">
+          <div class="mb-3 rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${bannerStyle}">
             <div class="flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full ${cfg.enabled ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-400'}"></span>
+              <span class="w-2.5 h-2.5 rounded-full ${dotCls}"></span>
               <div>
-                <div class="text-xs font-extrabold ${cfg.enabled ? 'text-[#166534]' : 'text-[#334155]'}">
-                  ${cfg.enabled ? 'CHẾ ĐỘ AUTO-TRADE LIÊN TỤC ĐANG HOẠT ĐỘNG' : 'CHẾ ĐỘ AUTO-TRADE ĐANG TẠM DỪNG'}
+                <div class="text-xs font-extrabold text-[#0F172A]">
+                  ${cfg.enabled ? `AUTO-TRADE TỰ ĐỘNG (${String(cfg.activeStartHour ?? 7).padStart(2, '0')}:00–${String(cfg.activeEndHour ?? 19).padStart(2, '0')}:00) • ${escHtml(sess.label || 'Đang theo dõi')}` : 'CHẾ ĐỘ AUTO-TRADE ĐANG TẠM DỪNG'}
                 </div>
                 <div class="text-[10.5px] text-[#475569] font-mono-num">
-                  Đã quét: <b>${rt.cyclesCompleted ?? 0}</b> chu kỳ • Lần cuối: <b>${escHtml(rt.lastCycleAt || cfg.lastRunAt || 'Chưa chạy')}</b>${rt.nextCycleAt ? ` • Kế tiếp: <b>${escHtml(rt.nextCycleAt)}</b>` : ''}
+                  Đã chạy: <b>${rt.cyclesCompleted ?? 0}</b> chu kỳ • Lần cuối: <b>${escHtml(rt.lastCycleAt || cfg.lastRunAt || 'Chưa chạy')}</b>${rt.nextCycleAt ? ` • Kế tiếp: <b>${escHtml(rt.nextCycleAt)}</b>` : ''}
                 </div>
               </div>
             </div>
-            ${rt.lastDecisionSummary ? `<div class="text-[11px] font-medium text-[#334155]">${escHtml(rt.lastDecisionSummary)}</div>` : ''}
+            <div class="flex flex-wrap items-center gap-2">
+              ${rt.lastDecisionSummary ? `<span class="text-[11px] font-medium text-[#334155]">${escHtml(rt.lastDecisionSummary)}</span>` : ''}
+              <button type="button" onclick="setPaperDockTab('research')" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-[#4338CA] hover:bg-indigo-600 hover:text-white text-[11px] font-bold transition">🧠 Xem Kế hoạch AI</button>
+            </div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="lg:col-span-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-sm text-[#0F172A]">Cấu hình Bot Auto-Trade AI</span>
+                <span class="font-bold text-sm text-[#0F172A]">Cấu hình Bot Auto-Trade AI (Theo phiên)</span>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg border ${cfg.enabled ? 'bg-[#DCFCE7] border-emerald-200' : 'bg-white border-[#CBD5E1]'}">
                   <input id="pt-auto-enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="saveAutoTradeConfigUI()" class="accent-[#16A34A]" />
-                  <span class="font-bold ${cfg.enabled ? 'text-[#16A34A]' : 'text-[#475569]'}">${cfg.enabled ? 'ĐANG BẬT' : 'TẮT'}</span>
+                  <span class="font-bold ${cfg.enabled ? 'text-[#16A34A]' : 'text-[#475569]'}">${cfg.enabled ? 'MẶC ĐỊNH BẬT' : 'ĐANG TẮT'}</span>
                 </label>
               </div>
               <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-[#475569]">Giờ bật tự động (VN)</label><input id="pt-auto-starth" type="number" min="0" max="23" value="${cfg.activeStartHour ?? 7}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num font-bold" /></div>
+                <div><label class="text-[10px] text-[#475569]">Giờ nghỉ đêm (VN)</label><input id="pt-auto-endh" type="number" min="1" max="24" value="${cfg.activeEndHour ?? 19}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num font-bold" /></div>
                 <div><label class="text-[10px] text-[#475569]">Tối đa % NAV / mã</label><input id="pt-auto-maxpct" type="number" value="${cfg.maxPosPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
                 <div><label class="text-[10px] text-[#475569]">Số mã nắm giữ tối đa</label><input id="pt-auto-maxpos" type="number" value="${cfg.maxPositions}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
                 <div><label class="text-[10px] text-[#475569]">Cắt lỗ tự động (%)</label><input id="pt-auto-sl" type="number" value="${cfg.stopLossPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
@@ -3696,28 +3811,32 @@
                     <option value="consensus_ai" ${cfg.strategyMode === 'consensus_ai' ? 'selected' : ''}>Đồng thuận AI + Chỉ số</option>
                   </select>
                 </div>
-                <div><label class="text-[10px] text-[#475569]">Chu kỳ quét (1–60 phút)</label><input id="pt-auto-interval" type="number" min="1" max="60" value="${cfg.intervalMinutes}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Chu kỳ trong phiên (phút)</label><input id="pt-auto-interval" type="number" min="1" max="60" value="${cfg.intervalMinutes}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
               </div>
               <div>
-                <label class="text-[10px] text-[#475569]">Danh sách mã Bot theo dõi</label>
+                <label class="text-[10px] text-[#475569]">Danh sách mã Bot theo dõi &amp; nghiên cứu</label>
                 <input id="pt-auto-wl" type="text" value="${escHtml(cfg.watchlistCsv)}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num uppercase" />
               </div>
-              <div class="flex flex-wrap items-center gap-4 text-[11px] text-[#334155]">
-                <label class="inline-flex items-center gap-1.5"><input id="pt-auto-mguard" type="checkbox" ${cfg.marketGuard ? 'checked' : ''} class="accent-[#F7941D]" /><span>Khóa mua khi VN-Index Downtrend</span></label>
-                <label class="inline-flex items-center gap-1.5"><input id="pt-auto-t25" type="checkbox" ${cfg.enforceT25 ? 'checked' : ''} class="accent-[#F7941D]" /><span>Áp dụng T+2.5</span></label>
+              <div class="space-y-1 text-[11px] text-[#334155]">
+                <label class="flex items-center gap-1.5"><input id="pt-auto-offhours" type="checkbox" ${cfg.offhoursResearch !== false ? 'checked' : ''} class="accent-[#4F46E5]" /><span><b>Ngoài giờ HOSE (07h–09h, 11h30–13h, 14h45–19h):</b> Tự tìm tin, vĩ mô &amp; lên kế hoạch mua/bán</span></label>
+                <div class="flex flex-wrap items-center gap-4">
+                  <label class="inline-flex items-center gap-1.5"><input id="pt-auto-mguard" type="checkbox" ${cfg.marketGuard ? 'checked' : ''} class="accent-[#F7941D]" /><span>Khóa mua khi VN-Index Downtrend</span></label>
+                  <label class="inline-flex items-center gap-1.5"><input id="pt-auto-t25" type="checkbox" ${cfg.enforceT25 ? 'checked' : ''} class="accent-[#F7941D]" /><span>Áp dụng T+2.5</span></label>
+                </div>
               </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <button type="button" onclick="saveAutoTradeConfigUI()" class="py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-sm">Lưu &amp; Áp dụng</button>
-                <button type="button" onclick="runAutoTradeNowUI()" class="py-1.5 rounded-lg bg-[#F7941D] hover:bg-amber-600 text-white font-bold shadow-sm">▶ Chạy 1 chu kỳ ngay</button>
+              <div class="grid grid-cols-3 gap-1.5 pt-1 text-[11px]">
+                <button type="button" onclick="saveAutoTradeConfigUI()" class="py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-sm">Lưu lịch</button>
+                <button type="button" onclick="runAutoTradeNowUI()" class="py-1.5 rounded-lg bg-[#F7941D] hover:bg-amber-600 text-white font-bold shadow-sm">▶ Quét lệnh</button>
+                <button type="button" onclick="runOffhoursResearchNowUI()" class="py-1.5 rounded-lg bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold shadow-sm">🧠 Nghiên cứu</button>
               </div>
             </div>
 
             <div class="lg:col-span-7 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
               <div class="flex items-center justify-between mb-2">
-                <span class="font-bold text-[#0F172A]">Nhật ký Bot Auto-Trade (Tự động cập nhật)</span>
-                <span class="text-[10.5px] font-mono-num text-[#64748B]">Lần chạy gần nhất: ${escHtml(cfg.lastRunAt || 'Chưa chạy')}</span>
+                <span class="font-bold text-[#0F172A]">Nhật ký Bot Auto-Trade &amp; Nghiên cứu Ngoài giờ</span>
+                <span class="text-[10.5px] font-mono-num text-[#64748B]">Gần nhất: ${escHtml(cfg.lastRunAt || 'Chưa chạy')}</span>
               </div>
-              <div class="max-h-56 overflow-y-auto space-y-1.5">
+              <div class="max-h-72 overflow-y-auto space-y-1.5">
                 ${logs.length ? logs.map(l => `
                   <div class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E2E8F0] flex items-start justify-between gap-2 text-[11px]">
                     <div>
@@ -3726,11 +3845,136 @@
                     </div>
                     <span class="font-mono-num text-[10px] text-[#64748B] shrink-0">${escHtml(l.createdAt)}</span>
                   </div>
-                `).join('') : '<div class="py-8 text-center text-[#64748B]">Chưa có nhật ký Auto-Trade — bật công tắc hoặc bấm "Chạy 1 chu kỳ ngay".</div>'}
+                `).join('') : '<div class="py-8 text-center text-[#64748B]">Bot đang khởi động chu kỳ đầu tiên...</div>'}
               </div>
             </div>
           </div>
         `;
+      } else if (state.paperDockTab === 'research') {
+        const rep = st.latestResearch;
+        const sess = st.marketSession || {};
+        if (!rep) {
+          box.innerHTML = `
+            <div class="rounded-xl bg-indigo-50/50 border border-indigo-200 p-6 text-center space-y-3">
+              <div class="text-sm font-bold text-[#1E1B4B]">🧠 Trung tâm Nghiên cứu &amp; Lập kế hoạch Giao dịch AI (07:00–19:00)</div>
+              <p class="text-xs text-[#475569] max-w-xl mx-auto">Ngoài giờ khớp lệnh HOSE (07:00–09:00, 11:30–13:00, 14:45–19:00 &amp; Cuối tuần), Bot tự động tìm kiếm tin tức từ VNDirect/VnExpress/CafeF, tổng hợp vĩ mô toàn cầu (S&amp;P 500, Vàng, Dầu, USD/VND, BTC) cùng phân tích kỹ thuật/đảo chiều để lên sẵn kế hoạch Mua/Bán cho phiên kế tiếp.</p>
+              <button type="button" onclick="runOffhoursResearchNowUI()" class="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white font-bold shadow-sm">🧠 Chạy Nghiên cứu &amp; Lập kế hoạch ngay</button>
+            </div>
+          `;
+        } else {
+          const buys = rep.plannedBuys || [];
+          const sells = rep.plannedSells || [];
+          const news = rep.newsDigest || [];
+          const rev = rep.vnindexReversal || {};
+          const stanceCls = String(rep.marketStance || '').includes('TẤN CÔNG')
+            ? 'bg-[#DCFCE7] text-[#15803D] border-emerald-300'
+            : (String(rep.marketStance || '').includes('PHÒNG THỦ') ? 'bg-[#FEE2E2] text-[#B91C1C] border-rose-300' : 'bg-amber-50 text-[#B45309] border-amber-300');
+          const sentBadge = (s) => s === 'positive'
+            ? '<span class="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] text-[9.5px] font-bold">Tích cực</span>'
+            : (s === 'negative' ? '<span class="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#DC2626] text-[9.5px] font-bold">Tiêu cực</span>' : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[#475569] text-[9.5px] font-semibold">Trung tính</span>');
+          box.innerHTML = `
+            <div class="space-y-4">
+              <!-- Top Research Header -->
+              <div class="rounded-xl bg-gradient-to-r from-indigo-50/80 via-white to-blue-50/70 border border-indigo-200 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${stanceCls}">${escHtml(rep.marketStance || 'CHỌN LỌC')}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-white border border-[#E2E8F0] font-mono-num text-[10.5px] font-bold text-[#334155]">VN-Index Đảo chiều: <span class="text-[#16A34A]">▲${rev.bullCount ?? 0}/7</span> • <span class="text-[#DC2626]">▼${rev.bearCount ?? 0}/7</span></span>
+                    <span class="text-[10.5px] font-mono-num text-[#64748B]">Cập nhật: ${escHtml(rep.generatedAt || '')}</span>
+                  </div>
+                  <div class="text-xs font-bold text-[#0F172A]">${escHtml(sess.label || rep.sessionLabel || '')}</div>
+                </div>
+                <button type="button" onclick="runOffhoursResearchNowUI()" class="px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">🧠 Nghiên cứu &amp; Cập nhật kế hoạch ngay</button>
+              </div>
+
+              <!-- Strategy Thesis -->
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5">
+                <div class="text-xs font-extrabold text-[#0F172A] mb-1.5">📋 Luận điểm Chiến lược &amp; Kịch bản Phiên tới (AI Tổng hợp)</div>
+                <div class="text-[11.5px] text-[#334155] whitespace-pre-line leading-relaxed">${escHtml(rep.strategyThesis || '')}</div>
+              </div>
+
+              <!-- Planned Buys & Planned Sells -->
+              <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                <div class="xl:col-span-8 rounded-xl bg-white border border-[#E2E8F0] p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-xs text-[#15803D]">🟢 Kế hoạch MUA Phiên tới (Bot tự khớp khi vào giờ HOSE)</span>
+                    <span class="text-[10.5px] font-mono-num text-[#64748B]">${buys.length} mã tiềm năng</span>
+                  </div>
+                  <div class="overflow-x-auto no-scrollbar">
+                    <table class="w-full text-left border-collapse text-[11px] font-mono-num">
+                      <thead>
+                        <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] text-[10px]">
+                          <th class="py-1.5 px-2">Mã</th>
+                          <th class="py-1.5 px-2 text-right">Vùng Mua</th>
+                          <th class="py-1.5 px-2 text-right">SL / TP1</th>
+                          <th class="py-1.5 px-2 text-right">KL Lô 100</th>
+                          <th class="py-1.5 px-2 text-center">Tin cậy</th>
+                          <th class="py-1.5 px-2 font-sans">Luận điểm</th>
+                          <th class="py-1.5 px-2 text-right font-sans">Đặt nhanh</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-[#E2E8F0]">
+                        ${buys.length ? buys.map(b => `
+                          <tr class="hover:bg-emerald-50/30">
+                            <td class="py-1.5 px-2 font-extrabold text-[#0F172A] cursor-pointer hover:text-[#2563EB]" onclick="openSingleStock('${escHtml(b.symbol)}')">${escHtml(b.symbol)}</td>
+                            <td class="py-1.5 px-2 text-right whitespace-nowrap">${fmtVND(b.entryLow)}–${fmtVND(b.entryHigh)}</td>
+                            <td class="py-1.5 px-2 text-right whitespace-nowrap"><span class="text-[#DC2626]">${fmtVND(b.stopLoss)}</span> / <span class="text-[#16A34A]">${fmtVND(b.target1)}</span></td>
+                            <td class="py-1.5 px-2 text-right font-bold">${fmtVND(b.qty)}</td>
+                            <td class="py-1.5 px-2 text-center"><span class="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] font-bold">${Number(b.confidence || 0).toFixed(0)}đ</span></td>
+                            <td class="py-1.5 px-2 font-sans text-[#475569] text-[10.5px]">${escHtml(b.reason || '')}</td>
+                            <td class="py-1.5 px-2 text-right font-sans">
+                              <button type="button" onclick="applyPlannedTradeUI('BUY','${escHtml(b.symbol)}',${Math.round(b.entryHigh || b.lastClose || 0)},${Math.round(b.qty || 100)},${Math.round(b.stopLoss || 0)})" class="px-2 py-0.5 rounded bg-[#16A34A] hover:bg-emerald-700 text-white font-bold whitespace-nowrap">Đặt lệnh</button>
+                            </td>
+                          </tr>
+                        `).join('') : '<tr><td colspan="7" class="py-5 text-center text-[#64748B] font-sans">Thị trường đang phòng thủ hoặc chưa có điểm mua đạt chuẩn — ưu tiên giữ tiền mặt.</td></tr>'}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="xl:col-span-4 rounded-xl bg-white border border-[#E2E8F0] p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-xs text-[#DC2626]">🔴 Cảnh báo BÁN / Bảo vệ vị thế</span>
+                    <span class="text-[10.5px] font-mono-num text-[#64748B]">${sells.length} mã</span>
+                  </div>
+                  <div class="space-y-2">
+                    ${sells.length ? sells.map(s => `
+                      <div class="p-2.5 rounded-lg bg-rose-50/50 border border-rose-200 space-y-1">
+                        <div class="flex items-center justify-between">
+                          <span class="font-mono-num font-extrabold text-[#0F172A]">${escHtml(s.symbol)} (${fmtVND(s.qty)} CP)</span>
+                          <button type="button" onclick="applyPlannedTradeUI('SELL','${escHtml(s.symbol)}',${Math.round(s.triggerPrice || 0)},${Math.max(100, Math.round(s.qty || 100))},0)" class="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[10px] font-bold">Đặt bán</button>
+                        </div>
+                        <div class="text-[10.5px] text-[#991B1B]">${escHtml(s.reason || '')}</div>
+                      </div>
+                    `).join('') : '<div class="py-5 text-center text-[#64748B] text-[11px]">Danh mục đang an toàn — không có mã nào chạm ngưỡng cắt lỗ hay đảo chiều giảm mạnh.</div>'}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Curated Macro & Stock News Digest -->
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-xs text-[#0F172A]">📰 Tổng hợp Tin tức Vĩ mô &amp; Doanh nghiệp Mới nhất (VNDirect • VnExpress • CafeF)</span>
+                  <span class="text-[10.5px] text-[#64748B]">${news.length} bản tin đã phân tích sắc thái</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  ${news.length ? news.map(n => `
+                    <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex flex-col justify-between gap-1">
+                      <div class="flex items-start justify-between gap-2">
+                        ${n.url ? `<a href="${escHtml(n.url)}" target="_blank" rel="noopener" class="font-semibold text-[11px] text-[#0F172A] hover:text-[#2563EB] leading-snug">${escHtml(n.title)}</a>` : `<span class="font-semibold text-[11px] text-[#0F172A] leading-snug">${escHtml(n.title)}</span>`}
+                        ${sentBadge(n.sentiment)}
+                      </div>
+                      <div class="flex items-center justify-between text-[10px] text-[#64748B]">
+                        <span>${escHtml(n.source || 'Tin tức')}${n.symbol ? ` • <b class="text-[#2563EB]">${escHtml(n.symbol)}</b>` : ''}</span>
+                        <span class="font-mono-num">${escHtml(n.date || '')}</span>
+                      </div>
+                    </div>
+                  `).join('') : '<div class="col-span-full py-4 text-center text-[#64748B] text-[11px]">Chưa có tin mới trong bộ nhớ đệm.</div>'}
+                </div>
+              </div>
+            </div>
+          `;
+        }
       } else if (state.paperDockTab === 'analytics') {
         const an = st.analytics || {};
         const acc = st.account || {};
@@ -4194,8 +4438,210 @@
       }
     }
 
+    // =========================================================================
+    // PRO TERMINAL: MACRO TICKER TAPE + MARKET HEATMAP + 5D HEALTH SCORECARD
+    // =========================================================================
+    async function loadMacroTickerTape(forceRefresh = false) {
+      try {
+        const data = await apiJson(`/api/macro-tape?force_refresh=${forceRefresh ? 'true' : 'false'}`);
+        state.macroTapeData = data;
+        renderMacroTickerTape(data);
+      } catch (_) {}
+    }
+
+    function renderMacroTickerTape(data) {
+      const pill = document.getElementById('pro-session-pill');
+      const box = document.getElementById('pro-macro-items');
+      const sess = data?.session || {};
+      if (pill) {
+        if (sess.shouldTrade) {
+          pill.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] border border-emerald-300 font-bold hover:bg-emerald-100 transition';
+          pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse"></span><span>${escHtml(sess.shortLabel || 'Trong phiên HOSE')} • Auto-Trade ON</span>`;
+        } else if (sess.shouldResearch) {
+          pill.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-[#4338CA] border border-indigo-200 font-bold hover:bg-indigo-100 transition';
+          pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#4F46E5] animate-pulse"></span><span>🧠 ${escHtml(sess.shortLabel || 'Ngoài giờ • Nghiên cứu AI')}</span>`;
+        } else {
+          pill.className = 'shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] border border-slate-300 font-bold hover:bg-slate-200 transition';
+          pill.innerHTML = `<span>🌙 ${escHtml(sess.shortLabel || 'Nghỉ đêm')} (Tự bật 07h)</span>`;
+        }
+      }
+      if (box) {
+        const items = data?.items || [];
+        if (!items.length) return;
+        box.innerHTML = items.map(it => {
+          const pct = Number(it.pctChange || 0);
+          const cls = pct > 0.01 ? 'text-[#16A34A]' : (pct < -0.01 ? 'text-[#DC2626]' : 'text-[#CA8A04]');
+          const pxTxt = Number(it.price || 0) >= 1000
+            ? Number(it.price).toLocaleString('en-US', { maximumFractionDigits: it.group === 'FX' ? 0 : 1 })
+            : Number(it.price || 0).toFixed(2);
+          return `
+            <span class="inline-flex items-center gap-1 border-r border-slate-200 pr-3 last:border-r-0">
+              <span class="font-sans font-semibold text-[#475569]">${escHtml(it.label)}</span>
+              <b class="text-[#0F172A]">${pxTxt}</b>
+              <span class="font-bold ${cls}">${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%</span>
+            </span>
+          `;
+        }).join('');
+      }
+    }
+
+    function setHeatmapMode(mode) {
+      state.heatmapMode = mode;
+      const bPx = document.getElementById('hm-mode-price');
+      const bFor = document.getElementById('hm-mode-foreign');
+      if (bPx && bFor) {
+        bPx.className = mode === 'price' ? 'px-2.5 py-1 rounded-md font-bold bg-white text-[#2563EB] shadow-xs' : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A]';
+        bFor.className = mode === 'foreign' ? 'px-2.5 py-1 rounded-md font-bold bg-white text-[#2563EB] shadow-xs' : 'px-2.5 py-1 rounded-md font-semibold text-[#475569] hover:text-[#0F172A]';
+      }
+      renderMarketHeatmap();
+    }
+
+    async function loadMarketHeatmap(forceRefresh = false) {
+      try {
+        const data = await apiJson(`/api/market-heatmap?force_refresh=${forceRefresh ? 'true' : 'false'}`);
+        state.heatmapData = data;
+        renderMarketHeatmap();
+      } catch (err) {
+        const grid = document.getElementById('mkt-heatmap-grid');
+        if (grid) grid.innerHTML = `<div class="col-span-full py-4 text-center text-[#64748B]">Không tải được bản đồ nhiệt (${escHtml(err.message)}).</div>`;
+      }
+    }
+
+    function renderMarketHeatmap() {
+      const grid = document.getElementById('mkt-heatmap-grid');
+      const sectors = state.heatmapData?.sectors || [];
+      if (!grid) return;
+      if (!sectors.length) {
+        grid.innerHTML = '<div class="col-span-full py-6 text-center text-[#64748B]">Chưa có dữ liệu bản đồ nhiệt.</div>';
+        return;
+      }
+      const mode = state.heatmapMode || 'price';
+      const tileBg = (t) => {
+        if (mode === 'foreign') {
+          const fn = Number(t.foreignNetBn || 0);
+          if (fn >= 50) return 'bg-[#15803D] text-white';
+          if (fn > 5) return 'bg-[#22C55E] text-white';
+          if (fn <= -50) return 'bg-[#B91C1C] text-white';
+          if (fn < -5) return 'bg-[#EF4444] text-white';
+          return 'bg-slate-200 text-[#334155]';
+        }
+        if (t.status === 'ceil') return 'bg-[#9333EA] text-white';
+        if (t.status === 'floor') return 'bg-[#0284C7] text-white';
+        const p = Number(t.pctChange || 0);
+        if (p >= 3.0) return 'bg-[#15803D] text-white';
+        if (p >= 1.0) return 'bg-[#16A34A] text-white';
+        if (p > 0.05) return 'bg-[#4ADE80] text-[#052E16]';
+        if (p <= -3.0) return 'bg-[#B91C1C] text-white';
+        if (p <= -1.0) return 'bg-[#DC2626] text-white';
+        if (p < -0.05) return 'bg-[#FCA5A5] text-[#450A0A]';
+        return 'bg-[#FDE047] text-[#422006]';
+      };
+
+      grid.innerHTML = sectors.map(sec => `
+        <div class="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-1 text-[11px]">
+            <span class="font-bold text-[#0F172A] truncate">${escHtml(sec.sector)}</span>
+            <span class="font-mono-num font-bold ${sec.avgPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${sec.avgPct >= 0 ? '+' : ''}${Number(sec.avgPct).toFixed(2)}%</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${(sec.tiles || []).map(t => `
+              <button type="button" onclick="openSingleStock('${escHtml(t.symbol)}')" title="${escHtml(t.symbol)}: ${fmtVND(t.priceVnd)}đ (${fmtPct(t.pctChange)}) • GT: ${t.valueBn} tỷ • NN: ${t.foreignNetBn >= 0 ? '+' : ''}${t.foreignNetBn} tỷ"
+                class="rounded-lg px-1.5 py-1.5 text-center transition hover:opacity-90 hover:scale-[1.02] shadow-xs ${tileBg(t)}">
+                <div class="font-mono-num font-extrabold text-[11px] leading-tight">${escHtml(t.symbol)}</div>
+                <div class="font-mono-num text-[9.5px] font-semibold opacity-95">
+                  ${mode === 'foreign' ? `${t.foreignNetBn >= 0 ? '+' : ''}${Number(t.foreignNetBn).toFixed(1)}tỷ` : `${t.pctChange >= 0 ? '+' : ''}${Number(t.pctChange).toFixed(1)}%`}
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderStockHealthScorecard(data) {
+      const box = document.getElementById('an-health-card');
+      if (!box) return;
+      const fa = data?.fundamental || {};
+      const st = data?.structure || {};
+      const ff = data?.marketSector?.foreign || {};
+      if (!fa.available && !st.rsRating) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const clamp5 = (v) => Math.max(1, Math.min(5, Math.round(v)));
+      const sVal = fa.available
+        ? clamp5(3 + (Number(fa.peDiscountPct || 0) <= -15 ? 2 : (Number(fa.peDiscountPct || 0) <= 0 ? 1 : (Number(fa.peDiscountPct || 0) > 25 ? -2 : -1))))
+        : 3;
+      const pYoY = Number(fa.profitYoYPct ?? 0);
+      const rYoY = Number(fa.revYoYPct ?? 0);
+      const sGrowth = fa.available
+        ? clamp5((pYoY >= 25 ? 5 : (pYoY >= 12 ? 4 : (pYoY >= 0 ? 3 : (pYoY >= -15 ? 2 : 1)))) * 0.7 + (rYoY >= 10 ? 4.5 : 2.5) * 0.3)
+        : 3;
+      const roe = Number(fa.roePct ?? 0);
+      const sProfit = fa.available
+        ? clamp5(roe >= 20 ? 5 : (roe >= 15 ? 4 : (roe >= 10 ? 3 : (roe >= 5 ? 2 : 1))))
+        : 3;
+      const de = fa.debtToEquity;
+      const sHealth = fa.available
+        ? (fa.isFinancial ? clamp5(Number(fa.faScore || 50) / 20) : clamp5((de !== null && de !== undefined) ? (de <= 0.5 ? 5 : (de <= 1.2 ? 4 : (de <= 2.2 ? 3 : 2))) : 3))
+        : 3;
+      const rs = Number(st.rsRating || 50);
+      const mv = Number(st.minerviniPassed || 0);
+      const sMom = clamp5((rs >= 85 ? 5 : (rs >= 70 ? 4 : (rs >= 50 ? 3 : (rs >= 30 ? 2 : 1)))) * 0.6 + (mv >= 7 ? 5 : (mv >= 5 ? 4 : (mv >= 3 ? 2.5 : 1.5))) * 0.4);
+
+      const totalStars = sVal + sGrowth + sProfit + sHealth + sMom;
+      const gradeBadge = totalStars >= 20
+        ? '<span class="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] border border-emerald-300 font-extrabold text-xs">Hạng A • Chất lượng vượt trội</span>'
+        : (totalStars >= 15
+          ? '<span class="px-2.5 py-1 rounded-full bg-blue-50 text-[#2563EB] border border-blue-200 font-extrabold text-xs">Hạng B • Cân bằng tích cực</span>'
+          : '<span class="px-2.5 py-1 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 font-extrabold text-xs">Hạng C • Cần chọn lọc kỹ</span>');
+
+      const dims = [
+        { name: '1. Định giá', stars: sVal, detail: fa.available ? `P/E ${Number(fa.pe || 0).toFixed(1)}x (${Number(fa.peDiscountPct || 0) >= 0 ? '+' : ''}${fa.peDiscountPct || 0}% vs 5N)` : 'Chưa đủ BCTC' },
+        { name: '2. Tăng trưởng', stars: sGrowth, detail: fa.available ? `LN YoY: ${fa.profitYoYPct != null ? (fa.profitYoYPct >= 0 ? '+' : '') + fa.profitYoYPct + '%' : '—'} • DT: ${fa.revYoYPct != null ? (fa.revYoYPct >= 0 ? '+' : '') + fa.revYoYPct + '%' : '—'}` : '—' },
+        { name: '3. Hiệu quả Sinh lời', stars: sProfit, detail: fa.available ? `ROE ${roe.toFixed(1)}% • ROA ${Number(fa.roaPct || 0).toFixed(1)}%` : '—' },
+        { name: '4. Sức khỏe Tài chính', stars: sHealth, detail: fa.available ? (fa.isFinancial ? `Nhóm Tài chính • FA ${fa.faScore}đ` : `Nợ/VCSH ${de ?? '—'}x • CR ${fa.currentRatio ?? '—'}`) : '—' },
+        { name: '5. Động lượng & Dòng tiền', stars: sMom, detail: `RS ${rs}/99 • Minervini ${mv}/8${ff.available ? ` • NN ${Number(ff.net20dBn || 0) >= 0 ? '+' : ''}${ff.net20dBn}tỷ` : ''}` }
+      ];
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A]">🩺 Bảng điểm Sức khỏe Doanh nghiệp 5 Chiều (Chuẩn Simplize)</h3>
+            <p class="text-[11px] text-[#475569]">Đánh giá toàn diện Định giá • Tăng trưởng • Sinh lời • Sức khỏe Tài chính • Động lượng Giá</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono-num text-sm font-extrabold text-[#D97706]">${totalStars}/25 ★</span>
+            ${gradeBadge}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+          ${dims.map(d => {
+            const barCls = d.stars >= 4 ? 'bg-[#16A34A]' : (d.stars === 3 ? 'bg-[#2563EB]' : 'bg-[#DC2626]');
+            const starsTxt = '★'.repeat(d.stars) + '☆'.repeat(5 - d.stars);
+            return `
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5 space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-bold text-[#0F172A]">${escHtml(d.name)}</span>
+                  <span class="font-mono-num text-[11px] text-[#D97706] tracking-tighter">${starsTxt}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div class="h-full rounded-full ${barCls}" style="width:${d.stars * 20}%"></div>
+                </div>
+                <div class="text-[10.5px] font-mono-num text-[#475569]">${escHtml(d.detail)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      box.classList.remove('hidden');
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       startConnectionHeartbeat();
+      loadMacroTickerTape(false);
+      setInterval(() => loadMacroTickerTape(false), 90000);
       loadHealthAndSymbols();
       loadUserWatchlist();
       loadLeaders(false);

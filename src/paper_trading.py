@@ -18,6 +18,7 @@ from src.adaptive_forecaster import forecast_adaptive_stock
 from src.data_loader import DEFAULT_VN100_UNIVERSE, VN_TZ, load_latest_ohlcv
 from src.growth_screener import analyze_stock_structure, evaluate_market_regime, round_hose_tick
 from src.indicator_optimizer import optimize_best_indicator_for_stock
+from src.offhours_research import build_offhours_research_and_plan, classify_vn_market_session
 from src.paper_sync import (
     get_cloud_sync_status,
     is_cloud_sync_configured,
@@ -69,8 +70,11 @@ _AUTO_RUNTIME: dict[str, Any] = {
     "workerRunning": False,
     "cycleInProgress": False,
     "cyclesCompleted": 0,
+    "currentPhase": None,
+    "currentPhaseLabel": None,
     "lastHeartbeatAt": None,
     "lastCycleAt": None,
+    "lastResearchAt": None,
     "nextCycleAt": None,
     "lastDecisionSummary": None,
     "lastError": None,
@@ -133,6 +137,14 @@ def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
     cfg_row = conn.execute("SELECT * FROM pt_auto_config WHERE id = 1").fetchone()
     log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 200").fetchall()
     eq_rows = conn.execute("SELECT * FROM pt_equity_history ORDER BY id ASC").fetchall()
+    res_row = conn.execute("SELECT payload_json FROM pt_research_reports ORDER BY id DESC LIMIT 1").fetchone()
+    latest_research = None
+    if res_row and res_row["payload_json"]:
+        try:
+            latest_research = json.loads(res_row["payload_json"])
+        except Exception:
+            latest_research = None
+    cfg_keys = set(cfg_row.keys()) if cfg_row else set()
 
     rev = int(acc["state_revision"]) if acc and "state_revision" in acc.keys() else 0
     return {
@@ -187,7 +199,7 @@ def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
             for r in ord_rows
         ],
         "autoConfig": {
-            "enabled": bool(cfg_row["enabled"]) if cfg_row else False,
+            "enabled": bool(cfg_row["enabled"]) if cfg_row else True,
             "maxPosPct": float(cfg_row["max_pos_pct"]) if cfg_row else 20.0,
             "maxPositions": int(cfg_row["max_positions"]) if cfg_row else 5,
             "stopLossPct": float(cfg_row["stop_loss_pct"]) if cfg_row else 7.0,
@@ -197,8 +209,12 @@ def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
             "enforceT25": bool(cfg_row["enforce_t25"]) if cfg_row else True,
             "watchlistCsv": cfg_row["watchlist_csv"] if cfg_row else "FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI",
             "intervalMinutes": int(cfg_row["interval_minutes"]) if cfg_row else 5,
+            "activeStartHour": int(cfg_row["active_start_hour"]) if (cfg_row and "active_start_hour" in cfg_keys) else 7,
+            "activeEndHour": int(cfg_row["active_end_hour"]) if (cfg_row and "active_end_hour" in cfg_keys) else 19,
+            "offhoursResearch": bool(cfg_row["offhours_research"]) if (cfg_row and "offhours_research" in cfg_keys) else True,
             "lastRunAt": cfg_row["last_run_at"] if cfg_row else None,
         },
+        "latestResearch": latest_research,
         "autoLogs": [
             {
                 "id": int(r["id"]),
@@ -332,11 +348,12 @@ def _apply_snapshot_conn(conn: sqlite3.Connection, snapshot: dict[str, Any], tar
             UPDATE pt_auto_config SET
                 enabled = ?, max_pos_pct = ?, max_positions = ?,
                 stop_loss_pct = ?, take_profit_pct = ?, strategy_mode = ?,
-                market_guard = ?, enforce_t25 = ?, watchlist_csv = ?, interval_minutes = ?, last_run_at = ?
+                market_guard = ?, enforce_t25 = ?, watchlist_csv = ?, interval_minutes = ?,
+                active_start_hour = ?, active_end_hour = ?, offhours_research = ?, last_run_at = ?
             WHERE id = 1
             """,
             (
-                int(bool(cfg.get("enabled", False))),
+                int(bool(cfg.get("enabled", True))),
                 float(cfg.get("maxPosPct", 20.0)),
                 int(cfg.get("maxPositions", 5)),
                 float(cfg.get("stopLossPct", 7.0)),
@@ -346,7 +363,23 @@ def _apply_snapshot_conn(conn: sqlite3.Connection, snapshot: dict[str, Any], tar
                 int(bool(cfg.get("enforceT25", True))),
                 str(cfg.get("watchlistCsv") or "FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI").upper(),
                 int(cfg.get("intervalMinutes", 5)),
+                max(0, min(23, int(cfg.get("activeStartHour", 7)))),
+                max(1, min(24, int(cfg.get("activeEndHour", 19)))),
+                int(bool(cfg.get("offhoursResearch", True))),
                 cfg.get("lastRunAt"),
+            ),
+        )
+
+    latest_res = snapshot.get("latestResearch")
+    if isinstance(latest_res, dict) and latest_res:
+        conn.execute("DELETE FROM pt_research_reports")
+        conn.execute(
+            "INSERT INTO pt_research_reports (created_at, session_code, market_stance, payload_json) VALUES (?, ?, ?, ?)",
+            (
+                str(latest_res.get("generatedAt") or updated_at),
+                str(latest_res.get("sessionCode") or "POST_MARKET_RESEARCH"),
+                str(latest_res.get("marketStance") or "CHỌN LỌC"),
+                json.dumps(latest_res, ensure_ascii=False),
             ),
         )
 
@@ -453,7 +486,7 @@ def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
                 """
                 CREATE TABLE IF NOT EXISTS pt_auto_config (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
-                    enabled INTEGER NOT NULL DEFAULT 0,
+                    enabled INTEGER NOT NULL DEFAULT 1,
                     max_pos_pct REAL NOT NULL DEFAULT 20.0,
                     max_positions INTEGER NOT NULL DEFAULT 5,
                     stop_loss_pct REAL NOT NULL DEFAULT 7.0,
@@ -463,7 +496,33 @@ def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
                     enforce_t25 INTEGER NOT NULL DEFAULT 1,
                     watchlist_csv TEXT NOT NULL DEFAULT 'FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI',
                     interval_minutes INTEGER NOT NULL DEFAULT 5,
+                    active_start_hour INTEGER NOT NULL DEFAULT 7,
+                    active_end_hour INTEGER NOT NULL DEFAULT 19,
+                    offhours_research INTEGER NOT NULL DEFAULT 1,
                     last_run_at TEXT
+                )
+                """
+            )
+            cfg_cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(pt_auto_config)").fetchall()}
+            migrated_schedule = "active_start_hour" not in cfg_cols
+            if "active_start_hour" not in cfg_cols:
+                conn.execute("ALTER TABLE pt_auto_config ADD COLUMN active_start_hour INTEGER NOT NULL DEFAULT 7")
+            if "active_end_hour" not in cfg_cols:
+                conn.execute("ALTER TABLE pt_auto_config ADD COLUMN active_end_hour INTEGER NOT NULL DEFAULT 19")
+            if "offhours_research" not in cfg_cols:
+                conn.execute("ALTER TABLE pt_auto_config ADD COLUMN offhours_research INTEGER NOT NULL DEFAULT 1")
+            if migrated_schedule:
+                conn.execute(
+                    "UPDATE pt_auto_config SET enabled = 1, active_start_hour = 7, active_end_hour = 19, offhours_research = 1 WHERE id = 1"
+                )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pt_research_reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    session_code TEXT NOT NULL,
+                    market_stance TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
                 )
                 """
             )
@@ -1016,19 +1075,25 @@ def update_auto_trade_config(
             enforce_t25 = int(bool(updates.get("enforceT25", cur["enforce_t25"])))
             watchlist_csv = str(updates.get("watchlistCsv", cur["watchlist_csv"])).strip().upper()
             interval_min = max(1, min(60, int(updates.get("intervalMinutes", cur["interval_minutes"]))))
+            cur_keys = set(cur.keys())
+            start_h = max(0, min(23, int(updates.get("activeStartHour", cur["active_start_hour"] if "active_start_hour" in cur_keys else 7))))
+            end_h = max(start_h + 1, min(24, int(updates.get("activeEndHour", cur["active_end_hour"] if "active_end_hour" in cur_keys else 19))))
+            offhours_res = int(bool(updates.get("offhoursResearch", cur["offhours_research"] if "offhours_research" in cur_keys else 1)))
 
             conn.execute(
                 """
                 UPDATE pt_auto_config SET
                     enabled = ?, max_pos_pct = ?, max_positions = ?,
                     stop_loss_pct = ?, take_profit_pct = ?, strategy_mode = ?,
-                    market_guard = ?, enforce_t25 = ?, watchlist_csv = ?, interval_minutes = ?
+                    market_guard = ?, enforce_t25 = ?, watchlist_csv = ?, interval_minutes = ?,
+                    active_start_hour = ?, active_end_hour = ?, offhours_research = ?
                 WHERE id = 1
                 """,
                 (
                     enabled, max_pos_pct, max_positions,
                     stop_loss_pct, take_profit_pct, strategy_mode,
                     market_guard, enforce_t25, watchlist_csv, interval_min,
+                    start_h, end_h, offhours_res,
                 ),
             )
             _bump_revision_conn(conn)
@@ -1127,6 +1192,18 @@ def get_paper_portfolio_state(
             log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 40").fetchall()
             eq_rows = conn.execute("SELECT * FROM pt_equity_history ORDER BY id ASC").fetchall()
             all_filled = conn.execute("SELECT side, source, qty, filled_price, fee, tax, symbol FROM pt_orders WHERE status = 'FILLED' ORDER BY id ASC").fetchall()
+            res_row = conn.execute("SELECT payload_json FROM pt_research_reports ORDER BY id DESC LIMIT 1").fetchone()
+    latest_research = None
+    if res_row and res_row["payload_json"]:
+        try:
+            latest_research = json.loads(res_row["payload_json"])
+        except Exception:
+            latest_research = None
+    cfg_keys = set(cfg_row.keys())
+    active_start_h = int(cfg_row["active_start_hour"]) if "active_start_hour" in cfg_keys else 7
+    active_end_h = int(cfg_row["active_end_hour"]) if "active_end_hour" in cfg_keys else 19
+    offhours_res_flag = bool(cfg_row["offhours_research"]) if "offhours_research" in cfg_keys else True
+    market_session = classify_vn_market_session(active_start_hour=active_start_h, active_end_hour=active_end_h)
 
     held_syms = [str(r["symbol"]).upper() for r in pos_rows]
     quotes_map = dict(live_quotes or {})
@@ -1311,8 +1388,13 @@ def get_paper_portfolio_state(
             "enforceT25": bool(cfg_row["enforce_t25"]),
             "watchlistCsv": cfg_row["watchlist_csv"],
             "intervalMinutes": int(cfg_row["interval_minutes"]),
+            "activeStartHour": active_start_h,
+            "activeEndHour": active_end_h,
+            "offhoursResearch": offhours_res_flag,
             "lastRunAt": cfg_row["last_run_at"],
         },
+        "marketSession": market_session,
+        "latestResearch": latest_research,
         "autoRuntime": get_auto_trade_runtime(),
         "autoLogs": [
             {
@@ -1489,6 +1571,83 @@ def match_pending_orders(
     return filled_actions
 
 
+def run_offhours_research_cycle(
+    cache_dir: Path | str = BASE_DIR / "data_cache",
+    *,
+    db_path: Path | str = DEFAULT_PT_DB,
+    session_override: Optional[dict[str, Any]] = None,
+    ohlcv_loader_override: Optional[Any] = None,
+    macro_override: Optional[dict[str, Any]] = None,
+    news_override: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
+    """Run an off-hours research & strategy-planning cycle and persist the report to SQLite + snapshot."""
+    with _AUTO_CYCLE_LOCK:
+        _set_auto_runtime(cycleInProgress=True, lastHeartbeatAt=_now_str())
+        try:
+            state = get_paper_portfolio_state(db_path=db_path, skip_cloud_pull=True)
+            cfg = state["autoConfig"]
+            watchlist = [s.strip().upper() for s in str(cfg["watchlistCsv"]).split(",") if s.strip()]
+            report = build_offhours_research_and_plan(
+                watchlist=watchlist,
+                positions=state["positions"],
+                account=state["account"],
+                auto_config=cfg,
+                cache_dir=cache_dir,
+                session_override=session_override,
+                ohlcv_loader_override=ohlcv_loader_override,
+                macro_override=macro_override,
+                news_override=news_override,
+            )
+
+            ran_at = _now_str()
+            buy_syms = ", ".join(b["symbol"] for b in (report.get("plannedBuys") or [])[:4]) or "Giữ tiền"
+            sell_cnt = len(report.get("plannedSells") or [])
+            news_cnt = len(report.get("newsDigest") or [])
+            summary_txt = (
+                f"Nghiên cứu [{report['sessionCode']}]: Vị thế {report['marketStance']} • "
+                f"Kế hoạch Mua: {buy_syms} | Cảnh báo Bán: {sell_cnt} mã • {news_cnt} tin vĩ mô"
+            )
+
+            with _PT_LOCK:
+                with _connect(db_path) as conn:
+                    conn.execute(
+                        "INSERT INTO pt_research_reports (created_at, session_code, market_stance, payload_json) VALUES (?, ?, ?, ?)",
+                        (ran_at, str(report["sessionCode"]), str(report["marketStance"]), json.dumps(report, ensure_ascii=False)),
+                    )
+                    conn.execute(
+                        "DELETE FROM pt_research_reports WHERE id NOT IN (SELECT id FROM pt_research_reports ORDER BY id DESC LIMIT 30)"
+                    )
+                    conn.execute(
+                        "INSERT INTO pt_auto_logs (created_at, symbol, action, reason, order_id) VALUES (?, 'RESEARCH', 'RESEARCH', ?, NULL)",
+                        (ran_at, summary_txt),
+                    )
+                    conn.execute(
+                        "DELETE FROM pt_auto_logs WHERE id NOT IN (SELECT id FROM pt_auto_logs ORDER BY id DESC LIMIT 120)"
+                    )
+                    conn.execute("UPDATE pt_auto_config SET last_run_at = ? WHERE id = 1", (ran_at,))
+                    _bump_revision_conn(conn)
+                    conn.commit()
+            _persist_snapshot_after_write(db_path)
+
+            with _AUTO_RUNTIME_LOCK:
+                _AUTO_RUNTIME["cyclesCompleted"] = int(_AUTO_RUNTIME.get("cyclesCompleted", 0)) + 1
+                _AUTO_RUNTIME["lastCycleAt"] = ran_at
+                _AUTO_RUNTIME["lastResearchAt"] = ran_at
+                _AUTO_RUNTIME["lastHeartbeatAt"] = ran_at
+                _AUTO_RUNTIME["currentPhase"] = report["sessionCode"]
+                _AUTO_RUNTIME["currentPhaseLabel"] = report["sessionLabel"]
+                _AUTO_RUNTIME["lastDecisionSummary"] = summary_txt
+                _AUTO_RUNTIME["lastError"] = None
+
+            return {
+                "ranAt": ran_at,
+                "report": report,
+                "state": get_paper_portfolio_state(db_path=db_path, skip_cloud_pull=True),
+            }
+        finally:
+            _set_auto_runtime(cycleInProgress=False)
+
+
 def run_auto_trade_cycle(
     cache_dir: Path | str = BASE_DIR / "data_cache",
     *,
@@ -1503,9 +1662,16 @@ def run_auto_trade_cycle(
             state = get_paper_portfolio_state(live_quotes=quote_map_override, db_path=db_path)
             cfg = state["autoConfig"]
             watchlist = [s.strip().upper() for s in str(cfg["watchlistCsv"]).split(",") if s.strip()]
+            latest_res = state.get("latestResearch") or {}
+            planned_buy_syms = [str(b.get("symbol") or "").upper() for b in (latest_res.get("plannedBuys") or []) if b.get("symbol")]
+            planned_buy_set = set(planned_buy_syms)
+            ordered_candidates: list[str] = []
+            for s in planned_buy_syms + watchlist:
+                if s and s not in ordered_candidates:
+                    ordered_candidates.append(s)
             held_syms = [p["symbol"] for p in state["positions"]]
             pending_syms = [o["symbol"] for o in state.get("openOrders", [])]
-            all_syms = sorted(set(held_syms) | set(watchlist) | set(pending_syms))
+            all_syms = sorted(set(held_syms) | set(ordered_candidates) | set(pending_syms))
 
             quotes = dict(quote_map_override or {})
             if not quotes and all_syms:
@@ -1589,7 +1755,7 @@ def run_auto_trade_cycle(
                 cash = float(state["account"]["cash"])
                 max_alloc = nav * (float(cfg["maxPosPct"]) / 100.0)
 
-                for sym in watchlist:
+                for sym in ordered_candidates:
                     if len(held_set) >= int(cfg["maxPositions"]):
                         break
                     if sym in held_set:
@@ -1613,8 +1779,9 @@ def run_auto_trade_cycle(
                             lots = int(budget // (100.0 * px_vnd * (1.0 + FEE_BUY_RATE)))
                             if lots >= 1:
                                 qty = lots * 100
+                                plan_tag = "[Kế hoạch AI] " if sym in planned_buy_set else ""
                                 reason = (
-                                    f"Minervini {st['minerviniPassed']}/8 + {best.get('name')} ({sig}, LN 3N {best.get('totalReturnPct', 0):+.1f}%)"
+                                    f"{plan_tag}Minervini {st['minerviniPassed']}/8 + {best.get('name')} ({sig}, LN 3N {best.get('totalReturnPct', 0):+.1f}%)"
                                 )
                                 res = place_paper_order(
                                     sym, "BUY", "MP", px_vnd, qty,
@@ -1672,8 +1839,9 @@ def start_auto_trade_daemon(
     interval_override_sec: Optional[float] = None,
     quote_map_override: Optional[dict[str, dict[str, Any]]] = None,
     ohlcv_loader_override: Optional[Any] = None,
+    session_override: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
-    """Start persistent background worker that runs Auto-Trade continuously whenever enabled=1."""
+    """Start persistent session-aware worker (07:00-19:00 default ON: live trade in HOSE hours, research & plan off-hours)."""
     global _AUTO_THREAD
     init_paper_db(db_path)
     if _is_default_db(db_path) and is_cloud_sync_configured():
@@ -1689,7 +1857,10 @@ def start_auto_trade_daemon(
     _set_auto_runtime(
         workerRunning=True,
         cyclesCompleted=0,
+        currentPhase=None,
+        currentPhaseLabel=None,
         lastCycleAt=None,
+        lastResearchAt=None,
         nextCycleAt=None,
         lastDecisionSummary=None,
         lastError=None,
@@ -1701,10 +1872,24 @@ def start_auto_trade_daemon(
             try:
                 with _PT_LOCK:
                     with _connect(db_path) as conn:
-                        cfg = conn.execute("SELECT enabled, interval_minutes FROM pt_auto_config WHERE id = 1").fetchone()
-                enabled = bool(cfg["enabled"]) if cfg else False
+                        cfg = conn.execute(
+                            "SELECT enabled, interval_minutes, active_start_hour, active_end_hour, offhours_research FROM pt_auto_config WHERE id = 1"
+                        ).fetchone()
+                enabled = bool(cfg["enabled"]) if cfg else True
                 interval_min = max(1, min(60, int(cfg["interval_minutes"]))) if cfg else 5
-                _set_auto_runtime(lastHeartbeatAt=_now_str())
+                active_start = int(cfg["active_start_hour"]) if cfg else 7
+                active_end = int(cfg["active_end_hour"]) if cfg else 19
+                offhours_res = bool(cfg["offhours_research"]) if cfg else True
+
+                sess = session_override or classify_vn_market_session(
+                    active_start_hour=active_start,
+                    active_end_hour=active_end,
+                )
+                _set_auto_runtime(
+                    lastHeartbeatAt=_now_str(),
+                    currentPhase=sess["code"],
+                    currentPhaseLabel=sess["label"],
+                )
 
                 if not enabled:
                     _set_auto_runtime(nextCycleAt=None)
@@ -1712,13 +1897,50 @@ def start_auto_trade_daemon(
                     _AUTO_WAKE_EVENT.clear()
                     continue
 
-                run_auto_trade_cycle(
-                    cache_dir,
-                    db_path=db_path,
-                    quote_map_override=quote_map_override,
-                    ohlcv_loader_override=ohlcv_loader_override,
-                )
-                wait_sec = float(interval_override_sec) if interval_override_sec is not None else max(30.0, float(interval_min) * 60.0)
+                # Fast deterministic test loop when interval_override_sec is set without explicit session_override
+                if interval_override_sec is not None and session_override is None:
+                    run_auto_trade_cycle(
+                        cache_dir,
+                        db_path=db_path,
+                        quote_map_override=quote_map_override,
+                        ohlcv_loader_override=ohlcv_loader_override,
+                    )
+                    wait_sec = float(interval_override_sec)
+                    next_ts = (pd.Timestamp.now(tz=VN_TZ) + pd.Timedelta(seconds=wait_sec)).strftime("%Y-%m-%d %H:%M:%S")
+                    _set_auto_runtime(nextCycleAt=next_ts)
+                    _AUTO_WAKE_EVENT.wait(timeout=wait_sec)
+                    _AUTO_WAKE_EVENT.clear()
+                    continue
+
+                if sess["code"] == "STANDBY_NIGHT":
+                    _set_auto_runtime(
+                        lastDecisionSummary=sess["label"],
+                        nextCycleAt=f"{active_start:02d}:00 (Khung hoạt động mới)",
+                    )
+                    _AUTO_WAKE_EVENT.wait(timeout=60.0)
+                    _AUTO_WAKE_EVENT.clear()
+                    continue
+
+                if sess["shouldTrade"]:
+                    run_auto_trade_cycle(
+                        cache_dir,
+                        db_path=db_path,
+                        quote_map_override=quote_map_override,
+                        ohlcv_loader_override=ohlcv_loader_override,
+                    )
+                    wait_sec = float(interval_override_sec) if interval_override_sec is not None else max(30.0, float(interval_min) * 60.0)
+                elif sess["shouldResearch"] and offhours_res:
+                    run_offhours_research_cycle(
+                        cache_dir,
+                        db_path=db_path,
+                        session_override=sess,
+                        ohlcv_loader_override=ohlcv_loader_override,
+                    )
+                    wait_sec = float(interval_override_sec) if interval_override_sec is not None else max(900.0, float(interval_min) * 60.0 * 4.0)
+                else:
+                    _set_auto_runtime(lastDecisionSummary=f"Đang chờ phiên HOSE ({sess['shortLabel']})")
+                    wait_sec = float(interval_override_sec) if interval_override_sec is not None else 60.0
+
                 next_ts = (pd.Timestamp.now(tz=VN_TZ) + pd.Timedelta(seconds=wait_sec)).strftime("%Y-%m-%d %H:%M:%S")
                 _set_auto_runtime(nextCycleAt=next_ts)
                 _AUTO_WAKE_EVENT.wait(timeout=wait_sec)
