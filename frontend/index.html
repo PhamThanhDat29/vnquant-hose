@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>VNQuant AI — Cổ Phiếu Tăng Trưởng &amp; Dự Báo Kronos OHLCV</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,8 +67,8 @@
         </div>
       </div>
 
-      <!-- 3 Focused Views Switcher -->
-      <nav class="order-3 md:order-2 w-full md:w-auto flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-[#E2E8F0] overflow-x-auto no-scrollbar whitespace-nowrap">
+      <!-- Desktop Views Switcher (Mobile uses Bottom Navigation Bar) -->
+      <nav class="hidden md:flex order-3 md:order-2 w-full md:w-auto items-center gap-1 bg-slate-100 p-1 rounded-xl border border-[#E2E8F0] overflow-x-auto no-scrollbar whitespace-nowrap">
         <button type="button" id="nav-leaders" onclick="switchView('leaders')"
           class="shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition">
           1. Đề xuất Tăng trưởng
@@ -86,13 +91,15 @@
         </button>
       </nav>
 
-      <!-- Instant Ticker Search -->
+      <!-- Instant Ticker Search + Ctrl+K Trigger -->
       <form onsubmit="onQuickSearchSubmit(event)" class="order-2 md:order-3 flex items-center gap-1.5">
-        <input id="quick-symbol-input" list="vn100-datalist" type="text" maxlength="10" value="FPT" placeholder="Nhập mã (FPT, VCB...)"
-          class="w-32 sm:w-40 px-3 py-1.5 text-xs sm:text-sm font-mono-num font-bold uppercase bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
+        <button type="button" onclick="openCmdPalette()" title="Tìm nhanh mã hoặc chuyển Tab (Ctrl+K hoặc /)"
+          class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-[#E2E8F0] text-[11px] font-mono-num font-bold text-[#475569] transition">⌘K</button>
+        <input id="quick-symbol-input" list="vn100-datalist" type="text" maxlength="10" value="FPT" placeholder="Mã (FPT...)"
+          class="w-24 sm:w-36 px-2.5 py-1.5 text-xs sm:text-sm font-mono-num font-bold uppercase bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#2563EB]" />
         <datalist id="vn100-datalist"></datalist>
         <button type="submit"
-          class="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
           Phân tích
         </button>
       </form>
@@ -101,7 +108,7 @@
 
   <div id="conn-banner" class="hidden bg-amber-50 border-b border-amber-200 text-[#92400E] text-xs font-medium px-4 py-2 text-center"></div>
 
-  <main class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+  <main class="max-w-[1440px] mx-auto px-3 sm:px-6 pt-4 pb-24 md:py-6 space-y-5">
 
     <!-- ===================================================================== -->
     <!-- VIEW 1: ĐỀ XUẤT CỔ PHIẾU TĂNG TRƯỞNG XUẤT SẮC                         -->
@@ -253,6 +260,16 @@
         </div>
       </div>
 
+      <!-- Quick Jump Anchor Pills (Tab 2) -->
+      <div class="sticky top-[56px] z-20 -mx-1 px-1 py-1 bg-[#F8FAFC]/95 backdrop-blur flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <button type="button" onclick="scrollToSection('an-reversal-box')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">▲▼ Đảo chiều 7TC</button>
+        <button type="button" onclick="scrollToSection('an-hero-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">★ Khuyến nghị</button>
+        <button type="button" onclick="scrollToSection('an-chart-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📈 Biểu đồ Pro</button>
+        <button type="button" onclick="scrollToSection('an-kronos-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🤖 AI &amp; Minervini</button>
+        <button type="button" onclick="scrollToSection('an-fa-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🏢 Cơ bản &amp; Ngành</button>
+        <button type="button" onclick="scrollToSection('an-best-ind-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🎯 Chỉ số tối ưu</button>
+      </div>
+
       <!-- 7-Criteria Reversal Convergence Box (Top of Evaluation) -->
       <div id="an-reversal-box" class="hidden bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-3"></div>
 
@@ -262,7 +279,7 @@
       </div>
 
       <!-- Interactive Price + Volume + Kronos AI Forecast Chart (TradingView Engine) -->
-      <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3 sm:p-4 space-y-2">
+      <div id="an-chart-card" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3 sm:p-4 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div>
             <h2 class="text-sm font-bold text-[#0F172A]" id="an-chart-title">Biểu đồ Giá, Khối lượng &amp; Dự báo Nến Kronos AI</h2>
@@ -344,6 +361,14 @@
         </div>
       </div>
 
+      <!-- Quick Jump Anchor Pills (Tab 3) -->
+      <div class="sticky top-[56px] z-20 -mx-1 px-1 py-1 bg-[#F8FAFC]/95 backdrop-blur flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <button type="button" onclick="scrollToSection('mkt-reversal-box')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">▲▼ Đảo chiều TT</button>
+        <button type="button" onclick="scrollToSection('mkt-vnindex-fa-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📊 FA &amp; TA VN-Index</button>
+        <button type="button" onclick="scrollToSection('mkt-charts-grid')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📈 Biểu đồ &amp; RRG</button>
+        <button type="button" onclick="scrollToSection('sec-table-body')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🏭 Bảng 19 Ngành</button>
+      </div>
+
       <!-- 7-Criteria Reversal Convergence Box (Top of Market Evaluation) -->
       <div id="mkt-reversal-box" class="hidden bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4 sm:p-5 space-y-3"></div>
 
@@ -358,7 +383,7 @@
       </div>
 
       <!-- Visual Charts: VN-Index Technical Chart + RRG Sector Rotation Chart -->
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div id="mkt-charts-grid" class="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div class="xl:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3 sm:p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
@@ -688,6 +713,27 @@
               </div>
             </div>
 
+            <!-- Position Sizing Risk Calculator -->
+            <div class="rounded-lg bg-blue-50/60 border border-blue-200/80 p-2 space-y-1.5 text-[10.5px]">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-[#1E40AF]">🧮 Quản trị vốn (Position Sizing)</span>
+                <button type="button" onclick="applyPositionSizingUI()" class="px-2 py-0.5 rounded bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[10px]">Áp dụng KL</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 font-mono-num">
+                <div>
+                  <label class="text-[9.5px] text-[#475569]">Rủi ro % NAV</label>
+                  <input id="pt-ps-risk" type="number" step="0.5" min="0.5" max="10" value="2" oninput="previewPositionSizing()"
+                    class="w-full px-1.5 py-0.5 rounded bg-white border border-blue-200 text-[#0F172A] font-bold" />
+                </div>
+                <div>
+                  <label class="text-[9.5px] text-[#475569]">Giá cắt lỗ SL (đ)</label>
+                  <input id="pt-ps-sl" type="number" step="50" value="0" oninput="previewPositionSizing()"
+                    class="w-full px-1.5 py-0.5 rounded bg-white border border-blue-200 text-[#DC2626] font-bold" />
+                </div>
+              </div>
+              <div id="pt-ps-hint" class="text-[10px] text-[#334155] font-mono-num">Gợi ý: nhập giá SL để tính lô 100 tối ưu.</div>
+            </div>
+
             <!-- Order Preview -->
             <div class="rounded-lg bg-white border border-[#E2E8F0] px-2.5 py-2 text-[10.5px] font-mono-num space-y-0.5 text-[#475569]">
               <div class="flex justify-between"><span>Giá trị lệnh:</span><b id="pt-ord-gross" class="text-[#0F172A]">0 đ</b></div>
@@ -745,7 +791,41 @@
     <div id="chart-fs-canvas" class="tv-chart-host flex-1 min-h-0 w-full"></div>
   </div>
 
-  <div id="toast-container" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 sm:max-w-sm"></div>
+  <!-- Mobile Fixed Bottom Navigation Bar -->
+  <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-[#E2E8F0] shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+    <div class="grid grid-cols-5 text-[10px] font-semibold">
+      <button type="button" data-mnav="leaders" onclick="switchView('leaders')" class="mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#2563EB]">
+        <span class="text-base leading-none">🏆</span><span>Tăng trưởng</span>
+      </button>
+      <button type="button" data-mnav="analyze" onclick="switchView('analyze')" class="mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#475569]">
+        <span class="text-base leading-none">🔍</span><span>Phân tích</span>
+      </button>
+      <button type="button" data-mnav="market" onclick="switchView('market')" class="mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#475569]">
+        <span class="text-base leading-none">📊</span><span>Thị trường</span>
+      </button>
+      <button type="button" data-mnav="replay" onclick="switchView('replay')" class="mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#475569]">
+        <span class="text-base leading-none">⏱</span><span>Lịch sử</span>
+      </button>
+      <button type="button" data-mnav="paper" onclick="switchView('paper')" class="mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#475569]">
+        <span class="text-base leading-none">⚡</span><span>VNDirect</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Command Palette Modal (Ctrl+K / /) -->
+  <div id="cmd-palette-modal" onclick="if (event.target === this) closeCmdPalette()" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start justify-center pt-16 px-3">
+    <div class="w-full max-w-lg bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl overflow-hidden">
+      <div class="p-3 border-b border-[#E2E8F0] flex items-center gap-2">
+        <span class="text-sm">🔎</span>
+        <input id="cmd-palette-input" type="text" placeholder="Nhập mã CP (FPT, VCB, HPG...) hoặc tên tab..." oninput="renderCmdPaletteList()"
+          class="flex-1 text-sm font-medium text-[#0F172A] focus:outline-none" />
+        <button type="button" onclick="closeCmdPalette()" class="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-bold text-[#475569]">ESC</button>
+      </div>
+      <div id="cmd-palette-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-16 md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-50 flex flex-col gap-2 sm:max-w-sm"></div>
 
   <script>
     const state = {
@@ -866,9 +946,17 @@
       Object.entries(views).forEach(([key, v]) => {
         const active = key === view;
         v.el.classList.toggle('hidden', !active);
-        v.btn.className = active
-          ? 'shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition'
-          : 'shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition';
+        if (v.btn) {
+          v.btn.className = active
+            ? 'shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#2563EB] shadow-sm transition'
+            : 'shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-[#475569] hover:text-[#0F172A] transition';
+        }
+      });
+      document.querySelectorAll('.mnav-btn').forEach(btn => {
+        const active = btn.getAttribute('data-mnav') === view;
+        btn.className = active
+          ? 'mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#2563EB] font-bold bg-blue-50/60'
+          : 'mnav-btn py-2 flex flex-col items-center gap-0.5 text-[#475569]';
       });
 
       if (view === 'analyze') {
@@ -967,7 +1055,20 @@
       if (icon) icon.classList.add('animate-spin');
       if (metaBadge) metaBadge.textContent = 'Đang quét VN100 + Kronos AI...';
       if (tbody && !state.leadersData) {
-        tbody.innerHTML = '<tr><td colspan="10" class="py-10 text-center text-[#475569]">Đang tải dữ liệu VN100, chấm điểm Minervini/MASTER/VCP và dự báo nến Kronos AI...</td></tr>';
+        tbody.innerHTML = Array.from({ length: 6 }).map(() => `
+          <tr class="animate-pulse">
+            <td class="py-3 px-3"><div class="h-4 w-14 bg-slate-200 rounded"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-16 bg-slate-200 rounded ml-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-10 bg-slate-200 rounded mx-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-12 bg-slate-200 rounded mx-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-12 bg-slate-200 rounded mx-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-10 bg-slate-200 rounded mx-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-24 bg-slate-200 rounded"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-16 bg-slate-200 rounded ml-auto"></div></td>
+            <td class="py-3 px-3"><div class="h-4 w-28 bg-slate-200 rounded"></div></td>
+            <td class="py-3 px-3"><div class="h-6 w-20 bg-slate-200 rounded mx-auto"></div></td>
+          </tr>
+        `).join('');
       }
 
       if (state.leadersAbort) { try { state.leadersAbort.abort(); } catch (_) {} }
@@ -1095,10 +1196,14 @@
               <div>Mua: <b class="text-[#0F172A]">${fmtVND(plan.entryLow)}–${fmtVND(plan.entryHigh)}</b></div>
               <div>SL: <b class="text-[#DC2626]">${fmtVND(plan.stopLoss)}</b> • TP1: <b class="text-[#16A34A]">${fmtVND(plan.target1)}</b></div>
             </td>
-            <td class="py-3 px-3 text-center">
+            <td class="py-3 px-3 text-center whitespace-nowrap space-x-1">
               <button type="button" onclick="event.stopPropagation(); openSingleStock('${escHtml(r.symbol)}')"
                 class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-[#2563EB] text-[#2563EB] hover:text-white font-semibold transition">
-                Phân tích →
+                Phân tích
+              </button>
+              <button type="button" onclick="event.stopPropagation(); quickTradeStock('${escHtml(r.symbol)}', ${Math.round(plan.entryHigh || r.lastClose || 0)}, ${Math.round(plan.stopLoss || 0)})"
+                class="px-2.5 py-1 rounded-lg bg-[#DCFCE7] hover:bg-[#16A34A] text-[#16A34A] hover:text-white font-bold transition" title="Mở phiếu đặt lệnh VNDirect điền sẵn">
+                🛒 Mua thử
               </button>
             </td>
           </tr>
@@ -1126,6 +1231,16 @@
       const icon = document.getElementById('an-run-icon');
       if (btn) btn.disabled = true;
       if (icon) icon.classList.add('animate-spin');
+      const heroSk = document.getElementById('an-hero-card');
+      if (heroSk) {
+        heroSk.innerHTML = `
+          <div class="animate-pulse space-y-3">
+            <div class="flex justify-between items-center"><div class="h-7 w-44 bg-slate-200 rounded-lg"></div><div class="h-9 w-28 bg-slate-200 rounded-xl"></div></div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">${Array.from({ length: 4 }).map(() => '<div class="h-12 bg-slate-100 rounded-xl"></div>').join('')}</div>
+            <div class="h-16 bg-slate-100 rounded-xl"></div>
+          </div>
+        `;
+      }
 
       if (state.analyzeAbort) { try { state.analyzeAbort.abort(); } catch (_) {} }
       const ctrl = new AbortController();
@@ -1273,12 +1388,16 @@
             <p class="text-xs text-[#475569] mt-1">${escHtml(data.decisionReason)} • Cập nhật: ${escHtml(st.latestDate)} (${escHtml(k.device || 'cpu')}, ${data.elapsedMs}ms)</p>
           </div>
 
-          <div class="flex items-center gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
             <div class="text-right">
               <div class="text-[10px] uppercase tracking-wider text-[#475569] font-semibold">Điểm Tổng hợp (4 Trụ cột)</div>
               <div class="font-mono-num text-xl font-bold text-[#2563EB]">${Number(data.finalScore).toFixed(1)}<span class="text-xs text-[#64748B]">/100</span></div>
             </div>
             <span class="px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold tracking-wide whitespace-nowrap ${decBadge}">${escHtml(data.decision)}</span>
+            <button type="button" onclick="quickTradeStock('${escHtml(data.symbol)}', ${Math.round(plan.entryHigh || st.lastClose || 0)}, ${Math.round(plan.stopLoss || 0)})"
+              class="px-3 py-2 rounded-xl bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-bold shadow-sm whitespace-nowrap transition">
+              🛒 Mua thử VNDirect
+            </button>
           </div>
         </div>
 
@@ -3710,6 +3829,125 @@
         showToast(`Lỗi đồng bộ Cloud: ${err.message}`, 'error');
       }
     }
+
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const y = el.getBoundingClientRect().top + window.scrollY - 108;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }
+
+    function previewPositionSizing() {
+      const px = Number(document.getElementById('pt-ord-price')?.value || 0);
+      const sl = Number(document.getElementById('pt-ps-sl')?.value || 0);
+      const riskPct = Math.max(0.5, Math.min(10, Number(document.getElementById('pt-ps-risk')?.value || 2)));
+      const nav = Number(state.paperState?.account?.nav || 500000000);
+      const hint = document.getElementById('pt-ps-hint');
+      if (!px || !sl || sl >= px) {
+        if (hint) hint.textContent = 'Nhập giá cắt lỗ (SL < Giá đặt) để tính khối lượng lô 100 tối ưu.';
+        return 0;
+      }
+      const riskVnd = nav * (riskPct / 100);
+      const lossPerShare = px - sl;
+      const rawQty = Math.floor((riskVnd / lossPerShare) / 100) * 100;
+      const maxCashQty = _calcMaxOrderQty();
+      const qty = Math.max(100, Math.min(rawQty, maxCashQty > 0 ? maxCashQty : rawQty));
+      const actualRisk = qty * lossPerShare;
+      if (hint) {
+        hint.innerHTML = `Gợi ý: <b class="text-[#16A34A]">${fmtVND(qty)} CP</b> • Rủi ro tối đa: <b class="text-[#DC2626]">${fmtVND(actualRisk)}đ</b> (${((actualRisk / nav) * 100).toFixed(2)}% NAV)`;
+      }
+      return qty;
+    }
+
+    function applyPositionSizingUI() {
+      const qty = previewPositionSizing();
+      if (qty >= 100) {
+        document.getElementById('pt-ord-qty').value = qty;
+        updateOrderPreview();
+        showToast(`Đã áp dụng khối lượng quản trị vốn: ${fmtVND(qty)} CP`, 'success');
+      } else {
+        showToast('Vui lòng nhập Giá cắt lỗ SL nhỏ hơn Giá đặt.', 'info');
+      }
+    }
+
+    async function quickTradeStock(sym, entryPrice, stopLoss) {
+      switchView('paper');
+      setOrderSide('BUY');
+      const symEl = document.getElementById('pt-ord-symbol');
+      const pxEl = document.getElementById('pt-ord-price');
+      const slEl = document.getElementById('pt-ps-sl');
+      if (symEl) symEl.value = sym;
+      if (pxEl && entryPrice > 0) pxEl.value = Math.round(entryPrice);
+      if (slEl && stopLoss > 0) slEl.value = Math.round(stopLoss);
+      if (!state.paperState) await loadPaperState();
+      const recQty = previewPositionSizing();
+      if (recQty >= 100) document.getElementById('pt-ord-qty').value = recQty;
+      updateOrderPreview();
+      showToast(`Đã chuyển ${sym} sang phiếu lệnh VNDirect (Giá ${fmtVND(entryPrice)}đ, SL ${fmtVND(stopLoss)}đ)!`, 'success');
+    }
+
+    function openCmdPalette() {
+      const m = document.getElementById('cmd-palette-modal');
+      const inp = document.getElementById('cmd-palette-input');
+      if (!m) return;
+      m.classList.remove('hidden');
+      if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 20); }
+      renderCmdPaletteList();
+    }
+
+    function closeCmdPalette() {
+      const m = document.getElementById('cmd-palette-modal');
+      if (m) m.classList.add('hidden');
+    }
+
+    function renderCmdPaletteList() {
+      const box = document.getElementById('cmd-palette-list');
+      const q = (document.getElementById('cmd-palette-input')?.value || '').trim().toUpperCase();
+      if (!box) return;
+      const navItems = [
+        { label: '1. Đề xuất Cổ phiếu Tăng trưởng', view: 'leaders', icon: '🏆' },
+        { label: '2. Phân tích chuyên sâu 1 Cổ phiếu', view: 'analyze', icon: '🔍' },
+        { label: '3. Thị trường VN-Index & 19 Ngành', view: 'market', icon: '📊' },
+        { label: '4. Kiểm tra Lịch sử (Replay)', view: 'replay', icon: '⏱' },
+        { label: '5. Giao dịch Ảo VNDirect & Auto-Trade', view: 'paper', icon: '⚡' }
+      ].filter(x => !q || x.label.toUpperCase().includes(q));
+
+      const syms = (state.symbols || ['FPT', 'VCB', 'HPG', 'MWG', 'SSI', 'TCB', 'MBB', 'ACB', 'CTG', 'VCI'])
+        .filter(s => !q || s.includes(q))
+        .slice(0, 12);
+
+      const symHtml = syms.map(s => `
+        <div class="px-3 py-2 hover:bg-blue-50/70 flex items-center justify-between gap-2">
+          <span class="font-mono-num font-bold text-[#0F172A]">${escHtml(s)}</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="closeCmdPalette(); openSingleStock('${escHtml(s)}')" class="px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] font-semibold hover:bg-[#2563EB] hover:text-white">Phân tích</button>
+            <button type="button" onclick="closeCmdPalette(); quickTradeStock('${escHtml(s)}', 0, 0)" class="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] font-semibold hover:bg-[#16A34A] hover:text-white">VNDirect</button>
+          </div>
+        </div>
+      `).join('');
+
+      const navHtml = navItems.map(n => `
+        <button type="button" onclick="closeCmdPalette(); switchView('${n.view}')" class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2 font-semibold text-[#334155]">
+          <span>${n.icon}</span><span>${escHtml(n.label)}</span>
+        </button>
+      `).join('');
+
+      box.innerHTML = (symHtml ? `<div class="px-3 py-1 bg-slate-50 text-[10px] font-bold uppercase text-[#64748B]">Cổ phiếu (VN100)</div>${symHtml}` : '') +
+        (navHtml ? `<div class="px-3 py-1 bg-slate-50 text-[10px] font-bold uppercase text-[#64748B]">Chuyển nhanh Tab</div>${navHtml}` : '') ||
+        '<div class="p-4 text-center text-[#64748B]">Không tìm thấy kết quả phù hợp.</div>';
+    }
+
+    document.addEventListener('keydown', (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        openCmdPalette();
+      } else if (ev.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        ev.preventDefault();
+        openCmdPalette();
+      } else if (ev.key === 'Escape') {
+        closeCmdPalette();
+      }
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
       startConnectionHeartbeat();

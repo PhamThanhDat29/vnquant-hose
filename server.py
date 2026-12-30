@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import os
 import threading
 import time
@@ -97,6 +98,41 @@ app.add_middleware(
 LEADERS_CACHE_LOCK = threading.Lock()
 LEADERS_CACHE: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
 LEADERS_TTL_SECONDS = 900.0
+LEADERS_BG_REFRESHING: set[tuple[Any, ...]] = set()
+LEADERS_DISK_CACHE = CACHE_DIR / "leaders_swr_cache.json"
+
+
+def _load_leaders_disk_cache(cache_key: tuple[Any, ...]) -> Optional[dict[str, Any]]:
+    try:
+        if not LEADERS_DISK_CACHE.is_file():
+            return None
+        raw = json.loads(LEADERS_DISK_CACHE.read_text(encoding="utf-8"))
+        k_str = "|".join(str(x) for x in cache_key)
+        entry = raw.get(k_str)
+        if isinstance(entry, dict) and isinstance(entry.get("payload"), dict):
+            return entry["payload"]
+    except Exception:
+        return None
+    return None
+
+
+def _save_leaders_disk_cache(cache_key: tuple[Any, ...], payload: dict[str, Any]) -> None:
+    try:
+        raw: dict[str, Any] = {}
+        if LEADERS_DISK_CACHE.is_file():
+            try:
+                raw = json.loads(LEADERS_DISK_CACHE.read_text(encoding="utf-8"))
+                if not isinstance(raw, dict):
+                    raw = {}
+            except Exception:
+                raw = {}
+        k_str = "|".join(str(x) for x in cache_key)
+        raw[k_str] = {"savedAt": time.time(), "payload": payload}
+        tmp = LEADERS_DISK_CACHE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+        os.replace(str(tmp), str(LEADERS_DISK_CACHE))
+    except Exception:
+        pass
 
 
 def _invalidate_all_caches() -> None:
@@ -138,6 +174,23 @@ def serve_index():
     if not FRONTEND_HTML.exists():
         raise HTTPException(status_code=404, detail="frontend/index.html not found")
     return FileResponse(FRONTEND_HTML, headers={"Cache-Control": "no-store, max-age=0"})
+
+
+@app.get("/manifest.json")
+def serve_manifest():
+    p = BASE_DIR / "frontend" / "manifest.json"
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="manifest.json not found")
+    return FileResponse(p, media_type="application/manifest+json")
+
+
+@app.get("/icon.svg")
+@app.get("/favicon.ico")
+def serve_icon():
+    p = BASE_DIR / "frontend" / "icon.svg"
+    if not p.is_file():
+        raise HTTPException(status_code=404, detail="icon.svg not found")
+    return FileResponse(p, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/symbols")
@@ -207,11 +260,31 @@ def api_leaders(
     cache_key = (bool(strict), p_len, lb, m_key, k_limit)
 
     now = time.monotonic()
+    stale_candidate: Optional[dict[str, Any]] = None
     with LEADERS_CACHE_LOCK:
         if not force_refresh and cache_key in LEADERS_CACHE:
             ts, cached = LEADERS_CACHE[cache_key]
             if (now - ts) < LEADERS_TTL_SECONDS:
                 return cached
+            stale_candidate = cached
+    if not force_refresh and stale_candidate is None:
+        stale_candidate = _load_leaders_disk_cache(cache_key)
+
+    if not force_refresh and stale_candidate is not None:
+        def _bg_revalidate():
+            try:
+                api_leaders(top_k=k_limit, strict=strict, pred_len=p_len, lookback=lb, model=m_key, force_refresh=True)
+            except Exception:
+                pass
+            finally:
+                with LEADERS_CACHE_LOCK:
+                    LEADERS_BG_REFRESHING.discard(cache_key)
+
+        with LEADERS_CACHE_LOCK:
+            if cache_key not in LEADERS_BG_REFRESHING:
+                LEADERS_BG_REFRESHING.add(cache_key)
+                threading.Thread(target=_bg_revalidate, daemon=True).start()
+        return {**stale_candidate, "stale": True}
 
     t0 = time.perf_counter()
     try:
@@ -328,6 +401,7 @@ def api_leaders(
     }
     with LEADERS_CACHE_LOCK:
         LEADERS_CACHE[cache_key] = (time.monotonic(), payload)
+    _save_leaders_disk_cache(cache_key, payload)
     return payload
 
 
