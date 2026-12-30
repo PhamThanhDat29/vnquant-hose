@@ -49,6 +49,7 @@
           <div class="flex items-center gap-2">
             <span class="font-bold text-base tracking-tight text-[#0F172A]">VNQuant AI</span>
             <span id="gpu-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200">Kronos AI</span>
+            <span id="conn-status-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200">● Online</span>
           </div>
           <p class="text-[11px] text-[#475569] hidden sm:block">Minervini VCP + Mô hình nến Kronos OHLCV</p>
         </div>
@@ -90,6 +91,8 @@
       </form>
     </div>
   </header>
+
+  <div id="conn-banner" class="hidden bg-amber-50 border-b border-amber-200 text-[#92400E] text-xs font-medium px-4 py-2 text-center"></div>
 
   <main class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
 
@@ -712,11 +715,75 @@
       setTimeout(() => el.remove(), 4000);
     }
 
-    async function apiJson(url) {
-      const resp = await fetch(url);
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
-      return data;
+    function setConnUiStatus(mode, text) {
+      const pill = document.getElementById('conn-status-pill');
+      const banner = document.getElementById('conn-banner');
+      if (pill) {
+        if (mode === 'online') {
+          pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200';
+          pill.textContent = '● Online';
+        } else if (mode === 'reconnecting') {
+          pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 animate-pulse';
+          pill.textContent = '● Đang kết nối lại...';
+        } else {
+          pill.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-[#DC2626] border border-rose-200';
+          pill.textContent = '● Mất kết nối';
+        }
+      }
+      if (banner) {
+        if (text) {
+          banner.textContent = text;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+    }
+
+    async function apiJson(url, opts = {}) {
+      const maxRetries = Number.isInteger(opts.retries) ? opts.retries : 3;
+      const delays = [2000, 4000, 6000];
+      let lastErr = null;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const resp = await fetch(url, opts.signal ? { signal: opts.signal } : undefined);
+          if ([502, 503, 504].includes(resp.status) && attempt < maxRetries) {
+            setConnUiStatus('reconnecting', `Server đang khởi động lại (HTTP ${resp.status}) — tự động kết nối lại lần ${attempt + 1}/${maxRetries}...`);
+            await new Promise(r => setTimeout(r, delays[attempt] || 4000));
+            continue;
+          }
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+          setConnUiStatus('online', '');
+          return data;
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          lastErr = err;
+          if (attempt < maxRetries) {
+            setConnUiStatus('reconnecting', `Kết nối tạm gián đoạn — tự động thử lại lần ${attempt + 1}/${maxRetries}...`);
+            await new Promise(r => setTimeout(r, delays[attempt] || 4000));
+            continue;
+          }
+        }
+      }
+      setConnUiStatus('offline', 'Không thể kết nối tới server. Hệ thống sẽ tự kiểm tra lại sau vài giây.');
+      throw lastErr || new Error('Lỗi kết nối mạng');
+    }
+
+    function startConnectionHeartbeat() {
+      if (state.heartbeatTimer) return;
+      state.heartbeatTimer = setInterval(async () => {
+        try {
+          const resp = await fetch('/api/ping', { cache: 'no-store' });
+          if (resp.ok) {
+            setConnUiStatus('online', '');
+          } else {
+            setConnUiStatus('reconnecting', 'Server đang thức dậy, vui lòng chờ trong giây lát...');
+          }
+        } catch (_) {
+          setConnUiStatus('reconnecting', 'Đang kết nối lại với server...');
+        }
+      }, 30000);
     }
 
     function switchView(view) {
@@ -842,6 +909,10 @@
         tbody.innerHTML = '<tr><td colspan="10" class="py-10 text-center text-[#475569]">Đang tải dữ liệu VN100, chấm điểm Minervini/MASTER/VCP và dự báo nến Kronos AI...</td></tr>';
       }
 
+      if (state.leadersAbort) { try { state.leadersAbort.abort(); } catch (_) {} }
+      const ctrl = new AbortController();
+      state.leadersAbort = ctrl;
+
       try {
         const qs = new URLSearchParams({
           top_k: '10',
@@ -851,7 +922,7 @@
           model,
           force_refresh: forceRefresh ? 'true' : 'false'
         });
-        const data = await apiJson(`/api/leaders?${qs.toString()}`);
+        const data = await apiJson(`/api/leaders?${qs.toString()}`, { signal: ctrl.signal });
         state.leadersData = data;
         renderLeaders(data);
         if (nearPanel) {
@@ -861,6 +932,7 @@
           showToast(`Đã quét ${data.universeCount} mã VN100 (${data.qualifiedCount} mã đạt chuẩn Xuất sắc).`, 'success');
         }
       } catch (err) {
+        if (err && err.name === 'AbortError') return;
         if (metaBadge) metaBadge.textContent = 'Lỗi quét dữ liệu';
         if (tbody) {
           tbody.innerHTML = `<tr><td colspan="10" class="py-10 text-center text-[#DC2626]">Không thể quét danh sách tăng trưởng: ${escHtml(err.message)}</td></tr>`;
@@ -994,6 +1066,10 @@
       if (btn) btn.disabled = true;
       if (icon) icon.classList.add('animate-spin');
 
+      if (state.analyzeAbort) { try { state.analyzeAbort.abort(); } catch (_) {} }
+      const ctrl = new AbortController();
+      state.analyzeAbort = ctrl;
+
       try {
         const qs = new URLSearchParams({
           pred_len: predLen,
@@ -1002,13 +1078,14 @@
           model,
           force_refresh: force ? 'true' : 'false'
         });
-        const data = await apiJson(`/api/analyze/${encodeURIComponent(sym)}?${qs.toString()}`);
+        const data = await apiJson(`/api/analyze/${encodeURIComponent(sym)}?${qs.toString()}`, { signal: ctrl.signal });
         state.analyzeData = data;
         renderSingleAnalysis(data);
         if (force) {
           document.getElementById('an-force-refresh').checked = false;
         }
       } catch (err) {
+        if (err && err.name === 'AbortError') return;
         showToast(`Lỗi phân tích ${sym}: ${err.message}`, 'error');
       } finally {
         if (btn) btn.disabled = false;
@@ -3275,6 +3352,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      startConnectionHeartbeat();
       loadHealthAndSymbols();
       loadLeaders(false);
     });

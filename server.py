@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -111,6 +112,15 @@ def _startup_auto_learner():
     start_auto_trade_daemon(CACHE_DIR)
 
 
+@app.get("/api/ping")
+def api_ping():
+    return {
+        "ok": True,
+        "ts": int(time.time()),
+        "cloudLite": os.getenv("VNQUANT_CLOUD_LITE") == "1",
+    }
+
+
 @app.get("/health")
 def health_check():
     return {
@@ -166,7 +176,8 @@ def _load_vn100_data(force_refresh: bool = False) -> tuple[pd.DataFrame, dict[st
     def _fetch_one(sym: str):
         return sym, load_latest_ohlcv(sym, cache_dir=CACHE_DIR, force_refresh=force_refresh)
 
-    with ThreadPoolExecutor(max_workers=12) as pool:
+    workers = 4 if os.getenv("VNQUANT_CLOUD_LITE") == "1" else 12
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = [pool.submit(_fetch_one, s) for s in symbols]
         for fut in as_completed(futs):
             try:
@@ -235,7 +246,8 @@ def api_leaders(
             continue
 
     analyzed.sort(key=lambda x: (x["_shortlistSort"], x["techScore"], x["minerviniPassed"], x["rsRating"]), reverse=True)
-    shortlist = analyzed[:18]
+    shortlist_size = 10 if os.getenv("VNQUANT_CLOUD_LITE") == "1" else 18
+    shortlist = analyzed[:shortlist_size]
     for item in shortlist:
         item.pop("_shortlistSort", None)
     shortlist_dfs = {item["symbol"]: stock_dfs[item["symbol"]] for item in shortlist}
