@@ -498,105 +498,109 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- VIEW 5: GIAO DỊCH ẢO & AUTO-TRADE (GIAO DIỆN VNDIRECT DBOARD 100%)    -->
+    <!-- VIEW 5: GIAO DỊCH ẢO & AUTO-TRADE (GIAO DIỆN SÁNG VNDIRECT DBOARD)    -->
     <!-- ===================================================================== -->
-    <section id="view-paper" class="hidden rounded-2xl bg-[#131722] text-[#E5E7EB] border border-[#2B3144] shadow-lg overflow-hidden">
+    <section id="view-paper" class="hidden rounded-2xl bg-white text-[#0F172A] border border-[#E2E8F0] shadow-sm overflow-hidden">
       <!-- VNDirect Top Brand & 4 Index Cards -->
-      <div class="bg-[#1B1F2A] border-b border-[#2B3144] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="px-2.5 py-1 rounded bg-[#F7941D] text-[#131722] font-extrabold text-xs tracking-wider">VNDIRECT DBOARD</div>
-          <span class="text-[11px] text-[#9CA3AF]">Tài khoản Giao dịch Ảo &amp; Bot Auto-Trade AI • Chuẩn HOSE (Lô 100, T+2.5)</span>
+      <div class="bg-[#F8FAFC] border-b border-[#E2E8F0] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="px-2.5 py-1 rounded-md bg-[#F7941D] text-white font-extrabold text-xs tracking-wider shadow-sm">VNDIRECT DBOARD</div>
+          <span class="text-[11px] text-[#475569]">Tài khoản Giao dịch Ảo &amp; Bot Auto-Trade AI • Chuẩn HOSE (Lô 100, T+2.5)</span>
+          <button type="button" id="pt-auto-top-badge" onclick="setPaperDockTab('autotrade')"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#475569] border border-[#E2E8F0] hover:border-[#F7941D] transition">
+            ● Auto-Trade: Tắt
+          </button>
         </div>
         <div id="pt-indices-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto"></div>
       </div>
 
       <!-- Basket Tabs + Search + Refresh -->
-      <div class="bg-[#171B26] border-b border-[#2B3144] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="bg-white border-b border-[#E2E8F0] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-1" id="pt-basket-tabs">
-          <button type="button" onclick="setPaperBasket('VN30')" data-basket="VN30" class="pt-basket-btn px-2.5 py-1 rounded font-bold bg-[#F7941D] text-[#131722]">VN30</button>
-          <button type="button" onclick="setPaperBasket('VN100')" data-basket="VN100" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]">VN100</button>
-          <button type="button" onclick="setPaperBasket('PORTFOLIO')" data-basket="PORTFOLIO" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]">Danh mục</button>
-          <button type="button" onclick="setPaperBasket('BANKS')" data-basket="BANKS" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]">Ngân hàng</button>
-          <button type="button" onclick="setPaperBasket('SECURITIES')" data-basket="SECURITIES" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]">Chứng khoán</button>
-          <button type="button" onclick="setPaperBasket('REALESTATE')" data-basket="REALESTATE" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]">BĐS</button>
+          <button type="button" onclick="setPaperBasket('VN30')" data-basket="VN30" class="pt-basket-btn px-2.5 py-1 rounded font-bold bg-[#F7941D] text-white">VN30</button>
+          <button type="button" onclick="setPaperBasket('VN100')" data-basket="VN100" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100">VN100</button>
+          <button type="button" onclick="setPaperBasket('PORTFOLIO')" data-basket="PORTFOLIO" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100">Danh mục</button>
+          <button type="button" onclick="setPaperBasket('BANKS')" data-basket="BANKS" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100">Ngân hàng</button>
+          <button type="button" onclick="setPaperBasket('SECURITIES')" data-basket="SECURITIES" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100">Chứng khoán</button>
+          <button type="button" onclick="setPaperBasket('REALESTATE')" data-basket="REALESTATE" class="pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100">BĐS</button>
         </div>
         <div class="flex items-center gap-2">
           <input id="pt-search-input" type="text" placeholder="Lọc mã (FPT, VCB...)" oninput="renderPaperBoard()"
-            class="w-36 px-2.5 py-1 rounded bg-[#131722] border border-[#2B3144] text-xs font-mono-num uppercase text-white focus:outline-none focus:border-[#F7941D]" />
-          <span id="pt-board-time" class="font-mono-num text-[10.5px] text-[#9CA3AF] hidden sm:inline">—</span>
-          <button type="button" onclick="loadPaperBoard(true)" class="px-2.5 py-1 rounded bg-[#222633] hover:bg-[#2D3344] border border-[#374151] text-[#F7941D] font-semibold">↻ Cập nhật</button>
+            class="w-36 px-2.5 py-1 rounded bg-[#F8FAFC] border border-[#CBD5E1] text-xs font-mono-num uppercase text-[#0F172A] focus:outline-none focus:border-[#F7941D]" />
+          <span id="pt-board-time" class="font-mono-num text-[10.5px] text-[#475569] hidden sm:inline">—</span>
+          <button type="button" onclick="loadPaperBoard(true)" class="px-2.5 py-1 rounded bg-orange-50 hover:bg-orange-100 border border-orange-200 text-[#C2410C] font-semibold">↻ Cập nhật</button>
         </div>
       </div>
 
       <!-- Main Split Workspace: Price Board (Left) + Order Ticket (Right) -->
-      <div class="grid grid-cols-1 xl:grid-cols-12 border-b border-[#2B3144]">
+      <div class="grid grid-cols-1 xl:grid-cols-12 border-b border-[#E2E8F0]">
         <!-- VNDirect Price Board -->
-        <div class="xl:col-span-9 overflow-x-auto max-h-[470px] overflow-y-auto no-scrollbar border-b xl:border-b-0 xl:border-r border-[#2B3144]">
+        <div class="xl:col-span-9 overflow-x-auto max-h-[470px] overflow-y-auto no-scrollbar border-b xl:border-b-0 xl:border-r border-[#E2E8F0] bg-white">
           <table class="w-full text-right border-collapse font-mono-num text-[11px]">
-            <thead class="sticky top-0 z-20 bg-[#1B1F2A] text-[#9CA3AF] text-[10px] select-none">
-              <tr class="border-b border-[#2B3144]">
-                <th rowspan="2" class="sticky left-0 z-30 bg-[#1B1F2A] text-left px-2 py-1.5 border-r border-[#2B3144]">Mã CK</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144] text-[#E040FB]">Trần</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144] text-[#00C8FF]">Sàn</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144] text-[#FACC15]">TC</th>
-                <th colspan="6" class="text-center py-0.5 border-r border-[#2B3144] bg-[#171B26]">Bên Mua</th>
-                <th colspan="4" class="text-center py-0.5 border-r border-[#2B3144] bg-[#222633] text-white">Khớp lệnh</th>
-                <th colspan="6" class="text-center py-0.5 border-r border-[#2B3144] bg-[#171B26]">Bên Bán</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144]">Tổng KL</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144]">Cao</th>
-                <th rowspan="2" class="px-1.5 py-1 border-r border-[#2B3144]">Thấp</th>
+            <thead class="sticky top-0 z-20 bg-[#F1F5F9] text-[#475569] text-[10px] select-none">
+              <tr class="border-b border-[#CBD5E1]">
+                <th rowspan="2" class="sticky left-0 z-30 bg-[#F1F5F9] text-left px-2 py-1.5 border-r border-[#CBD5E1] text-[#0F172A]">Mã CK</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1] text-[#A21CAF]">Trần</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1] text-[#0284C7]">Sàn</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1] text-[#CA8A04]">TC</th>
+                <th colspan="6" class="text-center py-0.5 border-r border-[#CBD5E1] bg-[#F8FAFC] text-[#334155]">Bên Mua</th>
+                <th colspan="4" class="text-center py-0.5 border-r border-[#CBD5E1] bg-orange-50 text-[#0F172A]">Khớp lệnh</th>
+                <th colspan="6" class="text-center py-0.5 border-r border-[#CBD5E1] bg-[#F8FAFC] text-[#334155]">Bên Bán</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1]">Tổng KL</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1]">Cao</th>
+                <th rowspan="2" class="px-1.5 py-1 border-r border-[#CBD5E1]">Thấp</th>
                 <th colspan="2" class="text-center py-0.5">ĐTNN (Lô)</th>
               </tr>
-              <tr class="border-b border-[#2B3144] text-[9.5px]">
-                <th class="px-1 py-0.5">G3</th><th class="px-1 py-0.5 border-r border-[#232838]">KL3</th>
-                <th class="px-1 py-0.5">G2</th><th class="px-1 py-0.5 border-r border-[#232838]">KL2</th>
-                <th class="px-1 py-0.5">G1</th><th class="px-1 py-0.5 border-r border-[#2B3144]">KL1</th>
-                <th class="px-1.5 py-0.5 bg-[#222633]">Giá</th><th class="px-1 py-0.5 bg-[#222633]">KL</th><th class="px-1 py-0.5 bg-[#222633]">+/-</th><th class="px-1 py-0.5 bg-[#222633] border-r border-[#2B3144]">%</th>
-                <th class="px-1 py-0.5">G1</th><th class="px-1 py-0.5 border-r border-[#232838]">KL1</th>
-                <th class="px-1 py-0.5">G2</th><th class="px-1 py-0.5 border-r border-[#232838]">KL2</th>
-                <th class="px-1 py-0.5">G3</th><th class="px-1 py-0.5 border-r border-[#2B3144]">KL3</th>
+              <tr class="border-b border-[#CBD5E1] text-[9.5px]">
+                <th class="px-1 py-0.5">G3</th><th class="px-1 py-0.5 border-r border-[#E2E8F0]">KL3</th>
+                <th class="px-1 py-0.5">G2</th><th class="px-1 py-0.5 border-r border-[#E2E8F0]">KL2</th>
+                <th class="px-1 py-0.5">G1</th><th class="px-1 py-0.5 border-r border-[#CBD5E1]">KL1</th>
+                <th class="px-1.5 py-0.5 bg-orange-50">Giá</th><th class="px-1 py-0.5 bg-orange-50">KL</th><th class="px-1 py-0.5 bg-orange-50">+/-</th><th class="px-1 py-0.5 bg-orange-50 border-r border-[#CBD5E1]">%</th>
+                <th class="px-1 py-0.5">G1</th><th class="px-1 py-0.5 border-r border-[#E2E8F0]">KL1</th>
+                <th class="px-1 py-0.5">G2</th><th class="px-1 py-0.5 border-r border-[#E2E8F0]">KL2</th>
+                <th class="px-1 py-0.5">G3</th><th class="px-1 py-0.5 border-r border-[#CBD5E1]">KL3</th>
                 <th class="px-1 py-0.5">Mua</th><th class="px-1 py-0.5">Bán</th>
               </tr>
             </thead>
-            <tbody id="pt-board-body" class="divide-y divide-[#222633]">
-              <tr><td colspan="25" class="py-10 text-center text-[#9CA3AF]">Đang tải bảng giá VNDirect...</td></tr>
+            <tbody id="pt-board-body" class="divide-y divide-[#E2E8F0] bg-white">
+              <tr><td colspan="25" class="py-10 text-center text-[#475569]">Đang tải bảng giá VNDirect...</td></tr>
             </tbody>
           </table>
         </div>
 
         <!-- VNDirect Order Ticket (Right Panel) -->
-        <div class="xl:col-span-3 bg-[#1B1F2A] p-3.5 flex flex-col justify-between gap-3 text-xs">
+        <div class="xl:col-span-3 bg-[#F8FAFC] p-3.5 flex flex-col justify-between gap-3 text-xs">
           <div class="space-y-3">
             <!-- Account Summary -->
-            <div class="rounded-xl bg-[#131722] border border-[#2B3144] p-2.5 space-y-1.5">
+            <div class="rounded-xl bg-white border border-[#E2E8F0] p-2.5 space-y-1.5 shadow-sm">
               <div class="flex items-center justify-between">
-                <span class="text-[10.5px] text-[#9CA3AF]">Tài sản ròng (NAV)</span>
-                <button type="button" onclick="resetPaperAccountUI()" class="text-[10px] px-2 py-0.5 rounded bg-[#222633] hover:bg-[#374151] text-[#F7941D] font-semibold">Reset 500tr</button>
+                <span class="text-[10.5px] text-[#475569]">Tài sản ròng (NAV)</span>
+                <button type="button" onclick="resetPaperAccountUI()" class="text-[10px] px-2 py-0.5 rounded bg-orange-50 hover:bg-orange-100 text-[#C2410C] border border-orange-200 font-semibold">Reset 500tr</button>
               </div>
-              <div id="pt-nav-val" class="font-mono-num text-base font-bold text-white">500,000,000 đ</div>
+              <div id="pt-nav-val" class="font-mono-num text-base font-bold text-[#0F172A]">500,000,000 đ</div>
               <div class="flex items-center justify-between text-[10.5px] font-mono-num">
-                <span class="text-[#9CA3AF]">Sức mua: <b id="pt-cash-val" class="text-[#E5E7EB]">500,000,000</b></span>
-                <span id="pt-pnl-val" class="font-bold text-[#00E676]">0 đ (0.00%)</span>
+                <span class="text-[#475569]">Sức mua: <b id="pt-cash-val" class="text-[#0F172A]">500,000,000</b></span>
+                <span id="pt-pnl-val" class="font-bold text-[#16A34A]">0 đ (0.00%)</span>
               </div>
             </div>
 
             <!-- Buy / Sell Toggle -->
-            <div class="grid grid-cols-2 gap-1.5 bg-[#131722] p-1 rounded-lg border border-[#2B3144]">
-              <button type="button" id="pt-side-buy" onclick="setOrderSide('BUY')" class="py-1.5 rounded font-bold bg-[#00A859] text-white transition">MUA</button>
-              <button type="button" id="pt-side-sell" onclick="setOrderSide('SELL')" class="py-1.5 rounded font-bold text-[#9CA3AF] hover:text-white transition">BÁN</button>
+            <div class="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-lg border border-[#E2E8F0]">
+              <button type="button" id="pt-side-buy" onclick="setOrderSide('BUY')" class="py-1.5 rounded font-bold bg-[#16A34A] text-white transition">MUA</button>
+              <button type="button" id="pt-side-sell" onclick="setOrderSide('SELL')" class="py-1.5 rounded font-bold text-[#475569] hover:text-[#0F172A] transition">BÁN</button>
             </div>
 
             <!-- Symbol + Order Type -->
             <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="text-[10.5px] text-[#9CA3AF]">Mã CK</label>
+                <label class="text-[10.5px] text-[#475569] font-medium">Mã CK</label>
                 <input id="pt-ord-symbol" type="text" value="FPT" maxlength="10" onchange="onOrderSymbolChange()"
-                  class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-[#131722] border border-[#2B3144] font-mono-num font-bold uppercase text-white focus:outline-none focus:border-[#F7941D]" />
+                  class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-white border border-[#CBD5E1] font-mono-num font-bold uppercase text-[#0F172A] focus:outline-none focus:border-[#F7941D]" />
               </div>
               <div>
-                <label class="text-[10.5px] text-[#9CA3AF]">Loại lệnh</label>
+                <label class="text-[10.5px] text-[#475569] font-medium">Loại lệnh</label>
                 <select id="pt-ord-type" onchange="updateOrderPreview()"
-                  class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-[#131722] border border-[#2B3144] font-semibold text-white focus:outline-none focus:border-[#F7941D]">
+                  class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-white border border-[#CBD5E1] font-semibold text-[#0F172A] focus:outline-none focus:border-[#F7941D]">
                   <option value="LO" selected>LO (Giới hạn)</option>
                   <option value="MP">MP (Thị trường)</option>
                   <option value="ATO">ATO</option>
@@ -607,57 +611,57 @@
 
             <!-- Price + Quick Floor/Ref/Match/Ceil -->
             <div>
-              <div class="flex items-center justify-between text-[10.5px] text-[#9CA3AF]">
+              <div class="flex items-center justify-between text-[10.5px] text-[#475569]">
                 <span>Giá đặt (VNĐ)</span>
                 <span id="pt-ord-bounds" class="font-mono-num">—</span>
               </div>
               <input id="pt-ord-price" type="number" step="50" value="45400" oninput="updateOrderPreview()"
-                class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-[#131722] border border-[#2B3144] font-mono-num font-bold text-white focus:outline-none focus:border-[#F7941D]" />
+                class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-white border border-[#CBD5E1] font-mono-num font-bold text-[#0F172A] focus:outline-none focus:border-[#F7941D]" />
               <div class="grid grid-cols-4 gap-1 mt-1 text-[10px] font-mono-num">
-                <button type="button" onclick="setQuickOrderPrice('floor')" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#00C8FF] hover:border-[#00C8FF]">Sàn</button>
-                <button type="button" onclick="setQuickOrderPrice('ref')" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#FACC15] hover:border-[#FACC15]">TC</button>
-                <button type="button" onclick="setQuickOrderPrice('match')" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#00E676] hover:border-[#00E676]">Khớp</button>
-                <button type="button" onclick="setQuickOrderPrice('ceil')" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#E040FB] hover:border-[#E040FB]">Trần</button>
+                <button type="button" onclick="setQuickOrderPrice('floor')" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#0284C7] font-semibold hover:border-[#0284C7]">Sàn</button>
+                <button type="button" onclick="setQuickOrderPrice('ref')" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#CA8A04] font-semibold hover:border-[#CA8A04]">TC</button>
+                <button type="button" onclick="setQuickOrderPrice('match')" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#16A34A] font-semibold hover:border-[#16A34A]">Khớp</button>
+                <button type="button" onclick="setQuickOrderPrice('ceil')" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#A21CAF] font-semibold hover:border-[#A21CAF]">Trần</button>
               </div>
             </div>
 
             <!-- Quantity + Quick % -->
             <div>
-              <div class="flex items-center justify-between text-[10.5px] text-[#9CA3AF]">
+              <div class="flex items-center justify-between text-[10.5px] text-[#475569]">
                 <span>Khối lượng (Lô 100)</span>
                 <span id="pt-ord-maxqty" class="font-mono-num">Tối đa: —</span>
               </div>
               <input id="pt-ord-qty" type="number" step="100" min="100" value="1000" oninput="updateOrderPreview()"
-                class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-[#131722] border border-[#2B3144] font-mono-num font-bold text-white focus:outline-none focus:border-[#F7941D]" />
+                class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-white border border-[#CBD5E1] font-mono-num font-bold text-[#0F172A] focus:outline-none focus:border-[#F7941D]" />
               <div class="grid grid-cols-4 gap-1 mt-1 text-[10px] font-mono-num">
-                <button type="button" onclick="setQuickOrderPct(0.25)" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#D1D5DB] hover:border-[#F7941D]">25%</button>
-                <button type="button" onclick="setQuickOrderPct(0.50)" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#D1D5DB] hover:border-[#F7941D]">50%</button>
-                <button type="button" onclick="setQuickOrderPct(0.75)" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#D1D5DB] hover:border-[#F7941D]">75%</button>
-                <button type="button" onclick="setQuickOrderPct(1.00)" class="py-0.5 rounded bg-[#131722] border border-[#2B3144] text-[#F7941D] hover:border-[#F7941D]">100%</button>
+                <button type="button" onclick="setQuickOrderPct(0.25)" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155] hover:border-[#F7941D]">25%</button>
+                <button type="button" onclick="setQuickOrderPct(0.50)" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155] hover:border-[#F7941D]">50%</button>
+                <button type="button" onclick="setQuickOrderPct(0.75)" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155] hover:border-[#F7941D]">75%</button>
+                <button type="button" onclick="setQuickOrderPct(1.00)" class="py-0.5 rounded bg-white border border-[#CBD5E1] text-[#C2410C] font-semibold hover:border-[#F7941D]">100%</button>
               </div>
             </div>
 
             <!-- Order Preview -->
-            <div class="rounded-lg bg-[#131722] border border-[#2B3144] px-2.5 py-2 text-[10.5px] font-mono-num space-y-0.5 text-[#9CA3AF]">
-              <div class="flex justify-between"><span>Giá trị lệnh:</span><b id="pt-ord-gross" class="text-white">0 đ</b></div>
-              <div class="flex justify-between"><span>Phí + Thuế ước tính:</span><b id="pt-ord-fee" class="text-[#F7941D]">0 đ</b></div>
+            <div class="rounded-lg bg-white border border-[#E2E8F0] px-2.5 py-2 text-[10.5px] font-mono-num space-y-0.5 text-[#475569]">
+              <div class="flex justify-between"><span>Giá trị lệnh:</span><b id="pt-ord-gross" class="text-[#0F172A]">0 đ</b></div>
+              <div class="flex justify-between"><span>Phí + Thuế ước tính:</span><b id="pt-ord-fee" class="text-[#C2410C]">0 đ</b></div>
             </div>
           </div>
 
           <button type="button" id="pt-submit-btn" onclick="submitPaperOrder()"
-            class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#00A859] hover:bg-emerald-600 text-white shadow transition">
+            class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#16A34A] hover:bg-emerald-700 text-white shadow-sm transition">
             ĐẶT LỆNH MUA
           </button>
         </div>
       </div>
 
       <!-- Bottom Dock: Sổ lệnh | Danh mục | Auto-Trade AI | Lịch sử -->
-      <div class="bg-[#1B1F2A]">
-        <div class="flex items-center gap-1 px-3 border-b border-[#2B3144] text-xs overflow-x-auto no-scrollbar">
-          <button type="button" onclick="setPaperDockTab('orders')" data-dock="orders" class="pt-dock-btn px-3 py-2.5 font-bold text-[#F7941D] border-b-2 border-[#F7941D] whitespace-nowrap">Sổ lệnh</button>
-          <button type="button" onclick="setPaperDockTab('portfolio')" data-dock="portfolio" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap">Danh mục nắm giữ</button>
-          <button type="button" onclick="setPaperDockTab('autotrade')" data-dock="autotrade" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap">🤖 Auto-Trade AI</button>
-          <button type="button" onclick="setPaperDockTab('history')" data-dock="history" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap">Lịch sử khớp lệnh</button>
+      <div class="bg-white">
+        <div class="flex items-center gap-1 px-3 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs overflow-x-auto no-scrollbar">
+          <button type="button" onclick="setPaperDockTab('orders')" data-dock="orders" class="pt-dock-btn px-3 py-2.5 font-bold text-[#EA580C] border-b-2 border-[#F7941D] bg-white whitespace-nowrap">Sổ lệnh</button>
+          <button type="button" onclick="setPaperDockTab('portfolio')" data-dock="portfolio" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Danh mục nắm giữ</button>
+          <button type="button" onclick="setPaperDockTab('autotrade')" data-dock="autotrade" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">🤖 Auto-Trade AI</button>
+          <button type="button" onclick="setPaperDockTab('history')" data-dock="history" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Lịch sử khớp lệnh</button>
         </div>
         <div id="pt-dock-content" class="p-3 sm:p-4 text-xs"></div>
       </div>
@@ -758,7 +762,7 @@
         if (!state.paperTimer) {
           state.paperTimer = setInterval(() => {
             if (state.activeView === 'paper') loadPaperAll(false);
-          }, 15000);
+          }, 10000);
         }
       }
       if (view !== 'paper' && state.paperTimer) {
@@ -2582,14 +2586,14 @@
     }
 
     // =========================================================================
-    // VIEW 5: VNDIRECT DBOARD PAPER TRADING & AUTO-TRADE BOT
+    // VIEW 5: VNDIRECT DBOARD PAPER TRADING & AUTO-TRADE BOT (LIGHT THEME)
     // =========================================================================
     function _ptColorCls(c) {
-      if (c === 'ceil') return 'text-[#E040FB]';
-      if (c === 'floor') return 'text-[#00C8FF]';
-      if (c === 'ref') return 'text-[#FACC15]';
-      if (c === 'up') return 'text-[#00E676]';
-      return 'text-[#FF3B30]';
+      if (c === 'ceil') return 'text-[#A21CAF]';
+      if (c === 'floor') return 'text-[#0284C7]';
+      if (c === 'ref') return 'text-[#CA8A04]';
+      if (c === 'up') return 'text-[#16A34A]';
+      return 'text-[#DC2626]';
     }
 
     async function loadPaperAll(force = false) {
@@ -2631,8 +2635,8 @@
       document.querySelectorAll('.pt-basket-btn').forEach(btn => {
         const act = btn.getAttribute('data-basket') === b;
         btn.className = act
-          ? 'pt-basket-btn px-2.5 py-1 rounded font-bold bg-[#F7941D] text-[#131722]'
-          : 'pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#9CA3AF] hover:text-white hover:bg-[#222633]';
+          ? 'pt-basket-btn px-2.5 py-1 rounded font-bold bg-[#F7941D] text-white'
+          : 'pt-basket-btn px-2.5 py-1 rounded font-semibold text-[#475569] hover:text-[#0F172A] hover:bg-slate-100';
       });
       loadPaperBoard(false);
     }
@@ -2643,16 +2647,16 @@
       box.innerHTML = (indices || []).map(idx => {
         const up = idx.change > 0;
         const dn = idx.change < 0;
-        const cls = up ? 'text-[#00E676]' : (dn ? 'text-[#FF3B30]' : 'text-[#FACC15]');
+        const cls = up ? 'text-[#16A34A]' : (dn ? 'text-[#DC2626]' : 'text-[#CA8A04]');
         return `
-          <div class="rounded-lg bg-[#131722] border border-[#2B3144] px-2.5 py-1.5 text-[10.5px] font-mono-num">
+          <div class="rounded-lg bg-white border border-[#E2E8F0] px-2.5 py-1.5 text-[10.5px] font-mono-num shadow-sm">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-white">${escHtml(idx.code)}</span>
+              <span class="font-bold text-[#0F172A]">${escHtml(idx.code)}</span>
               <span class="font-bold ${cls}">${Number(idx.close).toFixed(2)}</span>
             </div>
             <div class="flex items-center justify-between gap-2 text-[10px] ${cls}">
               <span>${idx.change >= 0 ? '+' : ''}${Number(idx.change).toFixed(2)} (${idx.pctChange >= 0 ? '+' : ''}${Number(idx.pctChange).toFixed(2)}%)</span>
-              <span class="text-[#9CA3AF]">${fmtVND(idx.valueBn)}tỷ</span>
+              <span class="text-[#64748B]">${fmtVND(idx.valueBn)}tỷ</span>
             </div>
           </div>
         `;
@@ -2665,7 +2669,7 @@
       const q = (document.getElementById('pt-search-input')?.value || '').trim().toUpperCase();
       const rows = (state.paperBoard.rows || []).filter(r => !q || r.symbol.includes(q));
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="25" class="py-8 text-center text-[#9CA3AF]">Không có mã phù hợp.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="25" class="py-8 text-center text-[#64748B]">Không có mã phù hợp.</td></tr>';
         return;
       }
       const fp = (v) => v > 0 ? Number(v).toFixed(2) : '';
@@ -2673,26 +2677,26 @@
       tbody.innerHTML = rows.map(r => {
         const mc = _ptColorCls(r.color);
         return `
-          <tr onclick="pickPaperQuote('${escHtml(r.symbol)}', ${r.matchVnd})" class="hover:bg-[#222633] cursor-pointer transition">
-            <td class="sticky left-0 z-10 bg-[#171B26] text-left px-2 py-1.5 font-bold border-r border-[#2B3144] ${mc}">${escHtml(r.symbol)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] text-[#E040FB]" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.ceilVnd})">${fp(r.ceil)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] text-[#00C8FF]" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.floorVnd})">${fp(r.floor)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] text-[#FACC15]" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.refVnd})">${fp(r.ref)}</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.bid3.color)}">${fp(r.bid3.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#232838]">${fv(r.bid3.v)}</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.bid2.color)}">${fp(r.bid2.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#232838]">${fv(r.bid2.v)}</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.bid1.color)}" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${Math.round(r.bid1.p * 1000)})">${fp(r.bid1.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#2B3144]">${fv(r.bid1.v)}</td>
-            <td class="px-1.5 py-1.5 bg-[#1E2330] font-bold ${mc}">${fp(r.match)}</td>
-            <td class="px-1 py-1.5 bg-[#1E2330] ${mc}">${fv(r.matchVol)}</td>
-            <td class="px-1 py-1.5 bg-[#1E2330] ${mc}">${r.change >= 0 ? '+' : ''}${Number(r.change).toFixed(2)}</td>
-            <td class="px-1 py-1.5 bg-[#1E2330] border-r border-[#2B3144] ${mc}">${r.pctChange >= 0 ? '+' : ''}${Number(r.pctChange).toFixed(2)}%</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.ask1.color)}" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${Math.round(r.ask1.p * 1000)})">${fp(r.ask1.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#232838]">${fv(r.ask1.v)}</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.ask2.color)}">${fp(r.ask2.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#232838]">${fv(r.ask2.v)}</td>
-            <td class="px-1 py-1.5 ${_ptColorCls(r.ask3.color)}">${fp(r.ask3.p)}</td><td class="px-1 py-1.5 text-[#D1D5DB] border-r border-[#2B3144]">${fv(r.ask3.v)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] text-white">${fv(r.totalVolLot)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] ${_ptColorCls(r.highColor)}">${fp(r.high)}</td>
-            <td class="px-1.5 py-1.5 border-r border-[#2B3144] ${_ptColorCls(r.lowColor)}">${fp(r.low)}</td>
-            <td class="px-1 py-1.5 text-[#00E676]">${fv(r.fBuyLot)}</td>
-            <td class="px-1 py-1.5 text-[#FF3B30]">${fv(r.fSellLot)}</td>
+          <tr onclick="pickPaperQuote('${escHtml(r.symbol)}', ${r.matchVnd})" class="hover:bg-orange-50/50 cursor-pointer transition">
+            <td class="sticky left-0 z-10 bg-[#F8FAFC] text-left px-2 py-1.5 font-bold border-r border-[#CBD5E1] ${mc}">${escHtml(r.symbol)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] text-[#A21CAF] font-semibold" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.ceilVnd})">${fp(r.ceil)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] text-[#0284C7] font-semibold" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.floorVnd})">${fp(r.floor)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] text-[#CA8A04] font-semibold" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${r.refVnd})">${fp(r.ref)}</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.bid3.color)}">${fp(r.bid3.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#E2E8F0]">${fv(r.bid3.v)}</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.bid2.color)}">${fp(r.bid2.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#E2E8F0]">${fv(r.bid2.v)}</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.bid1.color)}" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${Math.round(r.bid1.p * 1000)})">${fp(r.bid1.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#CBD5E1]">${fv(r.bid1.v)}</td>
+            <td class="px-1.5 py-1.5 bg-orange-50/40 font-bold ${mc}">${fp(r.match)}</td>
+            <td class="px-1 py-1.5 bg-orange-50/40 ${mc}">${fv(r.matchVol)}</td>
+            <td class="px-1 py-1.5 bg-orange-50/40 ${mc}">${r.change >= 0 ? '+' : ''}${Number(r.change).toFixed(2)}</td>
+            <td class="px-1 py-1.5 bg-orange-50/40 border-r border-[#CBD5E1] ${mc}">${r.pctChange >= 0 ? '+' : ''}${Number(r.pctChange).toFixed(2)}%</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.ask1.color)}" onclick="event.stopPropagation(); pickPaperQuote('${escHtml(r.symbol)}', ${Math.round(r.ask1.p * 1000)})">${fp(r.ask1.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#E2E8F0]">${fv(r.ask1.v)}</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.ask2.color)}">${fp(r.ask2.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#E2E8F0]">${fv(r.ask2.v)}</td>
+            <td class="px-1 py-1.5 ${_ptColorCls(r.ask3.color)}">${fp(r.ask3.p)}</td><td class="px-1 py-1.5 text-[#334155] border-r border-[#CBD5E1]">${fv(r.ask3.v)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] text-[#0F172A] font-medium">${fv(r.totalVolLot)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] ${_ptColorCls(r.highColor)}">${fp(r.high)}</td>
+            <td class="px-1.5 py-1.5 border-r border-[#CBD5E1] ${_ptColorCls(r.lowColor)}">${fp(r.low)}</td>
+            <td class="px-1 py-1.5 text-[#16A34A] font-medium">${fv(r.fBuyLot)}</td>
+            <td class="px-1 py-1.5 text-[#DC2626] font-medium">${fv(r.fSellLot)}</td>
           </tr>
         `;
       }).join('');
@@ -2728,14 +2732,14 @@
       const bSell = document.getElementById('pt-side-sell');
       const sub = document.getElementById('pt-submit-btn');
       if (side === 'BUY') {
-        bBuy.className = 'py-1.5 rounded font-bold bg-[#00A859] text-white transition';
-        bSell.className = 'py-1.5 rounded font-bold text-[#9CA3AF] hover:text-white transition';
-        sub.className = 'w-full py-2.5 rounded-xl font-bold text-sm bg-[#00A859] hover:bg-emerald-600 text-white shadow transition';
+        bBuy.className = 'py-1.5 rounded font-bold bg-[#16A34A] text-white transition';
+        bSell.className = 'py-1.5 rounded font-bold text-[#475569] hover:text-[#0F172A] transition';
+        sub.className = 'w-full py-2.5 rounded-xl font-bold text-sm bg-[#16A34A] hover:bg-emerald-700 text-white shadow-sm transition';
         sub.textContent = 'ĐẶT LỆNH MUA';
       } else {
-        bSell.className = 'py-1.5 rounded font-bold bg-[#E53935] text-white transition';
-        bBuy.className = 'py-1.5 rounded font-bold text-[#9CA3AF] hover:text-white transition';
-        sub.className = 'w-full py-2.5 rounded-xl font-bold text-sm bg-[#E53935] hover:bg-red-600 text-white shadow transition';
+        bSell.className = 'py-1.5 rounded font-bold bg-[#DC2626] text-white transition';
+        bBuy.className = 'py-1.5 rounded font-bold text-[#475569] hover:text-[#0F172A] transition';
+        sub.className = 'w-full py-2.5 rounded-xl font-bold text-sm bg-[#DC2626] hover:bg-red-700 text-white shadow-sm transition';
         sub.textContent = 'ĐẶT LỆNH BÁN';
       }
       updateOrderPreview();
@@ -2848,7 +2852,20 @@
       document.getElementById('pt-cash-val').textContent = fmtVND(acc.cash);
       const pEl = document.getElementById('pt-pnl-val');
       pEl.textContent = `${acc.totalPnl >= 0 ? '+' : ''}${fmtVND(acc.totalPnl)} đ (${fmtPct(acc.totalPnlPct)})`;
-      pEl.className = `font-bold ${acc.totalPnl >= 0 ? 'text-[#00E676]' : 'text-[#FF3B30]'}`;
+      pEl.className = `font-bold ${acc.totalPnl >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}`;
+
+      const topBadge = document.getElementById('pt-auto-top-badge');
+      const cfg = state.paperState?.autoConfig || {};
+      const rt = state.paperState?.autoRuntime || {};
+      if (topBadge) {
+        if (cfg.enabled) {
+          topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#16A34A] border border-emerald-200 hover:border-emerald-400 transition';
+          topBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span> Auto-Trade: ${rt.cycleInProgress ? 'ĐANG QUÉT...' : `ĐANG CHẠY (${cfg.intervalMinutes || 5}p/lần)`}`;
+        } else {
+          topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#475569] border border-[#E2E8F0] hover:border-[#F7941D] transition';
+          topBadge.textContent = '● Auto-Trade: Tắt';
+        }
+      }
     }
 
     function setPaperDockTab(t) {
@@ -2856,8 +2873,8 @@
       document.querySelectorAll('.pt-dock-btn').forEach(btn => {
         const act = btn.getAttribute('data-dock') === t;
         btn.className = act
-          ? 'pt-dock-btn px-3 py-2.5 font-bold text-[#F7941D] border-b-2 border-[#F7941D] whitespace-nowrap'
-          : 'pt-dock-btn px-3 py-2.5 font-semibold text-[#9CA3AF] hover:text-white whitespace-nowrap';
+          ? 'pt-dock-btn px-3 py-2.5 font-bold text-[#EA580C] border-b-2 border-[#F7941D] bg-white whitespace-nowrap'
+          : 'pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap';
       });
       renderPaperDock();
     }
@@ -2883,8 +2900,9 @@
         });
         const data = await resp.json();
         state.paperState = data.state;
+        renderPaperAccount();
         renderPaperDock();
-        showToast(payload.enabled ? 'Đã BẬT Bot Auto-Trade AI!' : 'Đã lưu cấu hình Auto-Trade.', 'success');
+        showToast(payload.enabled ? 'Đã BẬT Bot Auto-Trade chạy liên tục!' : 'Đã lưu cấu hình Auto-Trade.', 'success');
       } catch (err) {
         showToast(`Lỗi lưu cấu hình: ${err.message}`, 'error');
       }
@@ -2918,28 +2936,28 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse font-mono-num text-[11px]">
               <thead>
-                <tr class="bg-[#131722] text-[#9CA3AF] border-b border-[#2B3144]">
+                <tr class="bg-[#F8FAFC] text-[#475569] border-b border-[#E2E8F0]">
                   <th class="py-2 px-2">Thời gian</th><th class="py-2 px-2">Mã</th><th class="py-2 px-2">Lệnh</th>
                   <th class="py-2 px-2 text-right">KL</th><th class="py-2 px-2 text-right">Giá khớp</th>
                   <th class="py-2 px-2 text-right">Phí+Thuế</th><th class="py-2 px-2 text-center">Nguồn</th>
                   <th class="py-2 px-2 text-center">Trạng thái</th><th class="py-2 px-2">Ghi chú</th><th class="py-2 px-2"></th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-[#222633]">
+              <tbody class="divide-y divide-[#E2E8F0]">
                 ${rows.length ? rows.map(o => `
-                  <tr>
-                    <td class="py-1.5 px-2 text-[#9CA3AF]">${escHtml(o.createdAt)}</td>
-                    <td class="py-1.5 px-2 font-bold text-white">${escHtml(o.symbol)}</td>
-                    <td class="py-1.5 px-2 font-bold ${o.side === 'BUY' ? 'text-[#00E676]' : 'text-[#FF3B30]'}">${o.side} (${o.orderType})</td>
+                  <tr class="hover:bg-[#F8FAFC]">
+                    <td class="py-1.5 px-2 text-[#64748B]">${escHtml(o.createdAt)}</td>
+                    <td class="py-1.5 px-2 font-bold text-[#0F172A]">${escHtml(o.symbol)}</td>
+                    <td class="py-1.5 px-2 font-bold ${o.side === 'BUY' ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${o.side} (${o.orderType})</td>
                     <td class="py-1.5 px-2 text-right">${fmtVND(o.qty)}</td>
                     <td class="py-1.5 px-2 text-right">${fmtVND(o.filledPrice || o.price)}</td>
-                    <td class="py-1.5 px-2 text-right text-[#F7941D]">${fmtVND(o.fee + o.tax)}</td>
+                    <td class="py-1.5 px-2 text-right text-[#C2410C]">${fmtVND(o.fee + o.tax)}</td>
                     <td class="py-1.5 px-2 text-center text-[10px]">${escHtml(o.source)}</td>
-                    <td class="py-1.5 px-2 text-center font-bold ${o.status === 'FILLED' ? 'text-[#00E676]' : (o.status === 'PENDING' ? 'text-[#FACC15]' : 'text-[#9CA3AF]')}">${o.status}</td>
-                    <td class="py-1.5 px-2 text-[#9CA3AF] font-sans">${escHtml(o.note)}</td>
-                    <td class="py-1.5 px-2 text-right">${o.status === 'PENDING' ? `<button type="button" onclick="cancelPaperOrderUI(${o.id})" class="px-2 py-0.5 rounded bg-[#222633] text-[#FF3B30] hover:bg-[#374151]">Hủy</button>` : ''}</td>
+                    <td class="py-1.5 px-2 text-center font-bold ${o.status === 'FILLED' ? 'text-[#16A34A]' : (o.status === 'PENDING' ? 'text-[#CA8A04]' : 'text-[#64748B]')}">${o.status}</td>
+                    <td class="py-1.5 px-2 text-[#475569] font-sans">${escHtml(o.note)}</td>
+                    <td class="py-1.5 px-2 text-right">${o.status === 'PENDING' ? `<button type="button" onclick="cancelPaperOrderUI(${o.id})" class="px-2 py-0.5 rounded bg-rose-50 text-[#DC2626] border border-rose-200 hover:bg-rose-100">Hủy</button>` : ''}</td>
                   </tr>
-                `).join('') : '<tr><td colspan="10" class="py-6 text-center text-[#9CA3AF] font-sans">Chưa có lệnh giao dịch nào.</td></tr>'}
+                `).join('') : '<tr><td colspan="10" class="py-6 text-center text-[#64748B] font-sans">Chưa có lệnh giao dịch nào.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -2950,90 +2968,111 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse font-mono-num text-[11px]">
               <thead>
-                <tr class="bg-[#131722] text-[#9CA3AF] border-b border-[#2B3144]">
+                <tr class="bg-[#F8FAFC] text-[#475569] border-b border-[#E2E8F0]">
                   <th class="py-2 px-2">Mã CK</th><th class="py-2 px-2 text-right">Tổng KL</th>
                   <th class="py-2 px-2 text-right">Khả dụng (T+2.5)</th><th class="py-2 px-2 text-right">Chờ về</th>
                   <th class="py-2 px-2 text-right">Giá vốn TB</th><th class="py-2 px-2 text-right">Giá TT</th>
                   <th class="py-2 px-2 text-right">Giá trị TT</th><th class="py-2 px-2 text-right">Lãi / Lỗ</th><th class="py-2 px-2 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-[#222633]">
+              <tbody class="divide-y divide-[#E2E8F0]">
                 ${pos.length ? pos.map(p => `
-                  <tr>
-                    <td class="py-1.5 px-2 font-bold text-white">${escHtml(p.symbol)}</td>
+                  <tr class="hover:bg-[#F8FAFC]">
+                    <td class="py-1.5 px-2 font-bold text-[#0F172A]">${escHtml(p.symbol)}</td>
                     <td class="py-1.5 px-2 text-right">${fmtVND(p.totalQty)}</td>
-                    <td class="py-1.5 px-2 text-right text-[#00E676]">${fmtVND(p.sellableQty)}</td>
-                    <td class="py-1.5 px-2 text-right text-[#FACC15]">${fmtVND(p.pendingT25Qty)}</td>
+                    <td class="py-1.5 px-2 text-right text-[#16A34A] font-semibold">${fmtVND(p.sellableQty)}</td>
+                    <td class="py-1.5 px-2 text-right text-[#CA8A04]">${fmtVND(p.pendingT25Qty)}</td>
                     <td class="py-1.5 px-2 text-right">${fmtVND(p.avgCost)}</td>
                     <td class="py-1.5 px-2 text-right font-bold">${fmtVND(p.marketPrice)}</td>
                     <td class="py-1.5 px-2 text-right">${fmtVND(p.marketValue)}</td>
-                    <td class="py-1.5 px-2 text-right font-bold ${p.unrealizedPnl >= 0 ? 'text-[#00E676]' : 'text-[#FF3B30]'}">${p.unrealizedPnl >= 0 ? '+' : ''}${fmtVND(p.unrealizedPnl)} (${fmtPct(p.unrealizedPct)})</td>
+                    <td class="py-1.5 px-2 text-right font-bold ${p.unrealizedPnl >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${p.unrealizedPnl >= 0 ? '+' : ''}${fmtVND(p.unrealizedPnl)} (${fmtPct(p.unrealizedPct)})</td>
                     <td class="py-1.5 px-2 text-right space-x-1 font-sans">
-                      <button type="button" onclick="setOrderSide('SELL'); pickPaperQuote('${escHtml(p.symbol)}', ${p.marketPrice}); document.getElementById('pt-ord-qty').value=${Math.max(100, p.sellableQty)}; updateOrderPreview();" class="px-2 py-0.5 rounded bg-[#E53935] text-white font-semibold">Bán nhanh</button>
-                      <button type="button" onclick="openSingleStock('${escHtml(p.symbol)}')" class="px-2 py-0.5 rounded bg-[#222633] text-[#F7941D] font-semibold">Phân tích AI</button>
+                      <button type="button" onclick="setOrderSide('SELL'); pickPaperQuote('${escHtml(p.symbol)}', ${p.marketPrice}); document.getElementById('pt-ord-qty').value=${Math.max(100, p.sellableQty)}; updateOrderPreview();" class="px-2 py-0.5 rounded bg-[#DC2626] text-white font-semibold hover:bg-red-700">Bán nhanh</button>
+                      <button type="button" onclick="openSingleStock('${escHtml(p.symbol)}')" class="px-2 py-0.5 rounded bg-orange-50 text-[#C2410C] border border-orange-200 font-semibold hover:bg-orange-100">Phân tích AI</button>
                     </td>
                   </tr>
-                `).join('') : '<tr><td colspan="9" class="py-6 text-center text-[#9CA3AF] font-sans">Danh mục hiện đang trống (100% tiền mặt).</td></tr>'}
+                `).join('') : '<tr><td colspan="9" class="py-6 text-center text-[#64748B] font-sans">Danh mục hiện đang trống (100% tiền mặt).</td></tr>'}
               </tbody>
             </table>
           </div>
         `;
       } else {
         const cfg = st.autoConfig || {};
+        const rt = st.autoRuntime || {};
         const logs = st.autoLogs || [];
+        const logBadgeCls = (act) => {
+          if (act === 'BUY' || act === 'FILL_PENDING') return 'bg-[#DCFCE7] text-[#16A34A]';
+          if (act === 'SELL' || act === 'ERROR') return 'bg-[#FEE2E2] text-[#DC2626]';
+          if (act === 'HOLD_CASH' || act === 'SELL_SKIP') return 'bg-amber-100 text-[#B45309]';
+          return 'bg-slate-100 text-[#475569]';
+        };
         box.innerHTML = `
+          <div class="mb-3 rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 ${cfg.enabled ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[#F8FAFC] border-[#E2E8F0]'}">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full ${cfg.enabled ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-400'}"></span>
+              <div>
+                <div class="text-xs font-extrabold ${cfg.enabled ? 'text-[#166534]' : 'text-[#334155]'}">
+                  ${cfg.enabled ? 'CHẾ ĐỘ AUTO-TRADE LIÊN TỤC ĐANG HOẠT ĐỘNG' : 'CHẾ ĐỘ AUTO-TRADE ĐANG TẠM DỪNG'}
+                </div>
+                <div class="text-[10.5px] text-[#475569] font-mono-num">
+                  Đã quét: <b>${rt.cyclesCompleted ?? 0}</b> chu kỳ • Lần cuối: <b>${escHtml(rt.lastCycleAt || cfg.lastRunAt || 'Chưa chạy')}</b>${rt.nextCycleAt ? ` • Kế tiếp: <b>${escHtml(rt.nextCycleAt)}</b>` : ''}
+                </div>
+              </div>
+            </div>
+            ${rt.lastDecisionSummary ? `<div class="text-[11px] font-medium text-[#334155]">${escHtml(rt.lastDecisionSummary)}</div>` : ''}
+          </div>
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-5 rounded-xl bg-[#131722] border border-[#2B3144] p-3 space-y-2.5">
+            <div class="lg:col-span-5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-sm text-white">Cấu hình Bot Auto-Trade AI</span>
-                <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                  <input id="pt-auto-enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''} class="accent-[#F7941D]" />
-                  <span class="font-bold ${cfg.enabled ? 'text-[#00E676]' : 'text-[#9CA3AF]'}">${cfg.enabled ? 'ĐANG BẬT' : 'TẮT'}</span>
+                <span class="font-bold text-sm text-[#0F172A]">Cấu hình Bot Auto-Trade AI</span>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg border ${cfg.enabled ? 'bg-[#DCFCE7] border-emerald-200' : 'bg-white border-[#CBD5E1]'}">
+                  <input id="pt-auto-enabled" type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="saveAutoTradeConfigUI()" class="accent-[#16A34A]" />
+                  <span class="font-bold ${cfg.enabled ? 'text-[#16A34A]' : 'text-[#475569]'}">${cfg.enabled ? 'ĐANG BẬT' : 'TẮT'}</span>
                 </label>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <div><label class="text-[10px] text-[#9CA3AF]">Tối đa % NAV / mã</label><input id="pt-auto-maxpct" type="number" value="${cfg.maxPosPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num" /></div>
-                <div><label class="text-[10px] text-[#9CA3AF]">Số mã nắm giữ tối đa</label><input id="pt-auto-maxpos" type="number" value="${cfg.maxPositions}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num" /></div>
-                <div><label class="text-[10px] text-[#9CA3AF]">Cắt lỗ tự động (%)</label><input id="pt-auto-sl" type="number" value="${cfg.stopLossPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num" /></div>
-                <div><label class="text-[10px] text-[#9CA3AF]">Chốt lời tự động (%)</label><input id="pt-auto-tp" type="number" value="${cfg.takeProfitPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Tối đa % NAV / mã</label><input id="pt-auto-maxpct" type="number" value="${cfg.maxPosPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Số mã nắm giữ tối đa</label><input id="pt-auto-maxpos" type="number" value="${cfg.maxPositions}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Cắt lỗ tự động (%)</label><input id="pt-auto-sl" type="number" value="${cfg.stopLossPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Chốt lời tự động (%)</label><input id="pt-auto-tp" type="number" value="${cfg.takeProfitPct}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
                 <div>
-                  <label class="text-[10px] text-[#9CA3AF]">Chiến lược</label>
-                  <select id="pt-auto-mode" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white">
+                  <label class="text-[10px] text-[#475569]">Chiến lược</label>
+                  <select id="pt-auto-mode" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A]">
                     <option value="best_indicator" ${cfg.strategyMode === 'best_indicator' ? 'selected' : ''}>Chỉ số tối ưu + Minervini</option>
                     <option value="consensus_ai" ${cfg.strategyMode === 'consensus_ai' ? 'selected' : ''}>Đồng thuận AI + Chỉ số</option>
                   </select>
                 </div>
-                <div><label class="text-[10px] text-[#9CA3AF]">Chu kỳ quét (phút)</label><input id="pt-auto-interval" type="number" value="${cfg.intervalMinutes}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num" /></div>
+                <div><label class="text-[10px] text-[#475569]">Chu kỳ quét (1–60 phút)</label><input id="pt-auto-interval" type="number" min="1" max="60" value="${cfg.intervalMinutes}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num" /></div>
               </div>
               <div>
-                <label class="text-[10px] text-[#9CA3AF]">Danh sách mã Bot theo dõi</label>
-                <input id="pt-auto-wl" type="text" value="${escHtml(cfg.watchlistCsv)}" class="w-full mt-0.5 px-2 py-1 rounded bg-[#1B1F2A] border border-[#2B3144] text-white font-mono-num uppercase" />
+                <label class="text-[10px] text-[#475569]">Danh sách mã Bot theo dõi</label>
+                <input id="pt-auto-wl" type="text" value="${escHtml(cfg.watchlistCsv)}" class="w-full mt-0.5 px-2 py-1 rounded bg-white border border-[#CBD5E1] text-[#0F172A] font-mono-num uppercase" />
               </div>
-              <div class="flex flex-wrap items-center gap-4 text-[11px]">
+              <div class="flex flex-wrap items-center gap-4 text-[11px] text-[#334155]">
                 <label class="inline-flex items-center gap-1.5"><input id="pt-auto-mguard" type="checkbox" ${cfg.marketGuard ? 'checked' : ''} class="accent-[#F7941D]" /><span>Khóa mua khi VN-Index Downtrend</span></label>
                 <label class="inline-flex items-center gap-1.5"><input id="pt-auto-t25" type="checkbox" ${cfg.enforceT25 ? 'checked' : ''} class="accent-[#F7941D]" /><span>Áp dụng T+2.5</span></label>
               </div>
               <div class="grid grid-cols-2 gap-2 pt-1">
-                <button type="button" onclick="saveAutoTradeConfigUI()" class="py-1.5 rounded-lg bg-[#222633] hover:bg-[#374151] text-white font-bold">Lưu cấu hình</button>
-                <button type="button" onclick="runAutoTradeNowUI()" class="py-1.5 rounded-lg bg-[#F7941D] hover:bg-amber-600 text-[#131722] font-bold">▶ Chạy Auto-Trade ngay</button>
+                <button type="button" onclick="saveAutoTradeConfigUI()" class="py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-sm">Lưu &amp; Áp dụng</button>
+                <button type="button" onclick="runAutoTradeNowUI()" class="py-1.5 rounded-lg bg-[#F7941D] hover:bg-amber-600 text-white font-bold shadow-sm">▶ Chạy 1 chu kỳ ngay</button>
               </div>
             </div>
 
-            <div class="lg:col-span-7 rounded-xl bg-[#131722] border border-[#2B3144] p-3">
+            <div class="lg:col-span-7 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
               <div class="flex items-center justify-between mb-2">
-                <span class="font-bold text-white">Nhật ký Bot Auto-Trade</span>
-                <span class="text-[10.5px] font-mono-num text-[#9CA3AF]">Lần chạy gần nhất: ${escHtml(cfg.lastRunAt || 'Chưa chạy')}</span>
+                <span class="font-bold text-[#0F172A]">Nhật ký Bot Auto-Trade (Tự động cập nhật)</span>
+                <span class="text-[10.5px] font-mono-num text-[#64748B]">Lần chạy gần nhất: ${escHtml(cfg.lastRunAt || 'Chưa chạy')}</span>
               </div>
               <div class="max-h-56 overflow-y-auto space-y-1.5">
                 ${logs.length ? logs.map(l => `
-                  <div class="px-2.5 py-1.5 rounded bg-[#1B1F2A] border border-[#2B3144] flex items-start justify-between gap-2 text-[11px]">
+                  <div class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E2E8F0] flex items-start justify-between gap-2 text-[11px]">
                     <div>
-                      <span class="font-bold ${l.action === 'BUY' ? 'text-[#00E676]' : (l.action === 'SELL' ? 'text-[#FF3B30]' : 'text-[#FACC15]')}">[${escHtml(l.action)}] ${escHtml(l.symbol)}</span>
-                      <span class="text-[#D1D5DB] ml-1">${escHtml(l.reason)}</span>
+                      <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${logBadgeCls(l.action)}">[${escHtml(l.action)}] ${escHtml(l.symbol)}</span>
+                      <span class="text-[#334155] ml-1">${escHtml(l.reason)}</span>
                     </div>
-                    <span class="font-mono-num text-[10px] text-[#9CA3AF] shrink-0">${escHtml(l.createdAt)}</span>
+                    <span class="font-mono-num text-[10px] text-[#64748B] shrink-0">${escHtml(l.createdAt)}</span>
                   </div>
-                `).join('') : '<div class="py-8 text-center text-[#9CA3AF]">Chưa có nhật ký Auto-Trade — bấm "Chạy Auto-Trade ngay" để Bot quét &amp; giao dịch thử.</div>'}
+                `).join('') : '<div class="py-8 text-center text-[#64748B]">Chưa có nhật ký Auto-Trade — bật công tắc hoặc bấm "Chạy 1 chu kỳ ngay".</div>'}
               </div>
             </div>
           </div>

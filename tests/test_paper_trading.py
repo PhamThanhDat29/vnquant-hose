@@ -12,10 +12,14 @@ from src.kronos_engine import forecast_single_stock, get_kronos_status
 from src.master_model import get_master_status
 from src.paper_trading import (
     cancel_paper_order,
+    get_auto_trade_runtime,
     get_paper_portfolio_state,
+    match_pending_orders,
     place_paper_order,
     reset_paper_account,
     run_auto_trade_cycle,
+    start_auto_trade_daemon,
+    stop_auto_trade_daemon,
     update_auto_trade_config,
 )
 
@@ -132,3 +136,63 @@ def test_cloud_lite_graceful_degradation(monkeypatch):
 
     c2_res = forecast_chronos2_stock(df, pred_len=10)
     assert c2_res["available"] is False
+
+
+def test_match_pending_limit_orders_executes_when_price_crosses(tmp_path: Path):
+    db = tmp_path / "pt_pending.sqlite3"
+    reset_paper_account(500_000_000.0, db_path=db)
+
+    q_init = _quote("FPT", 50_000.0)
+    pend = place_paper_order("FPT", "BUY", "LO", 48_500.0, 1_000, live_quote=q_init, db_path=db)
+    assert pend["status"] == "PENDING"
+
+    # Price drops to 48,000 -> pending BUY LO must fill at 48,000 with cash improvement refund
+    filled = match_pending_orders({"FPT": _quote("FPT", 48_000.0)}, db_path=db)
+    assert len(filled) == 1
+    assert filled[0]["action"] == "FILL_PENDING"
+    assert filled[0]["side"] == "BUY"
+
+    st = get_paper_portfolio_state(live_quotes={"FPT": _quote("FPT", 48_000.0)}, db_path=db)
+    assert len(st["openOrders"]) == 0
+    assert st["positions"][0]["totalQty"] == 1_000
+
+
+def test_auto_trade_continuous_daemon_runs_and_stops(tmp_path: Path):
+    import time
+
+    db = tmp_path / "pt_daemon.sqlite3"
+    reset_paper_account(500_000_000.0, db_path=db)
+    update_auto_trade_config(
+        {
+            "enabled": True,
+            "enforceT25": False,
+            "watchlistCsv": "FPT",
+            "marketGuard": True,
+        },
+        db_path=db,
+    )
+    df_up = _mock_df(240, slope=0.002, base=35_000.0)
+    vni_up = _mock_df(240, slope=0.001, base=1_200.0)
+
+    try:
+        start_auto_trade_daemon(
+            db_path=db,
+            interval_override_sec=0.15,
+            quote_map_override={"FPT": _quote("FPT", 45_000.0)},
+            ohlcv_loader_override=lambda sym: vni_up if sym == "VNINDEX" else df_up,
+        )
+        deadline = time.monotonic() + 5.0
+        rt = get_auto_trade_runtime()
+        while time.monotonic() < deadline and int(rt.get("cyclesCompleted", 0)) < 1:
+            time.sleep(0.1)
+            rt = get_auto_trade_runtime()
+
+        assert rt["workerRunning"] is True
+        assert int(rt["cyclesCompleted"]) >= 1
+        assert rt["lastCycleAt"] is not None
+        st = get_paper_portfolio_state(live_quotes={"FPT": _quote("FPT", 45_000.0)}, db_path=db)
+        assert st["autoRuntime"]["workerRunning"] is True
+        assert len(st["autoLogs"]) >= 1
+    finally:
+        stop_auto_trade_daemon(timeout=3.0)
+        assert get_auto_trade_runtime()["workerRunning"] is False

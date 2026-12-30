@@ -16,6 +16,7 @@ from src.adaptive_forecaster import forecast_adaptive_stock
 from src.data_loader import DEFAULT_VN100_UNIVERSE, VN_TZ, load_latest_ohlcv
 from src.growth_screener import analyze_stock_structure, evaluate_market_regime, round_hose_tick
 from src.indicator_optimizer import optimize_best_indicator_for_stock
+from src.reversal_signals import evaluate_reversal_convergence
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_PT_DB = BASE_DIR / "data_cache" / "paper_trading.sqlite3"
@@ -49,6 +50,32 @@ _PT_LOCK = threading.Lock()
 _BOARD_LOCK = threading.Lock()
 _BOARD_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _BOARD_TTL_SECONDS = 15.0
+
+_AUTO_CYCLE_LOCK = threading.Lock()
+_AUTO_RUNTIME_LOCK = threading.Lock()
+_AUTO_WAKE_EVENT = threading.Event()
+_AUTO_STOP_EVENT = threading.Event()
+_AUTO_THREAD: Optional[threading.Thread] = None
+_AUTO_RUNTIME: dict[str, Any] = {
+    "workerRunning": False,
+    "cycleInProgress": False,
+    "cyclesCompleted": 0,
+    "lastHeartbeatAt": None,
+    "lastCycleAt": None,
+    "nextCycleAt": None,
+    "lastDecisionSummary": None,
+    "lastError": None,
+}
+
+
+def get_auto_trade_runtime() -> dict[str, Any]:
+    with _AUTO_RUNTIME_LOCK:
+        return dict(_AUTO_RUNTIME)
+
+
+def _set_auto_runtime(**kwargs: Any) -> None:
+    with _AUTO_RUNTIME_LOCK:
+        _AUTO_RUNTIME.update(kwargs)
 
 
 def _now_str() -> str:
@@ -660,6 +687,9 @@ def update_auto_trade_config(
                 ),
             )
             conn.commit()
+    if not enabled:
+        _set_auto_runtime(nextCycleAt=None)
+    _AUTO_WAKE_EVENT.set()
     return get_paper_portfolio_state(db_path=db_path)["autoConfig"]
 
 
@@ -788,6 +818,7 @@ def get_paper_portfolio_state(
             "intervalMinutes": int(cfg_row["interval_minutes"]),
             "lastRunAt": cfg_row["last_run_at"],
         },
+        "autoRuntime": get_auto_trade_runtime(),
         "autoLogs": [
             {
                 "id": int(l["id"]),
@@ -809,7 +840,152 @@ def _append_auto_log(symbol: str, action: str, reason: str, order_id: Optional[i
                 "INSERT INTO pt_auto_logs (created_at, symbol, action, reason, order_id) VALUES (?, ?, ?, ?, ?)",
                 (_now_str(), symbol, action, reason, order_id),
             )
+            conn.execute(
+                "DELETE FROM pt_auto_logs WHERE id NOT IN (SELECT id FROM pt_auto_logs ORDER BY id DESC LIMIT 120)"
+            )
             conn.commit()
+
+
+def match_pending_orders(
+    live_quotes: dict[str, dict[str, Any]],
+    *,
+    db_path: Path | str = DEFAULT_PT_DB,
+) -> list[dict[str, Any]]:
+    """Fill PENDING limit orders when live market price crosses the limit price."""
+    init_paper_db(db_path)
+    if not live_quotes:
+        return []
+    today = _today_str()
+    avail_dt = (pd.Timestamp(today) + BDay(2)).strftime("%Y-%m-%d")
+    filled_actions: list[dict[str, Any]] = []
+
+    with _PT_LOCK:
+        with _connect(db_path) as conn:
+            pending_rows = conn.execute(
+                "SELECT * FROM pt_orders WHERE status = 'PENDING' ORDER BY id ASC"
+            ).fetchall()
+            if not pending_rows:
+                return []
+            cfg = conn.execute("SELECT enforce_t25 FROM pt_auto_config WHERE id = 1").fetchone()
+            enforce_t25 = bool(cfg["enforce_t25"]) if cfg else True
+
+            for ord_row in pending_rows:
+                oid = int(ord_row["id"])
+                sym = str(ord_row["symbol"]).upper()
+                side = str(ord_row["side"]).upper()
+                limit_px = float(ord_row["price"])
+                qty = int(ord_row["qty"])
+                q = live_quotes.get(sym)
+                if not q:
+                    continue
+                match_vnd = float(q["matchVnd"])
+
+                if side == "BUY" and match_vnd <= limit_px + 1e-6:
+                    res_upd = conn.execute(
+                        "UPDATE pt_orders SET status = 'FILLED', filled_price = ?, filled_qty = ?, fee = ? WHERE id = ? AND status = 'PENDING'",
+                        (match_vnd, qty, round(match_vnd * qty * FEE_BUY_RATE, 0), oid),
+                    )
+                    if res_upd.rowcount != 1:
+                        continue
+                    fee = round(match_vnd * qty * FEE_BUY_RATE, 0)
+                    actual_cost = match_vnd * qty + fee
+                    reserved_cost = limit_px * qty * (1.0 + FEE_BUY_RATE)
+                    refund = max(0.0, reserved_cost - actual_cost)
+
+                    acc = conn.execute("SELECT cash, total_fees FROM pt_account WHERE id = 1").fetchone()
+                    conn.execute(
+                        "UPDATE pt_account SET cash = ?, total_fees = ?, updated_at = ? WHERE id = 1",
+                        (float(acc["cash"]) + refund, float(acc["total_fees"]) + fee, _now_str()),
+                    )
+                    pos = conn.execute("SELECT * FROM pt_positions WHERE symbol = ?", (sym,)).fetchone()
+                    if pos:
+                        old_qty = int(pos["total_qty"])
+                        old_cost = float(pos["avg_cost"])
+                        new_qty = old_qty + qty
+                        new_avg = ((old_qty * old_cost) + actual_cost) / new_qty
+                        conn.execute(
+                            "UPDATE pt_positions SET total_qty = ?, avg_cost = ?, updated_at = ? WHERE symbol = ?",
+                            (new_qty, new_avg, _now_str(), sym),
+                        )
+                    else:
+                        conn.execute(
+                            "INSERT INTO pt_positions (symbol, total_qty, avg_cost, updated_at) VALUES (?, ?, ?, ?)",
+                            (sym, qty, actual_cost / qty, _now_str()),
+                        )
+                    conn.execute(
+                        "INSERT INTO pt_lots (symbol, buy_date, available_date, qty_remaining, buy_price) VALUES (?, ?, ?, ?, ?)",
+                        (sym, today, avail_dt, qty, match_vnd),
+                    )
+                    reason = f"Khớp lệnh chờ MUA {qty:,} {sym} @ {match_vnd:,.0f}đ"
+                    conn.execute(
+                        "INSERT INTO pt_auto_logs (created_at, symbol, action, reason, order_id) VALUES (?, ?, 'FILL_PENDING', ?, ?)",
+                        (_now_str(), sym, reason, oid),
+                    )
+                    filled_actions.append({"symbol": sym, "action": "FILL_PENDING", "side": "BUY", "qty": qty, "reason": reason})
+
+                elif side == "SELL" and match_vnd >= limit_px - 1e-6:
+                    pos = conn.execute("SELECT * FROM pt_positions WHERE symbol = ?", (sym,)).fetchone()
+                    if not pos or int(pos["total_qty"]) < qty:
+                        continue
+                    lots = conn.execute(
+                        "SELECT * FROM pt_lots WHERE symbol = ? AND qty_remaining > 0 ORDER BY id ASC",
+                        (sym,),
+                    ).fetchall()
+                    sellable = sum(int(l["qty_remaining"]) for l in lots if str(l["available_date"]) <= today) if enforce_t25 else int(pos["total_qty"])
+                    if sellable < qty:
+                        continue
+
+                    gross = match_vnd * qty
+                    fee = round(gross * FEE_SELL_RATE, 0)
+                    tax = round(gross * TAX_SELL_RATE, 0)
+                    res_upd = conn.execute(
+                        "UPDATE pt_orders SET status = 'FILLED', filled_price = ?, filled_qty = ?, fee = ?, tax = ? WHERE id = ? AND status = 'PENDING'",
+                        (match_vnd, qty, fee, tax, oid),
+                    )
+                    if res_upd.rowcount != 1:
+                        continue
+
+                    net_proceeds = gross - fee - tax
+                    avg_cost = float(pos["avg_cost"])
+                    pnl = net_proceeds - (avg_cost * qty)
+
+                    rem = qty
+                    for lot in lots:
+                        if rem <= 0:
+                            break
+                        if enforce_t25 and str(lot["available_date"]) > today:
+                            continue
+                        lot_q = int(lot["qty_remaining"])
+                        take = min(rem, lot_q)
+                        conn.execute(
+                            "UPDATE pt_lots SET qty_remaining = ? WHERE id = ?",
+                            (lot_q - take, int(lot["id"])),
+                        )
+                        rem -= take
+
+                    new_qty = int(pos["total_qty"]) - qty
+                    if new_qty <= 0:
+                        conn.execute("DELETE FROM pt_positions WHERE symbol = ?", (sym,))
+                    else:
+                        conn.execute(
+                            "UPDATE pt_positions SET total_qty = ?, updated_at = ? WHERE symbol = ?",
+                            (new_qty, _now_str(), sym),
+                        )
+
+                    acc = conn.execute("SELECT cash, realized_pnl, total_fees FROM pt_account WHERE id = 1").fetchone()
+                    conn.execute(
+                        "UPDATE pt_account SET cash = ?, realized_pnl = ?, total_fees = ?, updated_at = ? WHERE id = 1",
+                        (float(acc["cash"]) + net_proceeds, float(acc["realized_pnl"]) + pnl, float(acc["total_fees"]) + fee + tax, _now_str()),
+                    )
+                    reason = f"Khớp lệnh chờ BÁN {qty:,} {sym} @ {match_vnd:,.0f}đ"
+                    conn.execute(
+                        "INSERT INTO pt_auto_logs (created_at, symbol, action, reason, order_id) VALUES (?, ?, 'FILL_PENDING', ?, ?)",
+                        (_now_str(), sym, reason, oid),
+                    )
+                    filled_actions.append({"symbol": sym, "action": "FILL_PENDING", "side": "SELL", "qty": qty, "reason": reason})
+
+            conn.commit()
+    return filled_actions
 
 
 def run_auto_trade_cycle(
@@ -819,134 +995,242 @@ def run_auto_trade_cycle(
     quote_map_override: Optional[dict[str, dict[str, Any]]] = None,
     ohlcv_loader_override: Optional[Any] = None,
 ) -> dict[str, Any]:
-    """Run one deterministic Auto-Trade cycle (Exits/SL/TP first, then Market Guard + Entries)."""
-    state = get_paper_portfolio_state(live_quotes=quote_map_override, db_path=db_path)
-    cfg = state["autoConfig"]
-    watchlist = [s.strip().upper() for s in str(cfg["watchlistCsv"]).split(",") if s.strip()]
-    held_syms = [p["symbol"] for p in state["positions"]]
-    all_syms = sorted(set(held_syms) | set(watchlist))
+    """Run one deterministic Auto-Trade cycle (Pending match, Exits/SL/TP, Market Guard + Entries)."""
+    with _AUTO_CYCLE_LOCK:
+        _set_auto_runtime(cycleInProgress=True, lastHeartbeatAt=_now_str())
+        try:
+            state = get_paper_portfolio_state(live_quotes=quote_map_override, db_path=db_path)
+            cfg = state["autoConfig"]
+            watchlist = [s.strip().upper() for s in str(cfg["watchlistCsv"]).split(",") if s.strip()]
+            held_syms = [p["symbol"] for p in state["positions"]]
+            pending_syms = [o["symbol"] for o in state.get("openOrders", [])]
+            all_syms = sorted(set(held_syms) | set(watchlist) | set(pending_syms))
 
-    quotes = dict(quote_map_override or {})
-    if not quotes and all_syms:
-        board = fetch_vndirect_board(basket="CUSTOM", custom_symbols=all_syms, db_path=db_path, force_refresh=True)
-        for r in board.get("rows") or []:
-            quotes[r["symbol"]] = r
+            quotes = dict(quote_map_override or {})
+            if not quotes and all_syms:
+                board = fetch_vndirect_board(basket="CUSTOM", custom_symbols=all_syms, db_path=db_path, force_refresh=True)
+                for r in board.get("rows") or []:
+                    quotes[r["symbol"]] = r
 
-    def _load(sym: str) -> pd.DataFrame:
-        if ohlcv_loader_override is not None:
-            return ohlcv_loader_override(sym)
-        return load_latest_ohlcv(sym, cache_dir=cache_dir, force_refresh=False)
+            def _load(sym: str) -> pd.DataFrame:
+                if ohlcv_loader_override is not None:
+                    return ohlcv_loader_override(sym)
+                return load_latest_ohlcv(sym, cache_dir=cache_dir, force_refresh=False)
 
-    actions: list[dict[str, Any]] = []
-    sl_pct = float(cfg["stopLossPct"])
-    tp_pct = float(cfg["takeProfitPct"])
+            actions: list[dict[str, Any]] = match_pending_orders(quotes, db_path=db_path)
+            if actions:
+                state = get_paper_portfolio_state(live_quotes=quotes, db_path=db_path)
 
-    # Step A: Check Exits (SL, TP, Best Indicator BÁN)
-    for pos in state["positions"]:
-        sym = pos["symbol"]
-        sellable = int(pos["sellableQty"])
-        if sellable < 100:
-            continue
-        q = quotes.get(sym)
-        if not q:
-            continue
-        cur_px = float(q["matchVnd"])
-        avg_cost = float(pos["avgCost"])
-        pnl_pct = ((cur_px / avg_cost) - 1.0) * 100.0 if avg_cost > 0 else 0.0
+            sl_pct = float(cfg["stopLossPct"])
+            tp_pct = float(cfg["takeProfitPct"])
 
-        sell_reason = None
-        if pnl_pct <= -sl_pct:
-            sell_reason = f"Cắt lỗ tự động ({pnl_pct:+.2f}% <= -{sl_pct:.1f}%)"
-        elif pnl_pct >= tp_pct:
-            sell_reason = f"Chốt lời tự động ({pnl_pct:+.2f}% >= +{tp_pct:.1f}%)"
-        else:
-            try:
-                df = _load(sym)
-                bi = optimize_best_indicator_for_stock(df, symbol=sym)
-                best = (bi or {}).get("best") or {}
-                if best.get("currentSignal") == "BÁN / THOÁT":
-                    sell_reason = f"Chỉ số tối ưu {best.get('name')} phát tín hiệu BÁN / THOÁT"
-            except Exception:
-                pass
+            # Step A: Check Exits (SL, TP, Best Indicator BÁN, Reversal Bear Convergence)
+            for pos in state["positions"]:
+                sym = pos["symbol"]
+                sellable = int(pos["sellableQty"])
+                if sellable < 100:
+                    continue
+                q = quotes.get(sym)
+                if not q:
+                    continue
+                cur_px = float(q["matchVnd"])
+                avg_cost = float(pos["avgCost"])
+                pnl_pct = ((cur_px / avg_cost) - 1.0) * 100.0 if avg_cost > 0 else 0.0
 
-        if sell_reason:
-            try:
-                res = place_paper_order(
-                    sym, "SELL", "MP", cur_px, sellable,
-                    live_quote=q, source="AUTO_BOT", note=sell_reason, db_path=db_path,
-                )
-                _append_auto_log(sym, "SELL", sell_reason, res["orderId"], db_path)
-                actions.append({"symbol": sym, "action": "SELL", "reason": sell_reason, "qty": sellable})
-            except Exception as exc:
-                _append_auto_log(sym, "SELL_SKIP", f"Không thể bán {sym}: {exc}", None, db_path)
+                sell_reason = None
+                if pnl_pct <= -sl_pct:
+                    sell_reason = f"Cắt lỗ tự động ({pnl_pct:+.2f}% <= -{sl_pct:.1f}%)"
+                elif pnl_pct >= tp_pct:
+                    sell_reason = f"Chốt lời tự động ({pnl_pct:+.2f}% >= +{tp_pct:.1f}%)"
+                else:
+                    try:
+                        df = _load(sym)
+                        bi = optimize_best_indicator_for_stock(df, symbol=sym)
+                        best = (bi or {}).get("best") or {}
+                        if best.get("currentSignal") == "BÁN / THOÁT":
+                            sell_reason = f"Chỉ số tối ưu {best.get('name')} phát tín hiệu BÁN / THOÁT"
+                        elif pnl_pct > 0:
+                            rev = evaluate_reversal_convergence(df, is_index=False)
+                            if int(rev.get("bearCount", 0)) >= 5:
+                                sell_reason = f"Hội tụ {rev['bearCount']}/7 tín hiệu đảo chiều giảm — bảo toàn lợi nhuận"
+                    except Exception:
+                        pass
 
-    # Refresh state after exits
-    state = get_paper_portfolio_state(live_quotes=quotes, db_path=db_path)
-    held_set = {p["symbol"] for p in state["positions"]}
-
-    # Step B: Check Market Guard & Entries
-    try:
-        vni_df = _load("VNINDEX")
-        regime = evaluate_market_regime(vni_df)
-    except Exception:
-        vni_df = pd.DataFrame()
-        regime = {"code": "sideways", "label": "Giằng co"}
-
-    if cfg["marketGuard"] and regime.get("code") == "downtrend":
-        msg = f"Market Guard khóa mua mới: {regime.get('label', 'VN-Index suy giảm')}."
-        _append_auto_log("VNINDEX", "HOLD_CASH", msg, None, db_path)
-        actions.append({"symbol": "VNINDEX", "action": "HOLD_CASH", "reason": msg})
-    elif len(held_set) < int(cfg["maxPositions"]):
-        nav = float(state["account"]["nav"])
-        cash = float(state["account"]["cash"])
-        max_alloc = nav * (float(cfg["maxPosPct"]) / 100.0)
-
-        for sym in watchlist:
-            if len(held_set) >= int(cfg["maxPositions"]):
-                break
-            if sym in held_set:
-                continue
-            q = quotes.get(sym)
-            if not q:
-                continue
-            try:
-                df = _load(sym)
-                st = analyze_stock_structure(sym, df, vnindex_df=vni_df if not vni_df.empty else None)
-                bi = optimize_best_indicator_for_stock(df, symbol=sym)
-                best = (bi or {}).get("best") or {}
-                sig = best.get("currentSignal", "")
-                if st["minerviniPassed"] >= 5 and sig in {"MUA MỚI", "ĐANG GIỮ"}:
-                    if cfg["strategyMode"] == "consensus_ai":
-                        ad = forecast_adaptive_stock(df, vnindex_df=vni_df if not vni_df.empty else None, pred_len=15)
-                        if not ad.get("available") or float(ad.get("expectedPctFinal") or 0.0) < 1.0:
-                            continue
-                    px_vnd = float(q["matchVnd"])
-                    budget = min(cash, max_alloc)
-                    lots = int(budget // (100.0 * px_vnd * (1.0 + FEE_BUY_RATE)))
-                    if lots >= 1:
-                        qty = lots * 100
-                        reason = (
-                            f"Minervini {st['minerviniPassed']}/8 + {best.get('name')} ({sig}, LN 3N {best.get('totalReturnPct', 0):+.1f}%)"
-                        )
+                if sell_reason:
+                    try:
                         res = place_paper_order(
-                            sym, "BUY", "MP", px_vnd, qty,
-                            live_quote=q, source="AUTO_BOT", note=reason, db_path=db_path,
+                            sym, "SELL", "MP", cur_px, sellable,
+                            live_quote=q, source="AUTO_BOT", note=sell_reason, db_path=db_path,
                         )
-                        _append_auto_log(sym, "BUY", reason, res["orderId"], db_path)
-                        actions.append({"symbol": sym, "action": "BUY", "reason": reason, "qty": qty})
-                        held_set.add(sym)
-                        cash -= qty * px_vnd * (1.0 + FEE_BUY_RATE)
+                        _append_auto_log(sym, "SELL", sell_reason, res["orderId"], db_path)
+                        actions.append({"symbol": sym, "action": "SELL", "reason": sell_reason, "qty": sellable})
+                    except Exception as exc:
+                        _append_auto_log(sym, "SELL_SKIP", f"Không thể bán {sym}: {exc}", None, db_path)
+
+            # Refresh state after exits
+            state = get_paper_portfolio_state(live_quotes=quotes, db_path=db_path)
+            held_set = {p["symbol"] for p in state["positions"]}
+
+            # Step B: Check Market Guard & Entries
+            try:
+                vni_df = _load("VNINDEX")
+                regime = evaluate_market_regime(vni_df)
             except Exception:
-                continue
+                vni_df = pd.DataFrame()
+                regime = {"code": "sideways", "label": "Giằng co"}
 
-    with _PT_LOCK:
-        with _connect(db_path) as conn:
-            conn.execute("UPDATE pt_auto_config SET last_run_at = ? WHERE id = 1", (_now_str(),))
-            conn.commit()
+            if cfg["marketGuard"] and regime.get("code") == "downtrend":
+                msg = f"Market Guard khóa mua mới: {regime.get('label', 'VN-Index suy giảm')}."
+                _append_auto_log("VNINDEX", "HOLD_CASH", msg, None, db_path)
+                actions.append({"symbol": "VNINDEX", "action": "HOLD_CASH", "reason": msg})
+            elif len(held_set) < int(cfg["maxPositions"]):
+                nav = float(state["account"]["nav"])
+                cash = float(state["account"]["cash"])
+                max_alloc = nav * (float(cfg["maxPosPct"]) / 100.0)
 
-    return {
-        "ranAt": _now_str(),
-        "actionsCount": len(actions),
-        "actions": actions,
-        "state": get_paper_portfolio_state(live_quotes=quotes, db_path=db_path),
-    }
+                for sym in watchlist:
+                    if len(held_set) >= int(cfg["maxPositions"]):
+                        break
+                    if sym in held_set:
+                        continue
+                    q = quotes.get(sym)
+                    if not q:
+                        continue
+                    try:
+                        df = _load(sym)
+                        st = analyze_stock_structure(sym, df, vnindex_df=vni_df if not vni_df.empty else None)
+                        bi = optimize_best_indicator_for_stock(df, symbol=sym)
+                        best = (bi or {}).get("best") or {}
+                        sig = best.get("currentSignal", "")
+                        if st["minerviniPassed"] >= 5 and sig in {"MUA MỚI", "ĐANG GIỮ"}:
+                            if cfg["strategyMode"] == "consensus_ai":
+                                ad = forecast_adaptive_stock(df, vnindex_df=vni_df if not vni_df.empty else None, pred_len=15)
+                                if not ad.get("available") or float(ad.get("expectedPctFinal") or 0.0) < 1.0:
+                                    continue
+                            px_vnd = float(q["matchVnd"])
+                            budget = min(cash, max_alloc)
+                            lots = int(budget // (100.0 * px_vnd * (1.0 + FEE_BUY_RATE)))
+                            if lots >= 1:
+                                qty = lots * 100
+                                reason = (
+                                    f"Minervini {st['minerviniPassed']}/8 + {best.get('name')} ({sig}, LN 3N {best.get('totalReturnPct', 0):+.1f}%)"
+                                )
+                                res = place_paper_order(
+                                    sym, "BUY", "MP", px_vnd, qty,
+                                    live_quote=q, source="AUTO_BOT", note=reason, db_path=db_path,
+                                )
+                                _append_auto_log(sym, "BUY", reason, res["orderId"], db_path)
+                                actions.append({"symbol": sym, "action": "BUY", "reason": reason, "qty": qty})
+                                held_set.add(sym)
+                                cash -= qty * px_vnd * (1.0 + FEE_BUY_RATE)
+                    except Exception:
+                        continue
+
+            if not actions:
+                scan_msg = f"Đã quét {len(watchlist)} mã (VN-Index: {regime.get('label', 'Giằng co')}) — Chưa có điểm vào/thoát mới."
+                _append_auto_log("MARKET", "SCAN", scan_msg, None, db_path)
+                summary_txt = scan_msg
+            else:
+                summary_txt = f"{len(actions)} hành động: " + "; ".join(f"{a['action']} {a['symbol']}" for a in actions[:3])
+
+            ran_at = _now_str()
+            with _PT_LOCK:
+                with _connect(db_path) as conn:
+                    conn.execute("UPDATE pt_auto_config SET last_run_at = ? WHERE id = 1", (ran_at,))
+                    conn.commit()
+
+            with _AUTO_RUNTIME_LOCK:
+                _AUTO_RUNTIME["cyclesCompleted"] = int(_AUTO_RUNTIME.get("cyclesCompleted", 0)) + 1
+                _AUTO_RUNTIME["lastCycleAt"] = ran_at
+                _AUTO_RUNTIME["lastHeartbeatAt"] = ran_at
+                _AUTO_RUNTIME["lastDecisionSummary"] = summary_txt
+                _AUTO_RUNTIME["lastError"] = None
+
+            return {
+                "ranAt": ran_at,
+                "actionsCount": len(actions),
+                "actions": actions,
+                "state": get_paper_portfolio_state(live_quotes=quotes, db_path=db_path),
+            }
+        finally:
+            _set_auto_runtime(cycleInProgress=False)
+
+
+def start_auto_trade_daemon(
+    cache_dir: Path | str = BASE_DIR / "data_cache",
+    *,
+    db_path: Path | str = DEFAULT_PT_DB,
+    interval_override_sec: Optional[float] = None,
+    quote_map_override: Optional[dict[str, dict[str, Any]]] = None,
+    ohlcv_loader_override: Optional[Any] = None,
+) -> dict[str, Any]:
+    """Start persistent background worker that runs Auto-Trade continuously whenever enabled=1."""
+    global _AUTO_THREAD
+    init_paper_db(db_path)
+    if _AUTO_THREAD is not None and _AUTO_THREAD.is_alive():
+        return get_auto_trade_runtime()
+
+    _AUTO_STOP_EVENT.clear()
+    _AUTO_WAKE_EVENT.clear()
+    _set_auto_runtime(
+        workerRunning=True,
+        cyclesCompleted=0,
+        lastCycleAt=None,
+        nextCycleAt=None,
+        lastDecisionSummary=None,
+        lastError=None,
+        lastHeartbeatAt=_now_str(),
+    )
+
+    def _loop() -> None:
+        while not _AUTO_STOP_EVENT.is_set():
+            try:
+                with _PT_LOCK:
+                    with _connect(db_path) as conn:
+                        cfg = conn.execute("SELECT enabled, interval_minutes FROM pt_auto_config WHERE id = 1").fetchone()
+                enabled = bool(cfg["enabled"]) if cfg else False
+                interval_min = max(1, min(60, int(cfg["interval_minutes"]))) if cfg else 5
+                _set_auto_runtime(lastHeartbeatAt=_now_str())
+
+                if not enabled:
+                    _set_auto_runtime(nextCycleAt=None)
+                    _AUTO_WAKE_EVENT.wait(timeout=3.0)
+                    _AUTO_WAKE_EVENT.clear()
+                    continue
+
+                run_auto_trade_cycle(
+                    cache_dir,
+                    db_path=db_path,
+                    quote_map_override=quote_map_override,
+                    ohlcv_loader_override=ohlcv_loader_override,
+                )
+                wait_sec = float(interval_override_sec) if interval_override_sec is not None else max(30.0, float(interval_min) * 60.0)
+                next_ts = (pd.Timestamp.now(tz=VN_TZ) + pd.Timedelta(seconds=wait_sec)).strftime("%Y-%m-%d %H:%M:%S")
+                _set_auto_runtime(nextCycleAt=next_ts)
+                _AUTO_WAKE_EVENT.wait(timeout=wait_sec)
+                _AUTO_WAKE_EVENT.clear()
+            except Exception as exc:
+                err_txt = str(exc)
+                _set_auto_runtime(lastError=err_txt, lastHeartbeatAt=_now_str())
+                try:
+                    _append_auto_log("BOT", "ERROR", f"Lỗi chu kỳ Auto-Trade: {err_txt}", None, db_path)
+                except Exception:
+                    pass
+                _AUTO_WAKE_EVENT.wait(timeout=10.0)
+                _AUTO_WAKE_EVENT.clear()
+
+        _set_auto_runtime(workerRunning=False, nextCycleAt=None)
+
+    _AUTO_THREAD = threading.Thread(target=_loop, name="vnquant-auto-trade-daemon", daemon=True)
+    _AUTO_THREAD.start()
+    return get_auto_trade_runtime()
+
+
+def stop_auto_trade_daemon(timeout: float = 3.0) -> None:
+    global _AUTO_THREAD
+    _AUTO_STOP_EVENT.set()
+    _AUTO_WAKE_EVENT.set()
+    if _AUTO_THREAD is not None and _AUTO_THREAD.is_alive():
+        _AUTO_THREAD.join(timeout=timeout)
+    _AUTO_THREAD = None
+    _set_auto_runtime(workerRunning=False, cycleInProgress=False, nextCycleAt=None)

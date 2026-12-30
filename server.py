@@ -58,6 +58,7 @@ from src.paper_trading import (
     place_paper_order,
     reset_paper_account,
     run_auto_trade_cycle,
+    start_auto_trade_daemon,
     update_auto_trade_config,
 )
 from src.replay_engine import run_historical_replay
@@ -97,6 +98,7 @@ def _invalidate_all_caches() -> None:
 @app.on_event("startup")
 def _startup_auto_learner():
     start_auto_learner_scheduler(CACHE_DIR, on_cache_invalidate=_invalidate_all_caches)
+    start_auto_trade_daemon(CACHE_DIR)
 
 
 @app.get("/health")
