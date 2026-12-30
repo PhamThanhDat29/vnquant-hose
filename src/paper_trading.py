@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 import sqlite3
 import threading
 import time
@@ -16,10 +18,17 @@ from src.adaptive_forecaster import forecast_adaptive_stock
 from src.data_loader import DEFAULT_VN100_UNIVERSE, VN_TZ, load_latest_ohlcv
 from src.growth_screener import analyze_stock_structure, evaluate_market_regime, round_hose_tick
 from src.indicator_optimizer import optimize_best_indicator_for_stock
+from src.paper_sync import (
+    get_cloud_sync_status,
+    is_cloud_sync_configured,
+    pull_cloud_snapshot,
+    push_cloud_snapshot,
+)
 from src.reversal_signals import evaluate_reversal_convergence
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_PT_DB = BASE_DIR / "data_cache" / "paper_trading.sqlite3"
+DEFAULT_PT_SNAPSHOT = BASE_DIR / "data_cache" / "paper_trading_snapshot.json"
 
 FEE_BUY_RATE = 0.0015
 FEE_SELL_RATE = 0.0015
@@ -91,7 +100,255 @@ def _connect(db_path: Path | str = DEFAULT_PT_DB) -> sqlite3.Connection:
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(p), timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=FULL;")
     return conn
+
+
+def _snapshot_path_for(db_path: Path | str) -> Path:
+    p = Path(db_path)
+    return p.with_name(f"{p.stem}_snapshot.json")
+
+
+def _bump_revision_conn(conn: sqlite3.Connection) -> int:
+    conn.execute(
+        "UPDATE pt_account SET state_revision = COALESCE(state_revision, 0) + 1 WHERE id = 1"
+    )
+    row = conn.execute("SELECT state_revision FROM pt_account WHERE id = 1").fetchone()
+    return int(row["state_revision"]) if row else 1
+
+
+def _is_default_db(db_path: Path | str) -> bool:
+    try:
+        return Path(db_path).resolve() == DEFAULT_PT_DB.resolve()
+    except Exception:
+        return False
+
+
+def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
+    acc = conn.execute("SELECT * FROM pt_account WHERE id = 1").fetchone()
+    pos_rows = conn.execute("SELECT * FROM pt_positions ORDER BY symbol ASC").fetchall()
+    lot_rows = conn.execute("SELECT * FROM pt_lots ORDER BY id ASC").fetchall()
+    ord_rows = conn.execute("SELECT * FROM pt_orders ORDER BY id ASC").fetchall()
+    cfg_row = conn.execute("SELECT * FROM pt_auto_config WHERE id = 1").fetchone()
+    log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 200").fetchall()
+
+    rev = int(acc["state_revision"]) if acc and "state_revision" in acc.keys() else 0
+    return {
+        "schemaVersion": 1,
+        "stateRevision": rev,
+        "updatedAt": acc["updated_at"] if acc else _now_str(),
+        "account": {
+            "initialCash": float(acc["initial_cash"]) if acc else DEFAULT_INITIAL_CASH,
+            "cash": float(acc["cash"]) if acc else DEFAULT_INITIAL_CASH,
+            "realizedPnl": float(acc["realized_pnl"]) if acc else 0.0,
+            "totalFees": float(acc["total_fees"]) if acc else 0.0,
+            "updatedAt": acc["updated_at"] if acc else _now_str(),
+            "stateRevision": rev,
+        },
+        "positions": [
+            {
+                "symbol": str(r["symbol"]).upper(),
+                "totalQty": int(r["total_qty"]),
+                "avgCost": float(r["avg_cost"]),
+                "updatedAt": r["updated_at"],
+            }
+            for r in pos_rows
+        ],
+        "lots": [
+            {
+                "id": int(r["id"]),
+                "symbol": str(r["symbol"]).upper(),
+                "buyDate": r["buy_date"],
+                "availableDate": r["available_date"],
+                "qtyRemaining": int(r["qty_remaining"]),
+                "buyPrice": float(r["buy_price"]),
+            }
+            for r in lot_rows
+        ],
+        "orders": [
+            {
+                "id": int(r["id"]),
+                "createdAt": r["created_at"],
+                "symbol": str(r["symbol"]).upper(),
+                "side": r["side"],
+                "orderType": r["order_type"],
+                "price": float(r["price"]),
+                "qty": int(r["qty"]),
+                "filledPrice": float(r["filled_price"]) if r["filled_price"] is not None else None,
+                "filledQty": int(r["filled_qty"]),
+                "fee": float(r["fee"]),
+                "tax": float(r["tax"]),
+                "status": r["status"],
+                "source": r["source"],
+                "note": r["note"] or "",
+            }
+            for r in ord_rows
+        ],
+        "autoConfig": {
+            "enabled": bool(cfg_row["enabled"]) if cfg_row else False,
+            "maxPosPct": float(cfg_row["max_pos_pct"]) if cfg_row else 20.0,
+            "maxPositions": int(cfg_row["max_positions"]) if cfg_row else 5,
+            "stopLossPct": float(cfg_row["stop_loss_pct"]) if cfg_row else 7.0,
+            "takeProfitPct": float(cfg_row["take_profit_pct"]) if cfg_row else 15.0,
+            "strategyMode": cfg_row["strategy_mode"] if cfg_row else "best_indicator",
+            "marketGuard": bool(cfg_row["market_guard"]) if cfg_row else True,
+            "enforceT25": bool(cfg_row["enforce_t25"]) if cfg_row else True,
+            "watchlistCsv": cfg_row["watchlist_csv"] if cfg_row else "FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI",
+            "intervalMinutes": int(cfg_row["interval_minutes"]) if cfg_row else 5,
+            "lastRunAt": cfg_row["last_run_at"] if cfg_row else None,
+        },
+        "autoLogs": [
+            {
+                "id": int(r["id"]),
+                "createdAt": r["created_at"],
+                "symbol": r["symbol"],
+                "action": r["action"],
+                "reason": r["reason"],
+                "orderId": r["order_id"],
+            }
+            for r in reversed(log_rows)
+        ],
+    }
+
+
+def _write_snapshot_atomic(snapshot: dict[str, Any], db_path: Path | str) -> None:
+    snap_path = _snapshot_path_for(db_path)
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = snap_path.with_suffix(".tmp")
+    tmp_path.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(str(tmp_path), str(snap_path))
+
+
+def export_paper_snapshot(*, db_path: Path | str = DEFAULT_PT_DB) -> dict[str, Any]:
+    init_paper_db(db_path)
+    with _PT_LOCK:
+        with _connect(db_path) as conn:
+            return _export_snapshot_conn(conn)
+
+
+def _persist_snapshot_after_write(db_path: Path | str, *, push_cloud: bool = True) -> dict[str, Any]:
+    with _PT_LOCK:
+        with _connect(db_path) as conn:
+            snap = _export_snapshot_conn(conn)
+    try:
+        _write_snapshot_atomic(snap, db_path)
+    except Exception:
+        pass
+    if push_cloud and _is_default_db(db_path) and is_cloud_sync_configured():
+        try:
+            push_cloud_snapshot(snap)
+        except Exception:
+            pass
+    return snap
+
+
+def _apply_snapshot_conn(conn: sqlite3.Connection, snapshot: dict[str, Any], target_rev: int) -> None:
+    acc = snapshot.get("account") or {}
+    updated_at = str(acc.get("updatedAt") or snapshot.get("updatedAt") or _now_str())
+    conn.execute("DELETE FROM pt_positions")
+    conn.execute("DELETE FROM pt_lots")
+    conn.execute("DELETE FROM pt_orders")
+    conn.execute("DELETE FROM pt_auto_logs")
+    conn.execute(
+        """
+        UPDATE pt_account
+        SET initial_cash = ?, cash = ?, realized_pnl = ?, total_fees = ?, updated_at = ?, state_revision = ?
+        WHERE id = 1
+        """,
+        (
+            float(acc.get("initialCash", DEFAULT_INITIAL_CASH)),
+            float(acc.get("cash", DEFAULT_INITIAL_CASH)),
+            float(acc.get("realizedPnl", 0.0)),
+            float(acc.get("totalFees", 0.0)),
+            updated_at,
+            int(target_rev),
+        ),
+    )
+
+    for p in snapshot.get("positions") or []:
+        conn.execute(
+            "INSERT INTO pt_positions (symbol, total_qty, avg_cost, updated_at) VALUES (?, ?, ?, ?)",
+            (
+                str(p["symbol"]).upper(),
+                int(p["totalQty"]),
+                float(p["avgCost"]),
+                str(p.get("updatedAt") or updated_at),
+            ),
+        )
+
+    for lot in snapshot.get("lots") or []:
+        conn.execute(
+            "INSERT INTO pt_lots (symbol, buy_date, available_date, qty_remaining, buy_price) VALUES (?, ?, ?, ?, ?)",
+            (
+                str(lot["symbol"]).upper(),
+                str(lot["buyDate"]),
+                str(lot["availableDate"]),
+                int(lot["qtyRemaining"]),
+                float(lot["buyPrice"]),
+            ),
+        )
+
+    for o in snapshot.get("orders") or []:
+        conn.execute(
+            """
+            INSERT INTO pt_orders (id, created_at, symbol, side, order_type, price, qty, filled_price, filled_qty, fee, tax, status, source, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                int(o["id"]) if o.get("id") is not None else None,
+                str(o["createdAt"]),
+                str(o["symbol"]).upper(),
+                str(o["side"]).upper(),
+                str(o.get("orderType") or "LO").upper(),
+                float(o["price"]),
+                int(o["qty"]),
+                float(o["filledPrice"]) if o.get("filledPrice") is not None else None,
+                int(o.get("filledQty", 0)),
+                float(o.get("fee", 0.0)),
+                float(o.get("tax", 0.0)),
+                str(o["status"]).upper(),
+                str(o.get("source") or "MANUAL"),
+                str(o.get("note") or ""),
+            ),
+        )
+
+    cfg = snapshot.get("autoConfig") or {}
+    if cfg:
+        conn.execute(
+            """
+            UPDATE pt_auto_config SET
+                enabled = ?, max_pos_pct = ?, max_positions = ?,
+                stop_loss_pct = ?, take_profit_pct = ?, strategy_mode = ?,
+                market_guard = ?, enforce_t25 = ?, watchlist_csv = ?, interval_minutes = ?, last_run_at = ?
+            WHERE id = 1
+            """,
+            (
+                int(bool(cfg.get("enabled", False))),
+                float(cfg.get("maxPosPct", 20.0)),
+                int(cfg.get("maxPositions", 5)),
+                float(cfg.get("stopLossPct", 7.0)),
+                float(cfg.get("takeProfitPct", 15.0)),
+                str(cfg.get("strategyMode") or "best_indicator"),
+                int(bool(cfg.get("marketGuard", True))),
+                int(bool(cfg.get("enforceT25", True))),
+                str(cfg.get("watchlistCsv") or "FPT,VCB,HPG,MWG,SSI,TCB,MBB,ACB,CTG,VCI").upper(),
+                int(cfg.get("intervalMinutes", 5)),
+                cfg.get("lastRunAt"),
+            ),
+        )
+
+    for lg in snapshot.get("autoLogs") or []:
+        conn.execute(
+            "INSERT INTO pt_auto_logs (created_at, symbol, action, reason, order_id) VALUES (?, ?, ?, ?, ?)",
+            (
+                str(lg["createdAt"]),
+                str(lg["symbol"]).upper(),
+                str(lg["action"]).upper(),
+                str(lg["reason"]),
+                int(lg["orderId"]) if lg.get("orderId") is not None else None,
+            ),
+        )
 
 
 def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
@@ -105,10 +362,14 @@ def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
                     cash REAL NOT NULL,
                     realized_pnl REAL NOT NULL DEFAULT 0.0,
                     total_fees REAL NOT NULL DEFAULT 0.0,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    state_revision INTEGER NOT NULL DEFAULT 0
                 )
                 """
             )
+            cols = {str(r["name"]) for r in conn.execute("PRAGMA table_info(pt_account)").fetchall()}
+            if "state_revision" not in cols:
+                conn.execute("ALTER TABLE pt_account ADD COLUMN state_revision INTEGER NOT NULL DEFAULT 0")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS pt_positions (
@@ -181,15 +442,32 @@ def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
                 )
                 """
             )
-            acc = conn.execute("SELECT id FROM pt_account WHERE id = 1").fetchone()
+            acc = conn.execute("SELECT id, state_revision FROM pt_account WHERE id = 1").fetchone()
             if acc is None:
                 conn.execute(
-                    "INSERT INTO pt_account (id, initial_cash, cash, realized_pnl, total_fees, updated_at) VALUES (1, ?, ?, 0.0, 0.0, ?)",
+                    "INSERT INTO pt_account (id, initial_cash, cash, realized_pnl, total_fees, updated_at, state_revision) VALUES (1, ?, ?, 0.0, 0.0, ?, 0)",
                     (DEFAULT_INITIAL_CASH, DEFAULT_INITIAL_CASH, _now_str()),
                 )
+                local_rev = 0
+            else:
+                local_rev = int(acc["state_revision"] or 0)
             cfg = conn.execute("SELECT id FROM pt_auto_config WHERE id = 1").fetchone()
             if cfg is None:
                 conn.execute("INSERT INTO pt_auto_config (id) VALUES (1)")
+
+            # Auto-recover from sibling mirror JSON if SQLite was recreated empty
+            ord_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM pt_orders").fetchone()["c"])
+            pos_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM pt_positions").fetchone()["c"])
+            snap_file = _snapshot_path_for(db_path)
+            if local_rev == 0 and ord_cnt == 0 and pos_cnt == 0 and snap_file.is_file():
+                try:
+                    snap_data = json.loads(snap_file.read_text(encoding="utf-8"))
+                    inc_rev = int(snap_data.get("stateRevision") or (snap_data.get("account") or {}).get("stateRevision") or 0)
+                    if inc_rev > 0 or (snap_data.get("orders") or []) or (snap_data.get("positions") or []):
+                        _apply_snapshot_conn(conn, snap_data, max(1, inc_rev))
+                except Exception:
+                    pass
+
             conn.commit()
 
 
@@ -434,7 +712,9 @@ def reset_paper_account(
                 "UPDATE pt_account SET initial_cash = ?, cash = ?, realized_pnl = 0.0, total_fees = 0.0, updated_at = ? WHERE id = 1",
                 (cap, cap, _now_str()),
             )
+            _bump_revision_conn(conn)
             conn.commit()
+    _persist_snapshot_after_write(db_path)
     return get_paper_portfolio_state(db_path=db_path)
 
 
@@ -623,7 +903,9 @@ def place_paper_order(
                     )
                 order_id = int(cur.lastrowid)
 
+            _bump_revision_conn(conn)
             conn.commit()
+    _persist_snapshot_after_write(db_path)
     return {"orderId": order_id, "status": "FILLED" if exec_immediately else "PENDING", "symbol": sym, "side": s_side, "qty": q_int}
 
 
@@ -646,7 +928,9 @@ def cancel_paper_order(order_id: int, *, db_path: Path | str = DEFAULT_PT_DB) ->
                 )
 
             conn.execute("UPDATE pt_orders SET status = 'CANCELLED' WHERE id = ?", (int(order_id),))
+            _bump_revision_conn(conn)
             conn.commit()
+    _persist_snapshot_after_write(db_path)
     return {"orderId": int(order_id), "status": "CANCELLED"}
 
 
@@ -686,28 +970,100 @@ def update_auto_trade_config(
                     market_guard, enforce_t25, watchlist_csv, interval_min,
                 ),
             )
+            _bump_revision_conn(conn)
             conn.commit()
+    _persist_snapshot_after_write(db_path)
     if not enabled:
         _set_auto_runtime(nextCycleAt=None)
     _AUTO_WAKE_EVENT.set()
     return get_paper_portfolio_state(db_path=db_path)["autoConfig"]
 
 
+def import_paper_snapshot(
+    snapshot: dict[str, Any],
+    *,
+    db_path: Path | str = DEFAULT_PT_DB,
+    force: bool = False,
+    push_cloud: bool = True,
+) -> dict[str, Any]:
+    """Validate and transactionally restore a Paper Trading snapshot."""
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("account"), dict):
+        raise ValueError("Snapshot không hợp lệ (thiếu thông tin account).")
+    init_paper_db(db_path)
+    inc_rev = int(snapshot.get("stateRevision") or snapshot["account"].get("stateRevision") or 0)
+
+    with _PT_LOCK:
+        with _connect(db_path) as conn:
+            acc = conn.execute("SELECT state_revision FROM pt_account WHERE id = 1").fetchone()
+            local_rev = int(acc["state_revision"] or 0) if acc else 0
+            ord_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM pt_orders").fetchone()["c"])
+            pos_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM pt_positions").fetchone()["c"])
+
+            if not force:
+                if inc_rev < local_rev:
+                    return {
+                        "applied": False,
+                        "reason": "Dữ liệu hiện tại trên server mới hơn bản sao lưu.",
+                        "localRevision": local_rev,
+                        "incomingRevision": inc_rev,
+                    }
+                if inc_rev == local_rev and (ord_cnt > 0 or pos_cnt > 0 or local_rev > 0):
+                    return {
+                        "applied": False,
+                        "reason": "Dữ liệu đã đồng bộ ở cùng phiên bản.",
+                        "localRevision": local_rev,
+                        "incomingRevision": inc_rev,
+                    }
+
+            target_rev = max(inc_rev, local_rev + 1) if force else max(1, inc_rev)
+            _apply_snapshot_conn(conn, snapshot, target_rev)
+            conn.commit()
+
+    _persist_snapshot_after_write(db_path, push_cloud=push_cloud)
+    _AUTO_WAKE_EVENT.set()
+    return {
+        "applied": True,
+        "stateRevision": target_rev,
+        "state": get_paper_portfolio_state(db_path=db_path, skip_cloud_pull=True),
+    }
+
+
+def sync_from_cloud_if_newer(
+    *,
+    db_path: Path | str = DEFAULT_PT_DB,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Pull remote cloud snapshot and apply it if newer than local DB."""
+    if not is_cloud_sync_configured():
+        return {"synced": False, "reason": "Cloud sync chưa được cấu hình."}
+    remote = pull_cloud_snapshot(force=force)
+    if not remote:
+        return {"synced": False, "reason": "Không có bản sao lưu mới trên Cloud."}
+    res = import_paper_snapshot(remote, db_path=db_path, force=False, push_cloud=False)
+    return {"synced": bool(res.get("applied")), **res}
+
+
 def get_paper_portfolio_state(
     live_quotes: Optional[dict[str, dict[str, Any]]] = None,
     *,
     db_path: Path | str = DEFAULT_PT_DB,
+    skip_cloud_pull: bool = False,
 ) -> dict[str, Any]:
     init_paper_db(db_path)
+    if not skip_cloud_pull and _is_default_db(db_path) and is_cloud_sync_configured():
+        try:
+            sync_from_cloud_if_newer(db_path=db_path, force=False)
+        except Exception:
+            pass
     today = _today_str()
     with _PT_LOCK:
         with _connect(db_path) as conn:
             acc = conn.execute("SELECT * FROM pt_account WHERE id = 1").fetchone()
             pos_rows = conn.execute("SELECT * FROM pt_positions ORDER BY symbol ASC").fetchall()
             lot_rows = conn.execute("SELECT * FROM pt_lots WHERE qty_remaining > 0").fetchall()
-            ord_rows = conn.execute("SELECT * FROM pt_orders ORDER BY id DESC LIMIT 40").fetchall()
+            ord_rows = conn.execute("SELECT * FROM pt_orders ORDER BY id DESC LIMIT 100").fetchall()
             cfg_row = conn.execute("SELECT * FROM pt_auto_config WHERE id = 1").fetchone()
-            log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 25").fetchall()
+            log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 40").fetchall()
 
     held_syms = [str(r["symbol"]).upper() for r in pos_rows]
     quotes_map = dict(live_quotes or {})
@@ -790,6 +1146,8 @@ def get_paper_portfolio_state(
     ]
 
     return {
+        "stateRevision": int(acc["state_revision"] or 0),
+        "syncStatus": get_cloud_sync_status(),
         "account": {
             "initialCash": round(initial_cash, 0),
             "cash": round(cash, 0),
@@ -985,6 +1343,12 @@ def match_pending_orders(
                     filled_actions.append({"symbol": sym, "action": "FILL_PENDING", "side": "SELL", "qty": qty, "reason": reason})
 
             conn.commit()
+    if filled_actions:
+        with _PT_LOCK:
+            with _connect(db_path) as conn:
+                _bump_revision_conn(conn)
+                conn.commit()
+        _persist_snapshot_after_write(db_path)
     return filled_actions
 
 
@@ -1137,7 +1501,9 @@ def run_auto_trade_cycle(
             with _PT_LOCK:
                 with _connect(db_path) as conn:
                     conn.execute("UPDATE pt_auto_config SET last_run_at = ? WHERE id = 1", (ran_at,))
+                    _bump_revision_conn(conn)
                     conn.commit()
+            _persist_snapshot_after_write(db_path)
 
             with _AUTO_RUNTIME_LOCK:
                 _AUTO_RUNTIME["cyclesCompleted"] = int(_AUTO_RUNTIME.get("cyclesCompleted", 0)) + 1
@@ -1167,6 +1533,11 @@ def start_auto_trade_daemon(
     """Start persistent background worker that runs Auto-Trade continuously whenever enabled=1."""
     global _AUTO_THREAD
     init_paper_db(db_path)
+    if _is_default_db(db_path) and is_cloud_sync_configured():
+        try:
+            sync_from_cloud_if_newer(db_path=db_path, force=True)
+        except Exception:
+            pass
     if _AUTO_THREAD is not None and _AUTO_THREAD.is_alive():
         return get_auto_trade_runtime()
 

@@ -51,16 +51,26 @@ from src.learning_ledger import (
 )
 from src.market_sector_analysis import _OVERVIEW_CACHE, _OVERVIEW_LOCK, get_market_and_sectors_analysis
 from src.master_model import get_master_status, predict_master_vn100_rankings
+from src.paper_sync import (
+    fetch_peer_snapshot,
+    get_cloud_sync_status,
+    load_dotenv_if_present,
+)
 from src.paper_trading import (
     cancel_paper_order,
+    export_paper_snapshot,
     fetch_vndirect_board,
     get_paper_portfolio_state,
+    import_paper_snapshot,
     place_paper_order,
     reset_paper_account,
     run_auto_trade_cycle,
     start_auto_trade_daemon,
+    sync_from_cloud_if_newer,
     update_auto_trade_config,
 )
+
+load_dotenv_if_present(Path(__file__).resolve().parent / ".env")
 from src.replay_engine import run_historical_replay
 from src.stock_fundamentals import (
     get_stock_fundamental_and_market_context,
@@ -658,3 +668,47 @@ def api_paper_auto_config(req: PaperAutoConfigReq):
 @app.post("/api/paper/auto/run")
 def api_paper_auto_run():
     return run_auto_trade_cycle(CACHE_DIR)
+
+
+class PaperSnapshotRestoreReq(BaseModel):
+    snapshot: dict[str, Any]
+    force: bool = False
+
+
+class PaperPeerPullReq(BaseModel):
+    sourceUrl: str
+    force: bool = False
+
+
+@app.get("/api/paper/snapshot")
+def api_paper_snapshot():
+    return export_paper_snapshot()
+
+
+@app.post("/api/paper/snapshot/restore")
+def api_paper_snapshot_restore(req: PaperSnapshotRestoreReq):
+    try:
+        return import_paper_snapshot(req.snapshot, force=req.force)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/paper/sync/pull-from-url")
+def api_paper_sync_pull_from_url(req: PaperPeerPullReq):
+    try:
+        snap = fetch_peer_snapshot(req.sourceUrl)
+        return import_paper_snapshot(snap, force=req.force)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Lỗi đồng bộ từ link nguồn: {exc}") from exc
+
+
+@app.post("/api/paper/sync/cloud")
+def api_paper_sync_cloud():
+    res = sync_from_cloud_if_newer(force=True)
+    return {
+        "sync": res,
+        "syncStatus": get_cloud_sync_status(),
+        "state": get_paper_portfolio_state(skip_cloud_pull=True),
+    }

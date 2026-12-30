@@ -510,6 +510,10 @@
             class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#475569] border border-[#E2E8F0] hover:border-[#F7941D] transition">
             ● Auto-Trade: Tắt
           </button>
+          <button type="button" id="pt-sync-badge" onclick="setPaperDockTab('sync')"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 hover:border-[#2563EB] transition">
+            💾 Lưu tự động
+          </button>
         </div>
         <div id="pt-indices-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full xl:w-auto"></div>
       </div>
@@ -662,6 +666,7 @@
           <button type="button" onclick="setPaperDockTab('portfolio')" data-dock="portfolio" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Danh mục nắm giữ</button>
           <button type="button" onclick="setPaperDockTab('autotrade')" data-dock="autotrade" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">🤖 Auto-Trade AI</button>
           <button type="button" onclick="setPaperDockTab('history')" data-dock="history" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Lịch sử khớp lệnh</button>
+          <button type="button" onclick="setPaperDockTab('sync')" data-dock="sync" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">☁ Sao lưu &amp; Đồng bộ</button>
         </div>
         <div id="pt-dock-content" class="p-3 sm:p-4 text-xs"></div>
       </div>
@@ -2618,13 +2623,61 @@
       }
     }
 
+    const PT_STORAGE_KEY = 'vnquant_paper_snapshot_v1';
+
+    async function savePaperSnapshotToBrowser() {
+      try {
+        const snap = await apiJson('/api/paper/snapshot');
+        if (snap && Number(snap.stateRevision || 0) > 0) {
+          localStorage.setItem(PT_STORAGE_KEY, JSON.stringify(snap));
+        }
+      } catch (_) {}
+    }
+
+    async function tryAutoRestorePaperFromBrowser(serverState) {
+      if (state.paperAutoRestoreChecked) return false;
+      state.paperAutoRestoreChecked = true;
+      const rev = Number(serverState?.stateRevision || 0);
+      const ordLen = (serverState?.orders || []).length;
+      const posLen = (serverState?.positions || []).length;
+      if (rev > 0 || ordLen > 0 || posLen > 0) {
+        if (rev > 0) savePaperSnapshotToBrowser();
+        return false;
+      }
+      try {
+        const raw = localStorage.getItem(PT_STORAGE_KEY);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!saved || Number(saved.stateRevision || 0) <= 0) return false;
+        const resp = await fetch('/api/paper/snapshot/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot: saved, force: false })
+        });
+        const res = await resp.json();
+        if (resp.ok && res.applied && res.state) {
+          state.paperState = res.state;
+          renderPaperAccount();
+          renderPaperDock();
+          updateOrderPreview();
+          showToast(`Đã tự động khôi phục dữ liệu giao dịch ảo (Rev #${res.stateRevision})!`, 'success');
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+
     async function loadPaperState() {
       try {
         const data = await apiJson('/api/paper/state');
         state.paperState = data;
-        renderPaperAccount();
-        renderPaperDock();
-        updateOrderPreview();
+        const restored = await tryAutoRestorePaperFromBrowser(data);
+        if (!restored) {
+          renderPaperAccount();
+          renderPaperDock();
+          updateOrderPreview();
+          if (Number(data.stateRevision || 0) > 0) savePaperSnapshotToBrowser();
+        }
       } catch (err) {
         showToast(`Lỗi tải tài khoản ảo: ${err.message}`, 'error');
       }
@@ -2808,6 +2861,7 @@
         renderPaperAccount();
         renderPaperDock();
         updateOrderPreview();
+        savePaperSnapshotToBrowser();
         showToast(`Đã đặt lệnh ${state.paperSide} ${fmtVND(qty)} ${symbol} (${data.order.status})`, 'success');
       } catch (err) {
         showToast(`Lỗi đặt lệnh: ${err.message}`, 'error');
@@ -2822,6 +2876,7 @@
         state.paperState = data.state;
         renderPaperAccount();
         renderPaperDock();
+        savePaperSnapshotToBrowser();
         showToast(`Đã hủy lệnh #${id}`, 'info');
       } catch (err) {
         showToast(`Lỗi hủy lệnh: ${err.message}`, 'error');
@@ -2839,6 +2894,7 @@
         renderPaperAccount();
         renderPaperDock();
         updateOrderPreview();
+        savePaperSnapshotToBrowser();
         showToast('Đã đặt lại tài khoản ảo 500,000,000 đ!', 'success');
       } catch (err) {
         showToast(`Lỗi reset tài khoản: ${err.message}`, 'error');
@@ -2864,6 +2920,18 @@
         } else {
           topBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-[#475569] border border-[#E2E8F0] hover:border-[#F7941D] transition';
           topBadge.textContent = '● Auto-Trade: Tắt';
+        }
+      }
+      const syncBadge = document.getElementById('pt-sync-badge');
+      const syncSt = state.paperState?.syncStatus || {};
+      const revNum = Number(state.paperState?.stateRevision || 0);
+      if (syncBadge) {
+        if (syncSt.configured) {
+          syncBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-[#16A34A] border border-emerald-200 hover:border-emerald-400 transition';
+          syncBadge.textContent = `☁ Cloud Sync • Rev #${revNum}`;
+        } else {
+          syncBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-[#2563EB] border border-blue-200 hover:border-[#2563EB] transition';
+          syncBadge.textContent = `💾 Lưu tự động • Rev #${revNum}`;
         }
       }
     }
@@ -2902,6 +2970,7 @@
         state.paperState = data.state;
         renderPaperAccount();
         renderPaperDock();
+        savePaperSnapshotToBrowser();
         showToast(payload.enabled ? 'Đã BẬT Bot Auto-Trade chạy liên tục!' : 'Đã lưu cấu hình Auto-Trade.', 'success');
       } catch (err) {
         showToast(`Lỗi lưu cấu hình: ${err.message}`, 'error');
@@ -2917,6 +2986,7 @@
         renderPaperAccount();
         renderPaperDock();
         updateOrderPreview();
+        savePaperSnapshotToBrowser();
         showToast(`Auto-Trade hoàn tất: ${data.actionsCount} hành động.`, 'success');
       } catch (err) {
         showToast(`Lỗi chạy Auto-Trade: ${err.message}`, 'error');
@@ -2996,7 +3066,7 @@
             </table>
           </div>
         `;
-      } else {
+      } else if (state.paperDockTab === 'autotrade') {
         const cfg = st.autoConfig || {};
         const rt = st.autoRuntime || {};
         const logs = st.autoLogs || [];
@@ -3077,6 +3147,130 @@
             </div>
           </div>
         `;
+      } else {
+        const syncSt = st.syncStatus || {};
+        const revNum = Number(st.stateRevision || 0);
+        const peerDefault = window.location.hostname.includes('onrender.com')
+          ? 'https://assumed-volume-tremendous-eco.trycloudflare.com'
+          : 'https://vnquant-hose.onrender.com';
+        box.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2">
+              <div class="font-bold text-sm text-[#0F172A]">1. Trạng thái Lưu trữ &amp; Cloud</div>
+              <div class="text-[11px] text-[#475569] space-y-1 font-mono-num">
+                <div>Phiên bản dữ liệu: <b class="text-[#0F172A]">Rev #${revNum}</b></div>
+                <div>Bộ nhớ cục bộ + Trình duyệt: <b class="text-[#16A34A]">Đã bật (SQLite WAL + Snapshot + LocalStorage)</b></div>
+                <div>Cloud Sync (GitHub Gist): <b class="${syncSt.configured ? 'text-[#16A34A]' : 'text-[#CA8A04]'}">${syncSt.configured ? 'Đang kết nối 24/7' : 'Chưa gắn token (đang dùng Local + Browser Auto-Restore)'}</b></div>
+                ${syncSt.lastPushAt ? `<div>Đẩy Cloud lần cuối: <b>${escHtml(syncSt.lastPushAt)}</b></div>` : ''}
+                ${syncSt.lastPullAt ? `<div>Kéo Cloud lần cuối: <b>${escHtml(syncSt.lastPullAt)}</b></div>` : ''}
+                ${syncSt.lastError ? `<div class="text-[#DC2626]">Lỗi: ${escHtml(syncSt.lastError)}</div>` : ''}
+              </div>
+              ${syncSt.configured ? `<button type="button" onclick="triggerCloudSyncUI()" class="w-full py-1.5 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white font-bold">↻ Đồng bộ Cloud ngay</button>` : ''}
+            </div>
+
+            <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2.5">
+              <div class="font-bold text-sm text-[#0F172A]">2. Sao lưu &amp; Khôi phục File (.json)</div>
+              <p class="text-[11px] text-[#475569]">Xuất toàn bộ lệnh, vị thế T+2.5, tiền mặt và cấu hình Auto-Trade ra file JSON để mang sang bất kỳ máy hoặc link nào.</p>
+              <div class="grid grid-cols-1 gap-2">
+                <button type="button" onclick="exportPaperBackupUI()" class="py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold">⬇ Tải file sao lưu (.json)</button>
+                <label class="py-1.5 rounded-lg bg-white border border-[#CBD5E1] hover:border-[#F7941D] text-center font-bold text-[#0F172A] cursor-pointer">
+                  ⬆ Khôi phục từ file (.json)
+                  <input type="file" accept=".json,application/json" onchange="importPaperBackupUI(this)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2.5">
+              <div class="font-bold text-sm text-[#0F172A]">3. Đồng bộ trực tiếp từ Link khác</div>
+              <p class="text-[11px] text-[#475569]">Dán link VNQuant còn lại (Render ↔ Cloudflare) để kéo toàn bộ lệnh và danh mục sang link hiện tại chỉ với 1 bấm.</p>
+              <input id="pt-sync-peer-url" type="url" value="${peerDefault}" placeholder="https://vnquant-hose.onrender.com"
+                class="w-full px-2.5 py-1.5 rounded bg-white border border-[#CBD5E1] text-xs font-mono-num text-[#0F172A] focus:outline-none focus:border-[#F7941D]" />
+              <button type="button" onclick="pullPaperFromPeerUI()" class="w-full py-1.5 rounded-lg bg-[#F7941D] hover:bg-amber-600 text-white font-bold">⇄ Kéo dữ liệu từ Link trên</button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    async function exportPaperBackupUI() {
+      try {
+        const snap = await apiJson('/api/paper/snapshot');
+        const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dt = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `vnquant_paper_backup_${dt}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Đã tải xuống file sao lưu giao dịch ảo!', 'success');
+      } catch (err) {
+        showToast(`Lỗi xuất sao lưu: ${err.message}`, 'error');
+      }
+    }
+
+    async function importPaperBackupUI(inputEl) {
+      const file = inputEl?.files?.[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        const snap = JSON.parse(txt);
+        const resp = await fetch('/api/paper/snapshot/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot: snap, force: true })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.paperState = data.state;
+        renderPaperAccount();
+        renderPaperDock();
+        updateOrderPreview();
+        savePaperSnapshotToBrowser();
+        showToast(`Đã khôi phục thành công từ file (Rev #${data.stateRevision})!`, 'success');
+      } catch (err) {
+        showToast(`Lỗi khôi phục file: ${err.message}`, 'error');
+      } finally {
+        inputEl.value = '';
+      }
+    }
+
+    async function pullPaperFromPeerUI() {
+      const sourceUrl = (document.getElementById('pt-sync-peer-url')?.value || '').trim();
+      if (!sourceUrl) return;
+      try {
+        showToast('Đang kéo dữ liệu giao dịch từ link nguồn...', 'info');
+        const resp = await fetch('/api/paper/sync/pull-from-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sourceUrl, force: true })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.paperState = data.state;
+        renderPaperAccount();
+        renderPaperDock();
+        updateOrderPreview();
+        savePaperSnapshotToBrowser();
+        showToast(`Đã đồng bộ xong từ ${sourceUrl} (Rev #${data.stateRevision})!`, 'success');
+      } catch (err) {
+        showToast(`Lỗi đồng bộ từ link: ${err.message}`, 'error');
+      }
+    }
+
+    async function triggerCloudSyncUI() {
+      try {
+        const resp = await fetch('/api/paper/sync/cloud', { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.paperState = data.state;
+        renderPaperAccount();
+        renderPaperDock();
+        updateOrderPreview();
+        savePaperSnapshotToBrowser();
+        showToast(data.sync?.synced ? 'Đã đồng bộ dữ liệu mới nhất từ Cloud!' : (data.sync?.reason || 'Dữ liệu đã mới nhất.'), 'info');
+      } catch (err) {
+        showToast(`Lỗi đồng bộ Cloud: ${err.message}`, 'error');
       }
     }
 

@@ -12,14 +12,18 @@ from src.kronos_engine import forecast_single_stock, get_kronos_status
 from src.master_model import get_master_status
 from src.paper_trading import (
     cancel_paper_order,
+    export_paper_snapshot,
     get_auto_trade_runtime,
     get_paper_portfolio_state,
+    import_paper_snapshot,
+    init_paper_db,
     match_pending_orders,
     place_paper_order,
     reset_paper_account,
     run_auto_trade_cycle,
     start_auto_trade_daemon,
     stop_auto_trade_daemon,
+    sync_from_cloud_if_newer,
     update_auto_trade_config,
 )
 
@@ -196,3 +200,73 @@ def test_auto_trade_continuous_daemon_runs_and_stops(tmp_path: Path):
     finally:
         stop_auto_trade_daemon(timeout=3.0)
         assert get_auto_trade_runtime()["workerRunning"] is False
+
+
+def test_snapshot_export_import_and_mirror_auto_restore(tmp_path: Path):
+    db = tmp_path / "pt_persist.sqlite3"
+    reset_paper_account(500_000_000.0, db_path=db)
+    place_paper_order("FPT", "BUY", "MP", 50_000.0, 1_000, live_quote=_quote("FPT", 50_000.0), db_path=db)
+    update_auto_trade_config({"enabled": True, "intervalMinutes": 3}, db_path=db)
+
+    snap = export_paper_snapshot(db_path=db)
+    assert snap["stateRevision"] >= 3
+    assert len(snap["orders"]) == 1
+    assert len(snap["positions"]) == 1
+    assert snap["autoConfig"]["enabled"] is True
+
+    # Mirror file must exist and recover state automatically if sqlite file is deleted
+    mirror = tmp_path / "pt_persist_snapshot.json"
+    assert mirror.is_file()
+    db.unlink()
+
+    init_paper_db(db_path=db)
+    recovered = get_paper_portfolio_state(live_quotes={"FPT": _quote("FPT", 50_000.0)}, db_path=db)
+    assert recovered["stateRevision"] >= 3
+    assert len(recovered["orders"]) == 1
+    assert recovered["positions"][0]["totalQty"] == 1_000
+    assert recovered["autoConfig"]["enabled"] is True
+
+    # Older snapshot cannot overwrite newer state unless force=True
+    older = dict(snap)
+    older["stateRevision"] = 1
+    res_skip = import_paper_snapshot(older, db_path=db, force=False, push_cloud=False)
+    assert res_skip["applied"] is False
+
+    res_force = import_paper_snapshot(older, db_path=db, force=True, push_cloud=False)
+    assert res_force["applied"] is True
+
+
+def test_cloud_sync_github_gist_mocked(tmp_path: Path, monkeypatch):
+    import json
+    from unittest.mock import MagicMock
+
+    import src.paper_sync as ps
+
+    monkeypatch.setenv("PAPER_SYNC_GITHUB_TOKEN", "ghp_test_token_123")
+    monkeypatch.setenv("PAPER_SYNC_GIST_ID", "gist_abc_123")
+
+    db1 = tmp_path / "node1.sqlite3"
+    reset_paper_account(500_000_000.0, db_path=db1)
+    place_paper_order("VCB", "BUY", "MP", 60_000.0, 500, live_quote=_quote("VCB", 60_000.0), db_path=db1)
+    snap1 = export_paper_snapshot(db_path=db1)
+
+    patch_resp = MagicMock(ok=True, status_code=200)
+    patch_resp.json.return_value = {"id": "gist_abc_123"}
+    monkeypatch.setattr(ps.requests, "patch", lambda *a, **kw: patch_resp)
+    assert ps.push_cloud_snapshot(snap1) is True
+
+    # Simulate a second fresh instance (e.g. Render after restart) pulling from Gist
+    get_resp = MagicMock(ok=True, status_code=200)
+    get_resp.json.return_value = {
+        "files": {ps.GIST_FILENAME: {"content": json.dumps(snap1)}}
+    }
+    monkeypatch.setattr(ps.requests, "get", lambda *a, **kw: get_resp)
+
+    db2 = tmp_path / "node2.sqlite3"
+    init_paper_db(db_path=db2)
+    sync_res = sync_from_cloud_if_newer(db_path=db2, force=True)
+    assert sync_res["synced"] is True
+    st2 = get_paper_portfolio_state(live_quotes={"VCB": _quote("VCB", 60_000.0)}, db_path=db2)
+    assert len(st2["orders"]) == 1
+    assert st2["positions"][0]["symbol"] == "VCB"
+    assert st2["positions"][0]["totalQty"] == 500
