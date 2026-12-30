@@ -132,6 +132,7 @@ def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
     ord_rows = conn.execute("SELECT * FROM pt_orders ORDER BY id ASC").fetchall()
     cfg_row = conn.execute("SELECT * FROM pt_auto_config WHERE id = 1").fetchone()
     log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 200").fetchall()
+    eq_rows = conn.execute("SELECT * FROM pt_equity_history ORDER BY id ASC").fetchall()
 
     rev = int(acc["state_revision"]) if acc and "state_revision" in acc.keys() else 0
     return {
@@ -209,6 +210,16 @@ def _export_snapshot_conn(conn: sqlite3.Connection) -> dict[str, Any]:
             }
             for r in reversed(log_rows)
         ],
+        "equityHistory": [
+            {
+                "ts": r["ts"],
+                "nav": float(r["nav"]),
+                "cash": float(r["cash"]),
+                "holdingsValue": float(r["holdings_value"]),
+                "totalPnlPct": float(r["total_pnl_pct"]),
+            }
+            for r in eq_rows[-300:]
+        ],
     }
 
 
@@ -250,6 +261,7 @@ def _apply_snapshot_conn(conn: sqlite3.Connection, snapshot: dict[str, Any], tar
     conn.execute("DELETE FROM pt_lots")
     conn.execute("DELETE FROM pt_orders")
     conn.execute("DELETE FROM pt_auto_logs")
+    conn.execute("DELETE FROM pt_equity_history")
     conn.execute(
         """
         UPDATE pt_account
@@ -350,6 +362,31 @@ def _apply_snapshot_conn(conn: sqlite3.Connection, snapshot: dict[str, Any], tar
             ),
         )
 
+    for eq in snapshot.get("equityHistory") or []:
+        conn.execute(
+            "INSERT INTO pt_equity_history (ts, nav, cash, holdings_value, total_pnl_pct) VALUES (?, ?, ?, ?, ?)",
+            (
+                str(eq["ts"]),
+                float(eq["nav"]),
+                float(eq.get("cash", 0.0)),
+                float(eq.get("holdingsValue", 0.0)),
+                float(eq.get("totalPnlPct", 0.0)),
+            ),
+        )
+
+
+def _record_equity_point_conn(conn: sqlite3.Connection, nav: float, cash: float, holdings_val: float, initial_cash: float) -> None:
+    ts = _now_str()
+    pnl_pct = round(((nav / initial_cash) - 1.0) * 100.0, 2) if initial_cash > 0 else 0.0
+    last = conn.execute("SELECT ts, nav FROM pt_equity_history ORDER BY id DESC LIMIT 1").fetchone()
+    if last is not None and str(last["ts"])[:16] == ts[:16] and abs(float(last["nav"]) - nav) < 1.0:
+        return
+    conn.execute(
+        "INSERT INTO pt_equity_history (ts, nav, cash, holdings_value, total_pnl_pct) VALUES (?, ?, ?, ?, ?)",
+        (ts, round(nav, 0), round(cash, 0), round(holdings_val, 0), pnl_pct),
+    )
+    conn.execute("DELETE FROM pt_equity_history WHERE id NOT IN (SELECT id FROM pt_equity_history ORDER BY id DESC LIMIT 300)")
+
 
 def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
     with _PT_LOCK:
@@ -439,6 +476,18 @@ def init_paper_db(db_path: Path | str = DEFAULT_PT_DB) -> None:
                     action TEXT NOT NULL,
                     reason TEXT NOT NULL,
                     order_id INTEGER
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pt_equity_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts TEXT NOT NULL,
+                    nav REAL NOT NULL,
+                    cash REAL NOT NULL,
+                    holdings_value REAL NOT NULL,
+                    total_pnl_pct REAL NOT NULL DEFAULT 0.0
                 )
                 """
             )
@@ -708,10 +757,12 @@ def reset_paper_account(
             conn.execute("DELETE FROM pt_lots")
             conn.execute("DELETE FROM pt_orders")
             conn.execute("DELETE FROM pt_auto_logs")
+            conn.execute("DELETE FROM pt_equity_history")
             conn.execute(
                 "UPDATE pt_account SET initial_cash = ?, cash = ?, realized_pnl = 0.0, total_fees = 0.0, updated_at = ? WHERE id = 1",
                 (cap, cap, _now_str()),
             )
+            _record_equity_point_conn(conn, cap, cap, 0.0, cap)
             _bump_revision_conn(conn)
             conn.commit()
     _persist_snapshot_after_write(db_path)
@@ -903,6 +954,16 @@ def place_paper_order(
                     )
                 order_id = int(cur.lastrowid)
 
+            if exec_immediately:
+                acc_now = conn.execute("SELECT initial_cash, cash FROM pt_account WHERE id = 1").fetchone()
+                pos_all = conn.execute("SELECT symbol, total_qty, avg_cost FROM pt_positions").fetchall()
+                hv_now = sum(
+                    int(pr["total_qty"]) * (match_vnd if str(pr["symbol"]).upper() == sym else float(pr["avg_cost"]))
+                    for pr in pos_all
+                )
+                ic_now = float(acc_now["initial_cash"]) if acc_now else DEFAULT_INITIAL_CASH
+                c_now_val = float(acc_now["cash"]) if acc_now else ic_now
+                _record_equity_point_conn(conn, c_now_val + hv_now, c_now_val, hv_now, ic_now)
             _bump_revision_conn(conn)
             conn.commit()
     _persist_snapshot_after_write(db_path)
@@ -1064,6 +1125,8 @@ def get_paper_portfolio_state(
             ord_rows = conn.execute("SELECT * FROM pt_orders ORDER BY id DESC LIMIT 100").fetchall()
             cfg_row = conn.execute("SELECT * FROM pt_auto_config WHERE id = 1").fetchone()
             log_rows = conn.execute("SELECT * FROM pt_auto_logs ORDER BY id DESC LIMIT 40").fetchall()
+            eq_rows = conn.execute("SELECT * FROM pt_equity_history ORDER BY id ASC").fetchall()
+            all_filled = conn.execute("SELECT side, source, qty, filled_price, fee, tax, symbol FROM pt_orders WHERE status = 'FILLED' ORDER BY id ASC").fetchall()
 
     held_syms = [str(r["symbol"]).upper() for r in pos_rows]
     quotes_map = dict(live_quotes or {})
@@ -1145,6 +1208,67 @@ def get_paper_portfolio_state(
         for o in ord_rows
     ]
 
+    # Compute performance analytics & equity curve
+    eq_points = [
+        {"ts": str(r["ts"]), "date": str(r["ts"])[:10], "nav": float(r["nav"]), "pnlPct": float(r["total_pnl_pct"])}
+        for r in eq_rows
+    ]
+    if not eq_points:
+        eq_points = [{"ts": acc["updated_at"], "date": str(acc["updated_at"])[:10], "nav": round(initial_cash, 0), "pnlPct": 0.0}]
+    if abs(eq_points[-1]["nav"] - round(nav, 0)) >= 1.0 or len(eq_points) == 1:
+        eq_points.append({"ts": _now_str(), "date": _today_str(), "nav": round(nav, 0), "pnlPct": round(total_pnl_pct, 2)})
+
+    peak = eq_points[0]["nav"] if eq_points else initial_cash
+    max_dd = 0.0
+    for pt in eq_points:
+        if pt["nav"] > peak:
+            peak = pt["nav"]
+        if peak > 0:
+            dd = ((pt["nav"] / peak) - 1.0) * 100.0
+            if dd < max_dd:
+                max_dd = dd
+
+    # Estimate per-sell trade win rate & profit factor using FIFO average cost tracking
+    avg_tracker: dict[str, tuple[int, float]] = {}
+    wins: list[float] = []
+    losses: list[float] = []
+    buy_cnt = 0
+    sell_cnt = 0
+    auto_cnt = 0
+    manual_cnt = 0
+    for fo in all_filled:
+        s_sym = str(fo["symbol"]).upper()
+        f_qty = int(fo["qty"])
+        f_px = float(fo["filled_price"] or 0.0)
+        f_fee = float(fo["fee"] or 0.0)
+        f_tax = float(fo["tax"] or 0.0)
+        if str(fo["source"]).upper() == "AUTO_BOT":
+            auto_cnt += 1
+        else:
+            manual_cnt += 1
+        if str(fo["side"]).upper() == "BUY":
+            buy_cnt += 1
+            oq, oc = avg_tracker.get(s_sym, (0, 0.0))
+            nq = oq + f_qty
+            nc = ((oq * oc) + (f_px * f_qty + f_fee)) / nq if nq > 0 else f_px
+            avg_tracker[s_sym] = (nq, nc)
+        else:
+            sell_cnt += 1
+            oq, oc = avg_tracker.get(s_sym, (0, f_px))
+            net_p = (f_px * f_qty) - f_fee - f_tax
+            trade_pnl = net_p - (oc * f_qty)
+            if trade_pnl >= 0:
+                wins.append(trade_pnl)
+            else:
+                losses.append(abs(trade_pnl))
+            avg_tracker[s_sym] = (max(0, oq - f_qty), oc)
+
+    closed_cnt = len(wins) + len(losses)
+    win_rate = round((len(wins) / closed_cnt) * 100.0, 1) if closed_cnt > 0 else 0.0
+    gross_win = sum(wins)
+    gross_loss = sum(losses)
+    profit_factor = round(gross_win / gross_loss, 2) if gross_loss > 0 else (round(gross_win / 1e6, 2) if gross_win > 0 else 0.0)
+
     return {
         "stateRevision": int(acc["state_revision"] or 0),
         "syncStatus": get_cloud_sync_status(),
@@ -1159,6 +1283,19 @@ def get_paper_portfolio_state(
             "totalPnl": round(total_pnl, 0),
             "totalPnlPct": round(total_pnl_pct, 2),
             "updatedAt": acc["updated_at"],
+        },
+        "analytics": {
+            "filledTrades": len(all_filled),
+            "buyTrades": buy_cnt,
+            "sellTrades": sell_cnt,
+            "closedTrades": closed_cnt,
+            "autoTrades": auto_cnt,
+            "manualTrades": manual_cnt,
+            "winRatePct": win_rate,
+            "profitFactor": profit_factor,
+            "maxDrawdownPct": round(max_dd, 2),
+            "totalReturnPct": round(total_pnl_pct, 2),
+            "equityCurve": eq_points,
         },
         "positions": positions,
         "openOrders": [o for o in orders if o["status"] == "PENDING"],
@@ -1501,6 +1638,12 @@ def run_auto_trade_cycle(
             with _PT_LOCK:
                 with _connect(db_path) as conn:
                     conn.execute("UPDATE pt_auto_config SET last_run_at = ? WHERE id = 1", (ran_at,))
+                    st_now = conn.execute("SELECT initial_cash, cash FROM pt_account WHERE id = 1").fetchone()
+                    pos_now = conn.execute("SELECT symbol, total_qty, avg_cost FROM pt_positions").fetchall()
+                    hv = sum(int(p["total_qty"]) * float((quotes.get(str(p["symbol"]).upper()) or {}).get("matchVnd", p["avg_cost"])) for p in pos_now)
+                    icash = float(st_now["initial_cash"]) if st_now else DEFAULT_INITIAL_CASH
+                    ccash = float(st_now["cash"]) if st_now else icash
+                    _record_equity_point_conn(conn, ccash + hv, ccash, hv, icash)
                     _bump_revision_conn(conn)
                     conn.commit()
             _persist_snapshot_after_write(db_path)

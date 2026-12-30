@@ -78,6 +78,13 @@ from src.stock_fundamentals import (
     get_stock_fundamental_and_market_context,
     synthesize_buy_decision,
 )
+from src.watchlist_alerts import (
+    evaluate_watchlist_with_signals,
+    get_peer_comparison,
+    scan_and_send_telegram_alerts,
+    toggle_watchlist_symbol,
+    update_watchlist_alert,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_HTML = BASE_DIR / "frontend" / "index.html"
@@ -798,3 +805,55 @@ def api_paper_sync_cloud():
         "syncStatus": get_cloud_sync_status(),
         "state": get_paper_portfolio_state(skip_cloud_pull=True),
     }
+
+
+class WatchlistToggleReq(BaseModel):
+    symbol: str
+
+
+class WatchlistAlertReq(BaseModel):
+    symbol: str
+    buyAlertPrice: float = 0.0
+    slAlertPrice: float = 0.0
+    note: str = ""
+
+
+@app.get("/api/watchlist")
+def api_get_watchlist():
+    return evaluate_watchlist_with_signals(cache_dir=CACHE_DIR)
+
+
+@app.post("/api/watchlist/toggle")
+def api_toggle_watchlist(req: WatchlistToggleReq):
+    try:
+        res = toggle_watchlist_symbol(req.symbol)
+        return {**res, "watchlist": evaluate_watchlist_with_signals(cache_dir=CACHE_DIR)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/watchlist/alert")
+def api_update_watchlist_alert(req: WatchlistAlertReq):
+    try:
+        item = update_watchlist_alert(
+            req.symbol,
+            buy_alert_price=req.buyAlertPrice,
+            sl_alert_price=req.slAlertPrice,
+            note=req.note,
+        )
+        return {"item": item, "watchlist": evaluate_watchlist_with_signals(cache_dir=CACHE_DIR)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/watchlist/scan-telegram")
+def api_scan_watchlist_telegram(force_notify: bool = True):
+    return scan_and_send_telegram_alerts(cache_dir=CACHE_DIR, force_notify=force_notify)
+
+
+@app.get("/api/peers/{symbol}")
+def api_sector_peers(symbol: str):
+    sym = symbol.strip().upper()
+    if not sym:
+        raise HTTPException(status_code=400, detail="Mã cổ phiếu không hợp lệ.")
+    return get_peer_comparison(sym, cache_dir=CACHE_DIR)

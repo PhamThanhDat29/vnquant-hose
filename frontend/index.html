@@ -164,6 +164,24 @@
         </div>
       </div>
 
+      <!-- Personal Watchlist & Smart Telegram Reversal Alerts -->
+      <div id="ldr-watchlist-card" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm">⭐</span>
+            <h3 class="text-xs sm:text-sm font-bold text-[#0F172A]">Watchlist theo dõi &amp; Cảnh báo Đảo chiều Telegram</h3>
+            <span id="wl-count-badge" class="px-2 py-0.5 rounded-full bg-amber-50 text-[#B45309] border border-amber-200 text-[10px] font-bold">0 mã</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button type="button" onclick="loadUserWatchlist()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#334155] font-semibold">↻ Cập nhật</button>
+            <button type="button" onclick="scanWatchlistTelegramUI()" class="px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold shadow-xs">📨 Quét &amp; Gửi Telegram</button>
+          </div>
+        </div>
+        <div id="ldr-watchlist-items" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 text-xs">
+          <span class="text-[11px] text-[#64748B]">Đang tải Watchlist cá nhân...</span>
+        </div>
+      </div>
+
       <!-- Leaders Table -->
       <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
         <div class="overflow-x-auto no-scrollbar">
@@ -267,6 +285,7 @@
         <button type="button" onclick="scrollToSection('an-chart-card')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">📈 Biểu đồ Pro</button>
         <button type="button" onclick="scrollToSection('an-kronos-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🤖 AI &amp; Minervini</button>
         <button type="button" onclick="scrollToSection('an-fa-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🏢 Cơ bản &amp; Ngành</button>
+        <button type="button" onclick="scrollToSection('an-peers-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">⚖️ Cùng ngành</button>
         <button type="button" onclick="scrollToSection('an-best-ind-panel')" class="shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:border-[#2563EB] font-semibold text-[#334155]">🎯 Chỉ số tối ưu</button>
       </div>
 
@@ -317,6 +336,9 @@
         <div id="an-fa-panel" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4"></div>
         <div id="an-market-panel" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4"></div>
       </div>
+
+      <!-- Peer Comparison (Same-Sector Top 4 Peers) -->
+      <div id="an-peers-panel" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4"></div>
 
       <!-- Best Per-Stock Historical Indicator Panel -->
       <div id="an-best-ind-panel" class="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-4"></div>
@@ -754,6 +776,7 @@
           <button type="button" onclick="setPaperDockTab('orders')" data-dock="orders" class="pt-dock-btn px-3 py-2.5 font-bold text-[#EA580C] border-b-2 border-[#F7941D] bg-white whitespace-nowrap">Sổ lệnh</button>
           <button type="button" onclick="setPaperDockTab('portfolio')" data-dock="portfolio" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Danh mục nắm giữ</button>
           <button type="button" onclick="setPaperDockTab('autotrade')" data-dock="autotrade" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">🤖 Auto-Trade AI</button>
+          <button type="button" onclick="setPaperDockTab('analytics')" data-dock="analytics" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">📈 Hiệu suất</button>
           <button type="button" onclick="setPaperDockTab('history')" data-dock="history" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">Lịch sử khớp lệnh</button>
           <button type="button" onclick="setPaperDockTab('sync')" data-dock="sync" class="pt-dock-btn px-3 py-2.5 font-semibold text-[#475569] hover:text-[#0F172A] whitespace-nowrap">☁ Sao lưu &amp; Đồng bộ</button>
         </div>
@@ -1394,6 +1417,10 @@
               <div class="font-mono-num text-xl font-bold text-[#2563EB]">${Number(data.finalScore).toFixed(1)}<span class="text-xs text-[#64748B]">/100</span></div>
             </div>
             <span class="px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-bold tracking-wide whitespace-nowrap ${decBadge}">${escHtml(data.decision)}</span>
+            <button type="button" onclick="toggleWatchlistSymbolUI('${escHtml(data.symbol)}')" id="an-star-btn"
+              class="px-3 py-2 rounded-xl border text-xs font-bold whitespace-nowrap transition ${(state.watchlistSyms || []).includes(data.symbol) ? 'bg-amber-50 border-amber-300 text-[#B45309]' : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-amber-300'}">
+              ${(state.watchlistSyms || []).includes(data.symbol) ? '★ Đang theo dõi' : '☆ Theo dõi'}
+            </button>
             <button type="button" onclick="quickTradeStock('${escHtml(data.symbol)}', ${Math.round(plan.entryHigh || st.lastClose || 0)}, ${Math.round(plan.stopLoss || 0)})"
               class="px-3 py-2 rounded-xl bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-bold shadow-sm whitespace-nowrap transition">
               🛒 Mua thử VNDirect
@@ -1470,6 +1497,7 @@
       `;
 
       renderSingleChart(data);
+      loadSectorPeers(data.symbol);
 
       // Left Evidence Panel: 3-AI Ensemble (Kronos + Chronos-2 + Adaptive ML)
       const cal = k.calibration || {};
@@ -3703,6 +3731,47 @@
             </div>
           </div>
         `;
+      } else if (state.paperDockTab === 'analytics') {
+        const an = st.analytics || {};
+        const acc = st.account || {};
+        box.innerHTML = `
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono-num">
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Tổng Lợi nhuận</div>
+                <div class="text-sm font-extrabold ${(an.totalReturnPct || 0) >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(an.totalReturnPct || 0)}</div>
+              </div>
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Max Drawdown</div>
+                <div class="text-sm font-extrabold text-[#DC2626]">${Number(an.maxDrawdownPct || 0).toFixed(2)}%</div>
+              </div>
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Win Rate (Chốt)</div>
+                <div class="text-sm font-extrabold text-[#2563EB]">${Number(an.winRatePct || 0).toFixed(1)}% <span class="text-[10px] text-[#64748B]">(${an.closedTrades || 0})</span></div>
+              </div>
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Profit Factor</div>
+                <div class="text-sm font-extrabold text-[#0F172A]">${Number(an.profitFactor || 0).toFixed(2)}</div>
+              </div>
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Tay / Auto-Trade</div>
+                <div class="text-sm font-extrabold text-[#0F172A]">${an.manualTrades || 0} / <span class="text-[#F7941D]">${an.autoTrades || 0}</span></div>
+              </div>
+              <div class="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5">
+                <div class="text-[10px] text-[#64748B] font-sans">Tổng Phí + Thuế</div>
+                <div class="text-sm font-extrabold text-[#C2410C]">${fmtVND(acc.totalFees || 0)}đ</div>
+              </div>
+            </div>
+            <div class="rounded-xl bg-white border border-[#E2E8F0] p-3">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-bold text-xs text-[#0F172A]">📈 Đường tăng trưởng Tài sản ròng (NAV Equity Curve)</span>
+                <span class="text-[10.5px] font-mono-num text-[#64748B]">Vốn gốc: ${fmtVND(acc.initialCash || 500000000)}đ → NAV hiện tại: <b class="text-[#0F172A]">${fmtVND(acc.nav || 0)}đ</b></span>
+              </div>
+              <div id="pt-equity-chart" class="tv-chart-host w-full h-[240px]"></div>
+            </div>
+          </div>
+        `;
+        setTimeout(() => renderPaperEquityChart(an.equityCurve || [], acc.initialCash || 500000000), 30);
       } else {
         const syncSt = st.syncStatus || {};
         const revNum = Number(st.stateRevision || 0);
@@ -3949,9 +4018,186 @@
       }
     });
 
+    function renderPaperEquityChart(points, initialCash) {
+      const el = document.getElementById('pt-equity-chart');
+      if (!el || typeof LightweightCharts === 'undefined') return;
+      destroyTvChart('pt-equity-chart');
+      el.innerHTML = '';
+      const chart = LightweightCharts.createChart(el, {
+        width: el.clientWidth || 320,
+        height: el.clientHeight || 240,
+        layout: { background: { type: 'solid', color: '#FFFFFF' }, textColor: '#475569', fontSize: 10 },
+        grid: { vertLines: { color: '#F1F5F9' }, horzLines: { color: '#F1F5F9' } },
+        rightPriceScale: { borderColor: '#E2E8F0', autoScale: true },
+        timeScale: { borderColor: '#E2E8F0', timeVisible: true, secondsVisible: false },
+        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { pinch: true, mouseWheel: true }
+      });
+      const area = chart.addAreaSeries({
+        lineColor: '#2563EB',
+        topColor: 'rgba(37, 99, 235, 0.25)',
+        bottomColor: 'rgba(37, 99, 235, 0.02)',
+        lineWidth: 2,
+        priceFormat: { type: 'price', precision: 0, minMove: 1000 }
+      });
+      const seriesPts = [];
+      let prevTs = 0;
+      for (const p of (points || [])) {
+        let sec = Math.floor(new Date(String(p.ts || p.date).replace(' ', 'T') + '+07:00').getTime() / 1000);
+        if (!Number.isFinite(sec)) sec = Math.floor(Date.now() / 1000);
+        if (sec <= prevTs) sec = prevTs + 60;
+        prevTs = sec;
+        seriesPts.push({ time: sec, value: Number(p.nav || initialCash) });
+      }
+      if (seriesPts.length) area.setData(seriesPts);
+      area.createPriceLine({ price: Number(initialCash), color: '#94A3B8', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'Vốn gốc' });
+      chart.timeScale().fitContent();
+      const ro = new ResizeObserver(() => resizeTvChart('pt-equity-chart'));
+      ro.observe(el);
+      TV_CHARTS['pt-equity-chart'] = { chart, ro };
+    }
+
+    async function loadUserWatchlist() {
+      try {
+        const data = await apiJson('/api/watchlist');
+        state.watchlistData = data;
+        state.watchlistSyms = data.symbols || [];
+        renderUserWatchlist(data);
+      } catch (_) {}
+    }
+
+    function renderUserWatchlist(data) {
+      const box = document.getElementById('ldr-watchlist-items');
+      const badge = document.getElementById('wl-count-badge');
+      const items = data?.items || [];
+      if (badge) badge.textContent = `${items.length} mã`;
+      if (!box) return;
+      if (!items.length) {
+        box.innerHTML = '<span class="text-[11px] text-[#64748B]">Chưa có mã nào — bấm "☆ Theo dõi" ở Tab 2 để ghim mã nhận cảnh báo đảo chiều Telegram.</span>';
+        return;
+      }
+      box.innerHTML = items.map(it => {
+        const r = it.reversal || {};
+        const revPill = r.direction === 'bull'
+          ? `<span class="px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] font-extrabold text-[10px]">▲ ${r.bullCount}/7</span>`
+          : (r.direction === 'bear'
+            ? `<span class="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[#DC2626] font-extrabold text-[10px]">▼ ${r.bearCount}/7</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[#64748B] font-bold text-[10px]">▲${r.bullCount} ▼${r.bearCount}</span>`);
+        return `
+          <div class="shrink-0 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#2563EB] px-2.5 py-1.5 flex items-center gap-2 transition">
+            <button type="button" onclick="openSingleStock('${escHtml(it.symbol)}')" class="text-left">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono-num font-extrabold text-[#0F172A]">${escHtml(it.symbol)}</span>
+                ${revPill}
+              </div>
+              <div class="font-mono-num text-[10.5px] ${it.dayChgPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">
+                ${fmtVND(it.close)}đ (${fmtPct(it.dayChgPct)})
+              </div>
+            </button>
+            <button type="button" onclick="toggleWatchlistSymbolUI('${escHtml(it.symbol)}')" title="Bỏ theo dõi" class="text-[#94A3B8] hover:text-[#DC2626] text-xs font-bold px-1">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleWatchlistSymbolUI(sym) {
+      try {
+        const resp = await fetch('/api/watchlist/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: sym })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+        state.watchlistSyms = data.symbols || [];
+        if (data.watchlist) renderUserWatchlist(data.watchlist);
+        const btn = document.getElementById('an-star-btn');
+        if (btn && state.analyzeSymbol === sym) {
+          btn.textContent = data.starred ? '★ Đang theo dõi' : '☆ Theo dõi';
+          btn.className = `px-3 py-2 rounded-xl border text-xs font-bold whitespace-nowrap transition ${data.starred ? 'bg-amber-50 border-amber-300 text-[#B45309]' : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-amber-300'}`;
+        }
+        showToast(data.starred ? `Đã thêm ${sym} vào Watchlist theo dõi!` : `Đã bỏ theo dõi ${sym}.`, 'info');
+      } catch (err) {
+        showToast(`Lỗi Watchlist: ${err.message}`, 'error');
+      }
+    }
+
+    async function scanWatchlistTelegramUI() {
+      try {
+        showToast('Đang quét Watchlist & gửi cảnh báo Telegram...', 'info');
+        const resp = await fetch('/api/watchlist/scan-telegram?force_notify=true', { method: 'POST' });
+        const data = await resp.json();
+        if (data.sent) {
+          showToast(`Đã gửi báo cáo cảnh báo Watchlist tới Telegram (${data.triggeredCount} tín hiệu mạnh)!`, 'success');
+        } else {
+          showToast(data.reason || 'Không gửi được Telegram.', 'info');
+        }
+      } catch (err) {
+        showToast(`Lỗi quét Telegram: ${err.message}`, 'error');
+      }
+    }
+
+    async function loadSectorPeers(sym) {
+      const box = document.getElementById('an-peers-panel');
+      if (!box) return;
+      box.innerHTML = `<div class="text-xs text-[#64748B] animate-pulse">Đang tải bảng so sánh cùng ngành cho ${escHtml(sym)}...</div>`;
+      try {
+        const data = await apiJson(`/api/peers/${encodeURIComponent(sym)}`);
+        const peers = data.peers || [];
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-[#0F172A]">⚖️ So sánh Cùng Ngành — ${escHtml(data.sectorName || '')}</h3>
+              <p class="text-[11px] text-[#475569]">Đặt ${escHtml(sym)} cạnh 4 mã tiêu biểu cùng nhóm ngành (P/E, P/B, ROE, Hiệu suất 1T &amp; Đảo chiều 7TC)</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto no-scrollbar">
+            <table class="w-full text-left border-collapse text-xs font-mono-num">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569] text-[10.5px]">
+                  <th class="py-2 px-2.5">Mã CP</th>
+                  <th class="py-2 px-2.5 text-right">Giá (VNĐ)</th>
+                  <th class="py-2 px-2.5 text-right">1 Tháng</th>
+                  <th class="py-2 px-2.5 text-right">P/E</th>
+                  <th class="py-2 px-2.5 text-right">P/B</th>
+                  <th class="py-2 px-2.5 text-right">ROE</th>
+                  <th class="py-2 px-2.5 text-center">Đảo chiều 7TC</th>
+                  <th class="py-2 px-2.5 text-right font-sans">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#E2E8F0]">
+                ${peers.map(p => {
+                  const r = p.reversal || {};
+                  const rCls = r.direction === 'bull' ? 'bg-[#DCFCE7] text-[#16A34A]' : (r.direction === 'bear' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-slate-100 text-[#475569]');
+                  return `
+                    <tr class="${p.isTarget ? 'bg-blue-50/60 font-bold' : 'hover:bg-[#F8FAFC]'}">
+                      <td class="py-2 px-2.5 text-[#0F172A]">${escHtml(p.symbol)} ${p.isTarget ? '<span class="text-[9.5px] px-1.5 py-0.5 rounded bg-[#2563EB] text-white font-sans">Đang xem</span>' : ''}</td>
+                      <td class="py-2 px-2.5 text-right">${fmtVND(p.close)}</td>
+                      <td class="py-2 px-2.5 text-right ${p.chg1mPct >= 0 ? 'text-[#16A34A]' : 'text-[#DC2626]'}">${fmtPct(p.chg1mPct)}</td>
+                      <td class="py-2 px-2.5 text-right">${p.pe > 0 ? p.pe.toFixed(1) + 'x' : '—'}</td>
+                      <td class="py-2 px-2.5 text-right">${p.pb > 0 ? p.pb.toFixed(2) + 'x' : '—'}</td>
+                      <td class="py-2 px-2.5 text-right">${p.roePct > 0 ? p.roePct.toFixed(1) + '%' : '—'}</td>
+                      <td class="py-2 px-2.5 text-center"><span class="px-2 py-0.5 rounded-md text-[10.5px] font-bold ${rCls}">▲${r.bullCount || 0} ▼${r.bearCount || 0}</span></td>
+                      <td class="py-2 px-2.5 text-right font-sans space-x-1 whitespace-nowrap">
+                        ${!p.isTarget ? `<button type="button" onclick="openSingleStock('${escHtml(p.symbol)}')" class="px-2 py-0.5 rounded bg-blue-50 text-[#2563EB] hover:bg-[#2563EB] hover:text-white font-semibold">Phân tích</button>` : ''}
+                        <button type="button" onclick="quickTradeStock('${escHtml(p.symbol)}', ${Math.round(p.close || 0)}, 0)" class="px-2 py-0.5 rounded bg-[#DCFCE7] text-[#16A34A] hover:bg-[#16A34A] hover:text-white font-semibold">Mua thử</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="text-xs text-[#64748B]">Không tải được bảng so sánh cùng ngành (${escHtml(err.message)}).</div>`;
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       startConnectionHeartbeat();
       loadHealthAndSymbols();
+      loadUserWatchlist();
       loadLeaders(false);
     });
   </script>
