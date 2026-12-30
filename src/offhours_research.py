@@ -22,8 +22,10 @@ from src.watchlist_alerts import SECTOR_PEER_GROUPS
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 HEADERS_JSON = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    "Accept": "application/json",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://dchart.vndirect.com.vn/",
+    "Origin": "https://dchart.vndirect.com.vn",
 }
 HEADERS_XML = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -163,7 +165,7 @@ def fetch_global_and_vn_macro_tape(*, force_refresh: bool = False) -> dict[str, 
                 "https://api-finfo.vndirect.com.vn/v4/vnmarket_prices",
                 params={"q": "code:" + ",".join(codes), "sort": "date:desc", "size": 12},
                 headers=HEADERS_JSON,
-                timeout=6,
+                timeout=8,
             )
             if r.ok:
                 seen: dict[str, dict[str, Any]] = {}
@@ -189,6 +191,30 @@ def fetch_global_and_vn_macro_tape(*, force_refresh: bool = False) -> dict[str, 
                     )
         except Exception:
             pass
+        # Fallback to dchart-api / local OHLCV cache if api-finfo is geo-throttled (e.g. Render US)
+        if not out:
+            cache_dir = BASE_DIR / "data_cache"
+            for sym, lbl in [("VNINDEX", "VNINDEX"), ("VN30", "VN30"), ("HNXINDEX", "HNX")]:
+                try:
+                    df = load_latest_ohlcv(sym, cache_dir=cache_dir, force_refresh=False)
+                    if df is not None and len(df) >= 2:
+                        c_now = float(df["close"].iloc[-1])
+                        c_prev = float(df["close"].iloc[-2])
+                        pct = ((c_now / c_prev) - 1.0) * 100.0 if c_prev > 0 else 0.0
+                        out.append(
+                            {
+                                "symbol": sym,
+                                "label": lbl,
+                                "group": "VN",
+                                "price": round(c_now, 2),
+                                "pctChange": round(pct, 2),
+                                "advances": 0,
+                                "declines": 0,
+                                "valueBn": 0.0,
+                            }
+                        )
+                except Exception:
+                    continue
         return out
 
     def _fetch_yahoo_one(ticker: str, label: str, group: str) -> Optional[dict[str, Any]]:
@@ -602,6 +628,35 @@ def fetch_market_heatmap(*, force_refresh: bool = False) -> dict[str, Any]:
         f1.result()
         f2.result()
 
+    # Fallback to dchart-api / cached OHLCV if api-finfo is unavailable from cloud IP (e.g. Render US)
+    if not px_map:
+        cache_dir = BASE_DIR / "data_cache"
+
+        def _load_one(sym: str) -> tuple[str, Optional[dict[str, Any]]]:
+            try:
+                df = load_latest_ohlcv(sym, cache_dir=cache_dir, force_refresh=False)
+                if df is None or len(df) < 2:
+                    return sym, None
+                c_now = float(df["close"].iloc[-1])
+                c_prev = float(df["close"].iloc[-2])
+                vol = float(df["volume"].iloc[-1])
+                pct = ((c_now / c_prev) - 1.0) * 100.0 if c_prev > 0 else 0.0
+                return sym, {
+                    "close": c_now / 1000.0,
+                    "basicPrice": c_prev / 1000.0,
+                    "ceilingPrice": (c_prev * 1.07) / 1000.0,
+                    "floorPrice": (c_prev * 0.93) / 1000.0,
+                    "pctChange": pct,
+                    "nmValue": c_now * vol,
+                }
+            except Exception:
+                return sym, None
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for s, row in pool.map(_load_one, all_syms):
+                if row:
+                    px_map[s] = row
+
     sectors_out: list[dict[str, Any]] = []
     for _, (sec_name, members) in SECTOR_PEER_GROUPS.items():
         tiles: list[dict[str, Any]] = []
@@ -638,6 +693,7 @@ def fetch_market_heatmap(*, force_refresh: bool = False) -> dict[str, Any]:
 
     sectors_out.sort(key=lambda x: x["totalValueBn"], reverse=True)
     payload = {"updatedAt": _now_vn().strftime("%H:%M:%S • %d/%m/%Y"), "sectors": sectors_out}
-    with _HEATMAP_LOCK:
-        _HEATMAP_CACHE = (time.monotonic(), payload)
+    if sectors_out:
+        with _HEATMAP_LOCK:
+            _HEATMAP_CACHE = (time.monotonic(), payload)
     return payload
